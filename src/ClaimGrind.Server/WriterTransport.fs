@@ -380,6 +380,8 @@ module WriterTransport =
                 UseProxy = false,
                 AllowAutoRedirect = false,
                 AutomaticDecompression = DecompressionMethods.None,
+                // A body waits for the writer to ask for it; each exchange has a deadline of its own.
+                Expect100ContinueTimeout = Timeout.InfiniteTimeSpan,
                 ConnectCallback =
                     Func<SocketsHttpConnectionContext, CancellationToken, ValueTask<Stream>>
                         (fun _ ct ->
@@ -423,10 +425,16 @@ module WriterTransport =
     /// length counts as well: reading a body that never came refuses the request, where leaving it
     /// out would turn it into a valid empty one.
     let private carriesBody (context: HttpContext) =
-        match context.Features.Get<IHttpRequestBodyDetectionFeature>() |> Option.ofObj with
-        | Some detection ->
-            detection.CanHaveBody || context.Request.ContentLength.GetValueOrDefault 0L > 0L
-        | None -> invalidOp "The server does not state whether a request has a body."
+        let method = context.Request.Method
+
+        // The writer answers a GET without reading a body, so one could only fail to send.
+        if HttpMethods.IsGet method || HttpMethods.IsHead method then
+            false
+        else
+            match context.Features.Get<IHttpRequestBodyDetectionFeature>() |> Option.ofObj with
+            | Some detection ->
+                detection.CanHaveBody || context.Request.ContentLength.GetValueOrDefault 0L > 0L
+            | None -> invalidOp "The server does not state whether a request has a body."
 
     /// The writer's address for a target, without the parsing that would normalize it.
     let private address (target: string) =
@@ -438,6 +446,8 @@ module WriterTransport =
     /// Relay one admitted request to the writer and its reply to the client.
     let private forward
         (transferDeadline: TimeSpan)
+        (ordinaryDeadline: TimeSpan)
+        (refusedBodyWait: TimeSpan)
         (client: Client)
         (recovery: byte array)
         (target: string)
@@ -459,12 +469,7 @@ module WriterTransport =
             use deadline =
                 CancellationTokenSource.CreateLinkedTokenSource context.RequestAborted
 
-            deadline.CancelAfter(
-                if transfer then
-                    transferDeadline
-                else
-                    AdmissionPolicy.relayDeadline
-            )
+            deadline.CancelAfter(if transfer then transferDeadline else ordinaryDeadline)
 
             // The deadline timer can fire a little before the stopwatch reaches the deadline, so
             // either one marks the transfer expired; a client that left is classified before this.
@@ -498,6 +503,9 @@ module WriterTransport =
                 let content = new StreamContent(request.Body)
                 content.Headers.ContentLength <- request.ContentLength
                 message.Content <- content
+                // The writer can refuse from the headers alone and close. A body on its way would then
+                // fail to send, and its failure would hide the refusal. One declared empty sends nothing.
+                message.Headers.ExpectContinue <- Nullable(request.ContentLength <> Nullable 0L)
 
             let repeated = ResizeArray()
 
@@ -595,6 +603,9 @@ module WriterTransport =
 
                     try
                         do! body.CopyToAsync(context.Response.Body, deadline.Token)
+
+                        if int response.StatusCode >= 400 && not (isNull message.Content) then
+                            do! HttpBody.receiveRefusedBody refusedBodyWait context
                     with
                     | :? OperationCanceledException when
                         deadline.IsCancellationRequested
@@ -619,15 +630,19 @@ module WriterTransport =
     let private writerPath (path: PathString) =
         path.StartsWithSegments(PathString "/api")
         || AuthMiddleware.interactiveRequest path
+        || path.Value = HostPaths.providerSignOut.Path
         || HostPaths.health
            |> List.exists (fun probe ->
                probe.Public
                && probe.Target <> HealthTarget.Live
                && path.Value = probe.Route.Path)
 
-    /// Front middleware with the attachment transfer deadline as an explicit input.
+    /// Front middleware with explicit inputs for the deadlines of a transfer and of any other exchange, and
+    /// for how long it receives a refused body.
     let relayWithin
         (transferDeadline: TimeSpan)
+        (ordinaryDeadline: TimeSpan)
+        (refusedBodyWait: TimeSpan)
         (client: Client)
         (recovery: byte array)
         (context: HttpContext)
@@ -635,7 +650,16 @@ module WriterTransport =
         : Task =
         if writerPath context.Request.Path then
             match RequestTarget.relayable context with
-            | Some target -> forward transferDeadline client recovery target context :> Task
+            | Some target ->
+                forward
+                    transferDeadline
+                    ordinaryDeadline
+                    refusedBodyWait
+                    client
+                    recovery
+                    target
+                    context
+                :> Task
             | None ->
                 HttpHeaders.noStore context
                 (RouteSupport.gateFailure context GateFailure.TargetRejected).ExecuteAsync context
@@ -644,4 +668,11 @@ module WriterTransport =
 
     /// Front middleware: the writer answers the API, sign-in and dependency probes.
     let relay client recovery context next =
-        relayWithin AdmissionPolicy.attachmentTransferDeadline client recovery context next
+        relayWithin
+            AdmissionPolicy.attachmentTransferDeadline
+            AdmissionPolicy.relayDeadline
+            AdmissionPolicy.refusedBodyWait
+            client
+            recovery
+            context
+            next

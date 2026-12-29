@@ -1,5 +1,6 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Button } from "../ui/Button";
+import { PageMoves } from "../ui/PageMoves";
 import { Select } from "../ui/Select";
 import { FieldGroup } from "../ui/Field";
 import type { TypedFieldProps } from "../ui/DateField";
@@ -7,12 +8,15 @@ import { usePresentation } from "../presentation/context";
 import { renderCatalogKey } from "../presentation/messages";
 import { actorName } from "../presentation/actorName";
 import { NoticeView } from "../presentation/Message";
+import { useEndpoint } from "../hooks/useEndpoint";
 import { useEndpointPage } from "../hooks/useEndpointPage";
 import type { HumanReadReply, OperationTaskDefinition, PresentedValue } from "@contracts/client";
 
 type Props = Omit<TypedFieldProps, "field"> & {
   metadata: { labelId: string; hintId: string | null };
   caseId: string;
+  /** The choices are hidden while access is checked; the control keeps its place and focus. */
+  checking?: boolean;
   retainedChoice?: { value: string; labelId: string };
   lookup: NonNullable<OperationTaskDefinition["inputs"][number]["choicesFrom"]>;
 };
@@ -55,7 +59,7 @@ type LookupPage = NonNullable<ReturnType<typeof choices>>;
 type LookupResult = ReturnType<
   typeof useEndpointPage<Props["lookup"], LookupPage["items"][number], LookupPage>
 >;
-const LookupFeedback = ({ result }: { result: LookupResult }) => {
+const LookupFeedback = ({ result, fieldId }: { result: LookupResult; fieldId: string }) => {
   const p = usePresentation();
   return (
     <>
@@ -68,24 +72,81 @@ const LookupFeedback = ({ result }: { result: LookupResult }) => {
           <NoticeView value={result.message} />
         </p>
       )}
-      {result.cursor === null && result.message === null ? null : (
-        <Button
-          variant="secondary"
-          isDisabled={result.loading}
-          onPress={() => {
-            void result.load(result.cursor);
-          }}
-        >
-          {p.text(result.message === null ? "label.nextPage" : "ui.tryAgain")}
+      {result.message === null ? null : (
+        <Button variant="secondary" onPress={result.retry}>
+          {p.text("ui.tryAgain")}
         </Button>
       )}
+      <PageMoves moves={result.moves} top={fieldId} />
     </>
   );
 };
 
 const lookupUnavailable = (result: LookupResult, options: ReadonlyArray<unknown>) =>
-  result.loading || result.page === null || options.length === 0;
-const LookupChoices = ({ caseId, lookup, ...props }: Props) => {
+  result.page === null || options.length === 0;
+type Offered = LookupPage["items"][number];
+const offeredOption = (p: ReturnType<typeof usePresentation>, { value, label }: Offered) => ({
+  value,
+  label: renderCatalogKey(
+    p,
+    label.messageId,
+    Object.fromEntries(
+      label.arguments.map(({ key, value: argument }) => [key, choiceArgument(p, argument)]),
+    ),
+  ),
+});
+const lookupOptions = (
+  p: ReturnType<typeof usePresentation>,
+  items: ReadonlyArray<Offered>,
+  elsewhere: Offered | undefined,
+  { retainedChoice: retained, optional }: Pick<Props, "retainedChoice" | "optional">,
+) => {
+  const options = [...(elsewhere === undefined ? [] : [elsewhere]), ...items].map((item) =>
+    offeredOption(p, item),
+  );
+  if (
+    retained !== undefined &&
+    retained.value !== "" &&
+    !options.some((option) => option.value === retained.value)
+  ) {
+    options.unshift({ value: retained.value, label: renderCatalogKey(p, retained.labelId) });
+  }
+  if (optional === true) {
+    options.unshift({ value: "", label: p.text("label.notRecorded") });
+  }
+  return options;
+};
+/**
+ * The choice made on a page that the person has left. Its page is read again for as long as the
+ * choice stands, so its name is as fresh as everything else on screen, and goes with it.
+ */
+const useChoiceElsewhere = (
+  lookup: Props["lookup"],
+  input: (cursor: string | null) => { target: { kind: "ID"; caseId: string }; limit: number },
+  result: LookupResult,
+  value: string,
+) => {
+  const [chosen, setChosen] = useState<{ value: string; cursor: string | null } | null>(null);
+  const elsewhere =
+    result.page !== null &&
+    value !== "" &&
+    chosen?.value === value &&
+    !result.items.some((item) => item.value === value);
+  const reply = useEndpoint(lookup, input(chosen?.cursor ?? null), elsewhere).value;
+  const choice =
+    !elsewhere || reply === null
+      ? undefined
+      : choices(reply)?.items.find((item) => item.value === value);
+  return {
+    choice,
+    /** Nothing on screen says yet what was chosen, nor that it is no longer offered. */
+    hidden: result.page === null || (elsewhere && reply === null),
+    remember: (next: string) => {
+      setChosen({ value: next, cursor: result.cursor });
+    },
+  };
+};
+const LookupChoices = ({ caseId, lookup, checking = false, ...props }: Props) => {
   const p = usePresentation();
   const input = useCallback(
     (cursor: string | null) => ({
@@ -100,47 +161,36 @@ const LookupChoices = ({ caseId, lookup, ...props }: Props) => {
     input,
     choices,
   );
-  const { metadata, inputName, disabled, error, optional, value, onChange, sharedErrorId } = props;
+  const { metadata, inputName, disabled, error, value, onChange, sharedErrorId } = props;
   const errorId = sharedErrorId ?? `field-${inputName}-error`;
-  const options = result.items.map((item) => ({
-    value: item.value,
-    label: renderCatalogKey(
-      p,
-      item.label.messageId,
-      Object.fromEntries(
-        item.label.arguments.map(({ key, value: argument }) => [key, choiceArgument(p, argument)]),
-      ),
-    ),
-  }));
-  const retained = props.retainedChoice;
-  if (
-    retained !== undefined &&
-    retained.value !== "" &&
-    !options.some((option) => option.value === retained.value)
-  ) {
-    options.unshift({ value: retained.value, label: renderCatalogKey(p, retained.labelId) });
-  }
-  if (optional === true) {
-    options.unshift({ value: "", label: p.text("label.notRecorded") });
-  }
+  const describedBy = [error === undefined ? undefined : errorId, props.readOnlyReason]
+    .filter((id) => id !== undefined)
+    .join(" ");
+  const fieldId = `field-${inputName}`;
+  const name = renderCatalogKey(p, metadata.labelId);
+  const { choice, hidden, remember } = useChoiceElsewhere(lookup, input, result, value);
+  const unlisted = hidden ? name : p.text("label.choiceNotListed");
+  const options = lookupOptions(p, result.items, choice, props);
   return (
     <FieldGroup>
       <div className="text-field lookup-input">
         <Select
-          id={`field-${inputName}`}
-          label={renderCatalogKey(p, metadata.labelId)}
+          id={fieldId}
+          label={name}
           value={value}
-          fallbackLabel={
-            value === "" || result.page === null ? "" : p.text("label.choiceNotListed")
-          }
+          fallbackLabel={value === "" ? "" : unlisted}
           invalid={error !== undefined}
-          {...(error === undefined ? {} : { describedBy: errorId })}
+          {...(describedBy === "" ? {} : { describedBy })}
           options={options}
           description={metadata.hintId === null ? undefined : renderCatalogKey(p, metadata.hintId)}
-          disabled={disabled || lookupUnavailable(result, options)}
-          onChange={onChange}
+          readOnly={checking}
+          disabled={disabled || (!checking && lookupUnavailable(result, options))}
+          onChange={(next) => {
+            remember(next);
+            onChange(next);
+          }}
         />
-        <LookupFeedback result={result} />
+        {checking ? null : <LookupFeedback result={result} fieldId={fieldId} />}
         {error === undefined ? null : (
           <p id={errorId} role="alert">
             <NoticeView value={error} />

@@ -136,12 +136,14 @@ module RequestCodecs =
         |> finishRead RequestSchemas.ActorListRequest
 
     let accessRequestsRequest =
-        (record (fun cursor limit ->
+        (record (fun traversal cursor limit ->
             {
-                PageRequest.AfterCursor = cursor
+                AccessRequestsRequest.AfterCursor = cursor
                 Limit = limit
+                Traversal = traversal
             })
-        : Fields<PageRequest, _>)
+        : Fields<AccessRequestsRequest, _>)
+        |> optionalField "traversal" _.Traversal (VocabularyCodec.create ListTraversal.vocabulary)
         |> pageWith Paging.MaximumAccessRequestCursorCharacters _.AfterCursor _.Limit
         |> finishRead RequestSchemas.AccessRequestsRequest
 
@@ -336,16 +338,19 @@ module RequestCodecs =
             |> pageWith Paging.MaximumCaseCursorCharacters _.AfterCursor _.Limit
 
         let fields =
-            (record (fun page filter consistent ->
+            (record (fun page filter traversal ->
                 {
                     CaseListRequest.Page = page
                     Filter = filter
-                    ConsistentSnapshot = consistent
+                    Traversal = traversal
                 })
             : Fields<CaseListRequest, _>)
             |> flatten _.Page paging
             |> flatten _.Filter filterFields
-            |> optionalField "consistentSnapshot" _.ConsistentSnapshot boolean
+            |> optionalField
+                "traversal"
+                _.Traversal
+                (VocabularyCodec.create ListTraversal.vocabulary)
 
         fields |> finishRead RequestSchemas.CaseListRequest
 
@@ -472,7 +477,7 @@ module RequestCodecs =
                 AfterCursor = None
                 Limit = Paging.DefaultPageSize
                 IncludeInactive = inactive
-                ConsistentSnapshot = None
+                Traversal = None
             })
         : Fields<ReminderListRequest, _>)
         |> optionalField "target" _.Target caseSelector
@@ -508,15 +513,15 @@ module RequestCodecs =
         |> finishRead "WorkViewsRequest"
 
     let reminderListRequest =
-        (record (fun (selection: ReminderListRequest) consistent cursor limit ->
+        (record (fun (selection: ReminderListRequest) traversal cursor limit ->
             { selection with
                 AfterCursor = cursor
                 Limit = limit
-                ConsistentSnapshot = consistent
+                Traversal = traversal
             })
         : Fields<ReminderListRequest, _>)
         |> flatten id reminderSelectionFields
-        |> optionalField "consistentSnapshot" _.ConsistentSnapshot boolean
+        |> optionalField "traversal" _.Traversal (VocabularyCodec.create ListTraversal.vocabulary)
         |> optionalField "cursor" _.AfterCursor (boundedText 1 Paging.MaximumCaseCursorCharacters)
         |> field "limit" _.Limit (integer 1L (int64 Paging.MaximumPageSize) |> map int int64)
         |> build

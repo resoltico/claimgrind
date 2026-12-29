@@ -6,33 +6,42 @@ open ClaimGrind.RecordFormat
 /// Administration connects as a role that holds the operator append yet owns nothing: it is not
 /// the database owner, not a member of it, has no elevated attributes and has not switched role.
 /// Such a role cannot change the schema, disable its triggers or read the ledger seal. A schema
-/// without the format identity or the operator append is not a ClaimGrind schema.
+/// without a format identity or the operator append is not a ClaimGrind schema.
 module internal AdministrationAdmission =
     [<Literal>]
     let private OperatorAppend =
         "claimgrind.append_operator_operation(uuid,bigint,bytea,bytea,smallint,uuid,timestamptz,text,text,jsonb,jsonb,jsonb,bytea,bytea)"
 
+    /// Why a schema whose comment is not this build's identity is refused.
+    let refusal (comment: string option) =
+        match comment with
+        | Some identity when InstallationFormat.isIdentity identity -> OperatorFault.FormatMismatch
+        | _ -> OperatorFault.SchemaMismatch
+
     let private admit operator connection token =
         task {
             do! DatabaseProfile.require connection token
 
-            // A schema without the format identity is not ClaimGrind's. The comment is catalog data
+            // A schema without a format identity is not ClaimGrind's. The comment is catalog data
             // any login reads; resolving a function in a schema the login cannot use would raise.
             let! schema =
                 DatabaseSession.rows
                     connection
                     """
-                    SELECT pg_catalog.obj_description(oid, 'pg_namespace') = $1,
+                    SELECT pg_catalog.obj_description(oid, 'pg_namespace'),
                            pg_catalog.has_schema_privilege(oid, 'USAGE')
                     FROM pg_catalog.pg_namespace WHERE nspname = 'claimgrind'
                     """
-                    [| box InstallationFormat.Identity |]
+                    [||]
                     token
 
             match schema with
-            | [ row ] when DatabaseSession.optional<bool> 0 row = Some true ->
-                if not (DatabaseSession.value<bool> 1 row) then
-                    raise (OperatorFaultException OperatorFault.PermissionDenied)
+            | [ row ] ->
+                match DatabaseSession.optional<string> 0 row with
+                | Some InstallationFormat.Identity ->
+                    if not (DatabaseSession.value<bool> 1 row) then
+                        raise (OperatorFaultException OperatorFault.PermissionDenied)
+                | comment -> raise (OperatorFaultException(refusal comment))
             | _ -> raise (OperatorFaultException OperatorFault.SchemaMismatch)
 
             if operator then

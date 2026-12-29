@@ -272,7 +272,7 @@ let private caScope root configuration =
                 "postgres", "postgres", "witness"
                 "witness", "witness", "postgres"
                 "identity", "identity.localhost", "localhost"
-                "front", "localhost", "identity.localhost"
+                "front", "claimgrind.localhost", "identity.localhost"
             ] do
             Expect.isTrue (validates directory name) $"The {directory} leaf validates for {name}"
 
@@ -322,13 +322,14 @@ let private generated repository configuration (result: BoundedProcessResult) =
                 "authMode"
                 "serviceTrustRootFile"
                 "oidcTrustRootFile"
+                "approvalClientId"
             ])
-        "Only the six public connection members are generated"
+        "Only the seven public connection members are generated"
 
     let value (name: string) =
         root.GetProperty(name).GetString() |> nonNull
 
-    Expect.equal (value "serviceUrl") "https://localhost:7181/" "Configured Web port"
+    Expect.equal (value "serviceUrl") "https://claimgrind.localhost:7181/" "Configured Web port"
 
     Expect.equal
         (value "issuer")
@@ -343,6 +344,10 @@ let private generated repository configuration (result: BoundedProcessResult) =
             (value name)
             (Path.Combine(configuration, "ca.pem"))
             "Exact quoted public CA path"
+
+        match ClaimGrind.Cli.RemoteTls.Create(Some(value name), Uri(value "serviceUrl")) with
+        | Ok trust -> (trust :> IDisposable).Dispose()
+        | Error refusal -> failtestf "The command line trusts the generated CA: %A" refusal
 
     caScope repository configuration
 

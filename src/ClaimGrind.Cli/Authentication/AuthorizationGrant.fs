@@ -19,9 +19,12 @@ type internal RefreshToken private (value: string) =
             Ok(Some(RefreshToken value))
         | _ -> Error AccessFailure.OidcResponseInvalid
 
-/// The endpoint comes from the validated discovery document used for this grant.
-type internal AuthorizationGrant(access: AccessToken, refresh: RefreshToken option, endpoint: Uri) =
+/// The endpoint comes from the validated discovery document used for this grant, and the subject from
+/// the ID token of its sign-in. A service account's grant has none.
+type internal AuthorizationGrant
+    (access: AccessToken, refresh: RefreshToken option, endpoint: Uri, subject: string option) =
     member _.Access = access
+    member _.Subject = subject
     member _.Refresh = refresh
     member _.Endpoint = endpoint
     override _.ToString() = "<redacted authorization grant>"
@@ -30,6 +33,7 @@ module internal AuthorizationGrant =
     let fromResponse
         (observation: AccessTokens.Observation)
         endpoint
+        subject
         previous
         (response: TokenResponse)
         =
@@ -38,7 +42,12 @@ module internal AuthorizationGrant =
             try
                 RefreshToken.Admit response.RefreshToken
                 |> Result.map (fun refresh ->
-                    AuthorizationGrant(access, refresh |> Option.orElse previous, endpoint))
+                    AuthorizationGrant(
+                        access,
+                        refresh |> Option.orElse previous,
+                        endpoint,
+                        subject
+                    ))
             with
             | :? System.Text.Json.JsonException
             | :? InvalidOperationException

@@ -324,7 +324,7 @@ it.each(["access", "session"])(
     render(<CaseList onSelect={vi.fn()} />);
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Load more",
+        name: "Next page",
       }),
     );
     await screen.findByRole("alert");
@@ -340,11 +340,47 @@ it.each(["access", "session"])(
     ).toBeNull();
     expect(
       screen.queryByRole("button", {
-        name: "Load more",
+        name: "Next page",
       }),
     ).toBeNull();
   },
 );
+it.each([
+  { failure: "a lost connection", reply: () => Promise.reject(new Error("Synthetic loss")) },
+  {
+    failure: "a busy server",
+    reply: () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ hostFailure: { code: "RATE_LIMITED", phase: "NOT_STARTED" } }),
+          {
+            status: 429,
+            headers: { "Content-Type": "application/json", "Retry-After": "30" },
+          },
+        ),
+      ),
+  },
+])("keeps the rows and says so when a refresh fails after $failure", async ({ reply }) => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(page(true, null))
+    .mockImplementationOnce(reply)
+    .mockResolvedValueOnce(page(true, null));
+  vi.stubGlobal("fetch", fetch);
+  render(<CaseList onSelect={vi.fn()} />);
+  const name = "CC-260Q-KJ0K-1CGJ-Q3NP-85";
+  await screen.findByRole("link", { name });
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  expect(await screen.findByText("Couldn’t refresh")).toHaveAttribute("role", "status");
+  expect(screen.getByRole("link", { name })).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await screen.findByRole("link", { name });
+  await waitFor(() => {
+    expect(screen.queryByText("Couldn’t refresh")).toBeNull();
+  });
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
 it("masks the last accepted rows after a request-local failure", async () => {
   vi.stubGlobal(
     "fetch",
@@ -356,7 +392,7 @@ it("masks the last accepted rows after a request-local failure", async () => {
   render(<CaseList onSelect={vi.fn()} />);
   fireEvent.click(
     await screen.findByRole("button", {
-      name: "Load more",
+      name: "Next page",
     }),
   );
   await waitFor(() => {

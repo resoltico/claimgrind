@@ -394,6 +394,41 @@
     "source": "58c173e2e27e",
     "machineMade": true
   },
+  "ui.approval.waiting": {
+    "text": "Vuelve a iniciar sesión en la ventana que se abrió, con la cuenta que usas aquí. Después se registrará el cambio.",
+    "source": "353c582aca94",
+    "machineMade": true
+  },
+  "ui.approval.waitingToRead": {
+    "text": "Vuelve a iniciar sesión en la ventana que se abrió, con la cuenta que usas aquí. Después se mostrarán las entradas.",
+    "source": "5f9d508da12e",
+    "machineMade": true
+  },
+  "ui.approval.open": {
+    "text": "Abrir la ventana de inicio de sesión",
+    "source": "090a43ed06ff",
+    "machineMade": true
+  },
+  "ui.approval.show": {
+    "text": "Aprobar y mostrar",
+    "source": "c58e7c92e728",
+    "machineMade": true
+  },
+  "ui.approval.missed": {
+    "text": "No llegó ninguna aprobación en 5 minutos, así que esta solicitud no se envió.",
+    "source": "8ffef5506cd6",
+    "machineMade": true
+  },
+  "ui.approval.ended": {
+    "text": "Cierra esta ventana y vuelve a ClaimGrind.",
+    "source": "68aafc7ccf94",
+    "machineMade": true
+  },
+  "ui.approval.unmatched": {
+    "text": "Este inicio de sesión no corresponde a ninguna solicitud en espera. Vuelve a ClaimGrind e inténtalo de nuevo.",
+    "source": "b124d2f9593d",
+    "machineMade": true
+  },
   "ui.lookingUp": {
     "text": "Consultando…",
     "source": "a84f1079ee0e",
@@ -784,11 +819,6 @@
     "source": "732bb0a64015",
     "machineMade": true
   },
-  "ui.moreNotes": {
-    "text": "Más notas",
-    "source": "290e950a5d5c",
-    "machineMade": true
-  },
   "ui.notePlaceholder": {
     "text": "Escriba una nota…",
     "source": "14d759598e8e",
@@ -814,11 +844,6 @@
     "source": "d43925e74ff6",
     "machineMade": true
   },
-  "ui.morePayments": {
-    "text": "Más pagos",
-    "source": "a5bbc385d875",
-    "machineMade": true
-  },
   "ui.showAllPayments": {
     "text": "Mostrar todos los pagos",
     "source": "e1c9ee7b6ef7",
@@ -827,11 +852,6 @@
   "ui.resourceUnavailable": {
     "text": "Este elemento no está disponible.",
     "source": "46275555e5f4",
-    "machineMade": true
-  },
-  "ui.moreRoles": {
-    "text": "Más roles",
-    "source": "729c5362a7b7",
     "machineMade": true
   },
   "ui.reloadRoles": {
@@ -887,6 +907,26 @@
   "ui.previousPage": {
     "text": "Página anterior",
     "source": "1208ec01f223",
+    "machineMade": true
+  },
+  "ui.pages": {
+    "text": "Páginas",
+    "source": "9046da16aea9",
+    "machineMade": true
+  },
+  "ui.pageNumber": {
+    "text": "Página {page}",
+    "source": "7b2478a95138",
+    "machineMade": true
+  },
+  "ui.firstPage": {
+    "text": "Primera página",
+    "source": "0bdbb750609c",
+    "machineMade": true
+  },
+  "ui.listRestarted": {
+    "text": "Tu posición en esta lista ya no es válida. Esta es la primera página.",
+    "source": "8e2cf80ce0a2",
     "machineMade": true
   },
   "ui.documentPage.zero": {
@@ -992,11 +1032,6 @@
   "ui.moreViews": {
     "text": "Más vistas",
     "source": "76c7269afa9f",
-    "machineMade": true
-  },
-  "ui.loadMore": {
-    "text": "Cargar más",
-    "source": "ac8991ef0101",
     "machineMade": true
   },
   "ui.updatedAt": {
@@ -1139,6 +1174,41 @@
     "source": "6fb3e676d764",
     "machineMade": true
   },
+  "ui.sessionEnd.idle": {
+    "text": "Se cerrará su sesión a las {time} porque nadie ha hecho nada aquí durante un rato.",
+    "source": "a34ec95ba115",
+    "machineMade": true
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "Se cerrará su sesión en menos de 30 segundos.",
+    "source": "562c9240ccb2",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "Su sesión termina a las {time}. Después deberá iniciar sesión de nuevo. El texto que haya escrito permanece en esta pestaña.",
+    "source": "c2e0b0630ae7",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "Su sesión termina en menos de 30 segundos. Después deberá iniciar sesión de nuevo. El texto que haya escrito permanece en esta pestaña.",
+    "source": "0b4f3d8909a9",
+    "machineMade": true
+  },
+  "ui.sessionEnd.stay": {
+    "text": "Mantener la sesión iniciada",
+    "source": "b0a1ca803387",
+    "machineMade": true
+  },
+  "ui.retainedDraftHidden": {
+    "text": "El texto que escribió se conserva en esta pestaña. Volverá a aparecer cuando inicie sesión con la misma cuenta.",
+    "source": "847b4820d7f3",
+    "machineMade": true
+  },
+  "ui.discardRetainedDraft": {
+    "text": "Descartar este texto",
+    "source": "0808beec72e3",
+    "machineMade": true
+  },
   "ui.disclosureCaseSelector": {
     "text": "Referencia o ID del expediente",
     "source": "b07e40c617f1",
@@ -1162,6 +1232,11 @@
   "ui.attachmentPreviewFailed": {
     "text": "El navegador no pudo abrir la vista previa del archivo adjunto.",
     "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.attachmentPreviewEnded": {
+    "text": "La vista previa se cerró porque los archivos adjuntos cambiaron.",
+    "source": "57cdbb439f5f",
     "machineMade": true
   },
   "ui.sessionTerminationUnconfirmed": {

@@ -49,9 +49,19 @@
     "source": "bbb46788e17a",
     "machineMade": true
   },
+  "task.people.endAccess.label": {
+    "text": "结束当前访问",
+    "source": "c6d30bd2af58",
+    "machineMade": true
+  },
   "task.people.recoverOwner.meaning": {
     "text": "恢复用户账户的安装所有者权限，或注册新的所有者。",
     "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "task.people.endAccess.meaning": {
+    "text": "结束此账户目前的所有登录。其角色和启用状态保持不变。",
+    "source": "6279f1ab230f",
     "machineMade": true
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -62,6 +72,16 @@
   "diagnostic.NO_CHANGES": {
     "text": "请至少更改一个值。",
     "source": "819e0906065e",
+    "machineMade": true
+  },
+  "notice.approvalNeeded": {
+    "text": "此更改需要您批准：您将重新登录，仅批准此请求。",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "读取此内容需要您的批准：您重新登录以批准，然后可以在有限的时间内继续读取。",
+    "source": "8841bac35cba",
     "machineMade": true
   },
   "notice.changesOwnSignInIdentity": {
@@ -607,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "因维护暂停更改。您仍可查看案件并检查此前的更改。",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "请重新登录以批准此请求。批准仅对其所针对的那一个请求有效，且仅在几分钟内有效。",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {
@@ -3639,6 +3664,11 @@
     "source": "78dafa13c3bd",
     "machineMade": true
   },
+  "label.actionNotCurrentlyOffered": {
+    "text": "当前不提供该操作。",
+    "source": "793484a81b6a",
+    "machineMade": true
+  },
   "task.case.correctPayment.label": {
     "text": "更正付款记录",
     "source": "22b058e234e0",
@@ -5689,6 +5719,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "需要第二重验证",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "请退出登录，然后使用通行密钥、身份验证器应用或 ClaimGrind 接受的其他第二重验证方式登录。如果您刚刚设置了其中一种，请用它重新登录。如果您没有，请联系管理员。",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "已申请访问权限",
     "source": "119387f35ffc",
@@ -5904,14 +5944,29 @@
     "source": "c7f09f79feec",
     "machineMade": true
   },
-  "input.consistentSnapshot.label": {
-    "text": "保持相同的登记册状态",
-    "source": "1eee71db4a0b",
+  "input.traversal.label": {
+    "text": "列表发生变化时",
+    "source": "c06247305c98",
     "machineMade": true
   },
-  "input.consistentSnapshot.rule": {
-    "text": "如果加载更多结果时登记册有更新，请从第一页重新开始。",
-    "source": "6a6641f6f2ee",
+  "input.traversal.rule": {
+    "text": "选择列表自第一页后发生变化时后续页面的行为。未设置时，分页结束，需要重新开始。",
+    "source": "b288ea1dca98",
+    "machineMade": true
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "从第一页重新开始",
+    "source": "7e234e2758e7",
+    "machineMade": true
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "从同一位置继续",
+    "source": "a680bdae28ff",
+    "machineMade": true
+  },
+  "notice.listChanged": {
+    "text": "此列表已发生变化。",
+    "source": "7f5646f2bf06",
     "machineMade": true
   },
   "label.review.exactInstruction": {
@@ -6462,6 +6517,11 @@
   "task.people.recoverOwner.activity": {
     "text": "已恢复所有者访问权限",
     "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "task.people.endAccess.activity": {
+    "text": "已结束账户先前的登录",
+    "source": "881149ecbe99",
     "machineMade": true
   },
   "label.accountName": {

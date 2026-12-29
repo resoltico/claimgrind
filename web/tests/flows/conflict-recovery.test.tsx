@@ -324,6 +324,7 @@ const editor = (onCaseObserved = vi.fn()) => (
     <OperationEditor
       definition={definition}
       current={current(1)}
+      observedCase={current(1)}
       initialAct="case.amendRegistration"
       onCaseObserved={onCaseObserved}
       onClose={vi.fn()}
@@ -416,6 +417,7 @@ it("prefills decision edits and keeps money and the Before panel current through
     <OperationEditor
       definition={definition}
       current={decision(1, "4")}
+      observedCase={decision(1, "4")}
       initialAct="case.reviseDecision"
       onClose={vi.fn()}
       onCommitted={vi.fn()}
@@ -580,7 +582,7 @@ it("seeds the bounded conflict range, pages its issued cursor, and explicitly re
   expect(pages).toHaveLength(0);
   await user.click(
     screen.getByRole("button", {
-      name: "Load more",
+      name: "Next page",
     }),
   );
   await waitFor(() => {
@@ -588,7 +590,7 @@ it("seeds the bounded conflict range, pages its issued cursor, and explicitly re
       document.querySelectorAll(
         ".revision-conflict .region-timeline > li, .revision-conflict .table-view tbody > tr",
       ),
-    ).toHaveLength(12);
+    ).toHaveLength(2);
   });
   expect(document.querySelector(".revision-conflict")).toHaveTextContent(
     "SUPPLIED CONTINUATION ONLY",
@@ -781,7 +783,7 @@ it.each(["NONE", "SUMMARY"] as const)(
     expect(document.body).toHaveTextContent("Core change 53");
     await user.click(
       screen.getByRole("button", {
-        name: "Load more",
+        name: "Next page",
       }),
     );
     await waitFor(() => {
@@ -887,7 +889,7 @@ it("discards a late conflict page when explicit re-preparation replaces its owne
   });
   await user.click(
     screen.getByRole("button", {
-      name: "Load more",
+      name: "Next page",
     }),
   );
   const pageCall = fetch.mock.calls.find(
@@ -979,7 +981,9 @@ it.each([
           : refresh.promise;
       }
       if (path.endsWith("case.timeline")) {
-        cursors.push(JSON.parse(requestBody(init)));
+        const asked: unknown = JSON.parse(requestBody(init));
+        cursors.push(asked);
+        const further = JSON.stringify(asked).includes("remaining-range");
         const rows = empty
           ? []
           : [
@@ -989,7 +993,7 @@ it.each([
               },
             ];
         return Promise.resolve(
-          timelineResponse(cursors.length === 1 ? "remaining-range" : null, level, {
+          timelineResponse(further ? null : "remaining-range", level, {
             regions: [
               {
                 role: "RESULTS",
@@ -1006,7 +1010,7 @@ it.each([
                           prominence: "PRIMARY",
                           value: {
                             kind: "TEXT",
-                            value: `${level}_CONTINUATION_${cursors.length}`,
+                            value: `${level}_CONTINUATION_${further ? 2 : 1}`,
                           },
                         },
                       ],
@@ -1031,7 +1035,7 @@ it.each([
     expect(document.body).toHaveTextContent("Core change 53");
     await user.click(
       screen.getByRole("button", {
-        name: "Load more",
+        name: "Next page",
       }),
     );
     await screen.findByText(`${level}_CONTINUATION_1`);
@@ -1084,11 +1088,13 @@ it.each([
     }
     await user.click(
       screen.getByRole("button", {
-        name: "Load more",
+        name: "Next page",
       }),
     );
     await screen.findByText(`${level}_CONTINUATION_2`);
-    expect(cursors).toEqual([
+    // Once the case is known to be erased, the page on screen is read again.
+    expect(cursors).toHaveLength(level === "ERASED" ? 3 : 2);
+    expect([cursors[0], cursors.at(-1)]).toEqual([
       {
         target: {
           kind: "ID",
@@ -1120,7 +1126,7 @@ it.each([
     ).toBe(false);
   },
 );
-it("clears conflict views and its invalid cursor without replaying or revalidating", async () => {
+it("tells why a further page is refused and leads back, without replaying or revalidating", async () => {
   const initial = [fact(53)];
   let reads = 0;
   const conflict: HumanRejection_CONFLICT = {
@@ -1173,16 +1179,15 @@ it("clears conflict views and its invalid cursor without replaying or revalidati
   });
   await user.click(
     screen.getByRole("button", {
-      name: "Load more",
+      name: "Next page",
     }),
   );
   await screen.findByRole("alert");
   expect(document.body).not.toHaveTextContent("Core change 53");
-  expect(
-    screen.queryByRole("button", {
-      name: "Load more",
-    }),
-  ).toBeNull();
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
   expect(field).toHaveValue("My retained draft");
+  await user.click(screen.getByRole("button", { name: "Previous page" }));
+  expect(document.body).toHaveTextContent("Core change 53");
+  expect(screen.queryByRole("alert")).toBeNull();
   expect(reads).toBe(1);
 });

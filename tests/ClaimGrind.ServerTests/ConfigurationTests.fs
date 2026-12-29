@@ -28,7 +28,7 @@ let private configured action =
             Environment.SetEnvironmentVariable(name, null)
 
         let connection = Path.Combine(directory, "connection")
-        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=15")
+        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=16")
         let certificate = Path.Combine(directory, "server.pfx")
         use key = RSA.Create 2048
 
@@ -89,7 +89,16 @@ let private configured action =
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_CLIENT_SECRET_FILE", secret)
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_API_AUDIENCE", "api")
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_CLI_CLIENT_ID", "cli")
+        Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_CLI_APPROVAL_CLIENT_ID", "cli-approval")
+        Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_ID", "web-approval")
+
+        Environment.SetEnvironmentVariable(
+            "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_SECRET_FILE",
+            secret
+        )
+
         Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS", "automation")
+        Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_ACCEPTED_AMR", "passkey,otp")
 
         Environment.SetEnvironmentVariable(
             "CLAIMGRIND_WRITER_SOCKET",
@@ -136,7 +145,11 @@ let private catalogue () =
                 "CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"
                 "CLAIMGRIND_OIDC_API_AUDIENCE"
                 "CLAIMGRIND_OIDC_CLI_CLIENT_ID"
+                "CLAIMGRIND_OIDC_CLI_APPROVAL_CLIENT_ID"
+                "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_ID"
+                "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_SECRET_FILE"
                 "CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS"
+                "CLAIMGRIND_OIDC_ACCEPTED_AMR"
                 "CLAIMGRIND_OIDC_CA_CERT_FILE"
                 "CLAIMGRIND_WEB_PROBE_CA_CERT_FILE"
                 "CLAIMGRIND_METRICS_STATSD_HOST"
@@ -233,11 +246,11 @@ let private poolCapacity () =
 
         rejects
             connection
-            "Host=localhost;Maximum Pool Size=14"
+            "Host=localhost;Maximum Pool Size=15"
             "Fifteen primary slots are required"
 
         rejects connection "Host=localhost;Pooling=false" "The primary must pool"
-        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=15")
+        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=16")
 
         rejects
             witness
@@ -288,6 +301,24 @@ let private keyRing () =
         Environment.SetEnvironmentVariable("CLAIMGRIND_WEB_KEY_RING_DIRECTORY", null)
         Expect.throws (fun () -> load () |> ignore) "Required setting")
 
+let private idleLimit () =
+    configured (fun _ _ ->
+        let limit (value: string | null) =
+            Environment.SetEnvironmentVariable("CLAIMGRIND_WEB_SESSION_IDLE_MINUTES", value)
+            let configuration = load ()
+            use _certificates = Configuration.ownResources configuration
+            configuration.SessionIdle
+
+        Expect.equal (limit null) (TimeSpan.FromMinutes 30.) "The default"
+
+        Expect.equal
+            (limit "2")
+            (TimeSpan.FromMinutes 2.)
+            "The smallest that leaves time to answer"
+
+        for value in [ "0"; "1"; "31"; "2.5" ] do
+            Expect.throws (fun () -> limit value |> ignore) $"{value} minutes refused")
+
 let private digestSettings =
     [
         "CLAIMGRIND_DIGEST_SMTP_HOST", "mail.example.test"
@@ -323,7 +354,7 @@ let private expectDigestFault code setting =
 
 let private digestAvailability () =
     configured (fun _ connection ->
-        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=16")
+        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=17")
         let withoutSettings = load ()
         use _withoutCertificates = Configuration.ownResources withoutSettings
         Expect.isNone withoutSettings.Digest "Absent settings disable digest"
@@ -374,7 +405,7 @@ let private digestAvailability () =
 
 let private digestPrivateFiles () =
     configured (fun directory connection ->
-        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=16")
+        File.WriteAllText(connection, "Host=localhost;Maximum Pool Size=17")
 
         for setting, value in digestSettings do
             Environment.SetEnvironmentVariable(setting, value)
@@ -456,6 +487,32 @@ let private individualOidcSetting () =
         with WebConfigurationException [ WebStartupProblem.MissingSetting WebSetting.OidcApiAudience ] ->
             ())
 
+let private acceptedMethodsSetting () =
+    configured (fun _ _ ->
+        let problems (value: string | null) =
+            Environment.SetEnvironmentVariable("CLAIMGRIND_OIDC_ACCEPTED_AMR", value)
+
+            try
+                let configuration = load ()
+                use _resources = Configuration.ownResources configuration
+                []
+            with WebConfigurationException problems ->
+                problems
+
+        Expect.isEmpty (problems "otp,passkey") "The control starts"
+
+        match problems null with
+        | [ WebStartupProblem.MissingSetting WebSetting.OidcAcceptedAmr ] -> ()
+        | other -> failtestf "The writer does not start without the setting, got %A" other
+
+        for value in [ " "; "passkey,"; "otp,otp" ] do
+            Expect.isNonEmpty (problems value) $"The writer does not start with '{value}'"
+
+        match problems "passkey,PWD" with
+        | [ WebStartupProblem.OidcMethodInsufficient("pwd", MethodShortcoming.KnowledgeOnly) ] ->
+            ()
+        | other -> failtestf "The refused value and its reason are named, got %A" other)
+
 /// The front's settings name no storage login, key, key ring or identity secret, so the
 /// internet-facing process cannot be configured with one.
 let private frontHoldsNoSecret () =
@@ -469,6 +526,7 @@ let private frontHoldsNoSecret () =
                 WebSetting.LedgerKeyFile
                 WebSetting.KeyRingDirectory
                 WebSetting.OidcClientSecretFile
+                WebSetting.OidcWebApprovalClientSecretFile
                 WebSetting.DigestSmtpCredentialsFile
             ]
 
@@ -549,11 +607,15 @@ let tests =
         "host configuration"
         [
             testCase "one invalid OIDC setting names only that setting" individualOidcSetting
+            testCase
+                "the writer starts only with methods that prove a second factor"
+                acceptedMethodsSetting
             testCase "the front reads no storage, key or identity secret" frontHoldsNoSecret
             testCase
                 "the writer admits one exact unprivileged peer and an absolute socket"
                 writerPeer
             testCase "key ring requires an existing protected directory" keyRing
+            testCase "the idle limit leaves time to answer its notice" idleLimit
             testCase "the ledger key file admits a private P-256 private key only" ledgerKeyFile
             testCase "the service setting registry matches the configuration contract" catalogue
             testCase "defaults are bounded and out-of-range settings are refused" limits

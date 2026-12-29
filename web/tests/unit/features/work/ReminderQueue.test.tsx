@@ -1,4 +1,6 @@
 import { stubViewCounts } from "../../../support/dashboard-context.fixtures";
+import { testWorkspaceViews } from "../../../support/view-counts.fixtures";
+import { WorkspaceViewsContext } from "../../../../src/features/work/WorkspaceViews";
 import { humanReadReply } from "../../../support/human-read-reply.fixtures";
 import { within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -34,8 +36,8 @@ it("selects the first core view and changes views without adding hidden state pr
   });
   expect(reads.mock.calls[0]?.[1]).toEqual({
     view: "PENDING",
-    consistentSnapshot: true,
     text: "literal",
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   const user = userEvent.setup();
@@ -46,8 +48,8 @@ it("selects the first core view and changes views without adding hidden state pr
   });
   expect(reads.mock.calls[1]?.[1]).toEqual({
     view: "COMPLETED",
-    consistentSnapshot: true,
     text: "literal",
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   expect(screen.getByRole("searchbox", { name: "Filter this view" })).toHaveValue(
@@ -92,7 +94,11 @@ it("changes only the selected view when switching mode and shows owner defaults 
   await waitFor(() => {
     expect(reads).toHaveBeenCalledTimes(2);
   });
-  expect(reads.mock.calls[1]?.[1]).toEqual({ text: "literal", limit: 50 });
+  expect(reads.mock.calls[1]?.[1]).toEqual({
+    text: "literal",
+    traversal: "KEEP_POSITION",
+    limit: 50,
+  });
   expect(location.pathname + location.search).toBe("/reminders?q=literal&filters=manual");
   expect(screen.queryByRole("tab")).toBeNull();
   await user.click(moreFilters());
@@ -104,7 +110,12 @@ it("changes only the selected view when switching mode and shows owner defaults 
   await waitFor(() => {
     expect(reads).toHaveBeenCalledTimes(3);
   });
-  expect(reads.mock.calls[2]?.[1]).toEqual({ text: "literal", includeInactive: true, limit: 50 });
+  expect(reads.mock.calls[2]?.[1]).toEqual({
+    text: "literal",
+    includeInactive: true,
+    traversal: "KEEP_POSITION",
+    limit: 50,
+  });
   await user.click(moreFilters());
   await user.click(mode());
   await waitFor(() => {
@@ -112,9 +123,9 @@ it("changes only the selected view when switching mode and shows owner defaults 
   });
   expect(reads.mock.calls[3]?.[1]).toEqual({
     view: "PENDING",
-    consistentSnapshot: true,
     text: "literal",
     includeInactive: true,
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   await user.click(moreFilters());
@@ -123,4 +134,29 @@ it("changes only the selected view when switching mode and shows owner defaults 
   expect(mode()).toHaveAttribute("aria-pressed", "false");
   await user.keyboard("{Escape}");
   expect(screen.getByRole("tab", { name: "Pending" })).toHaveAttribute("aria-selected", "true");
+});
+
+it("keeps an open filter panel and its choices when the views arrive", async () => {
+  const list = Promise.withResolvers<never>().promise;
+  mockEndpoint("reminder.list").mockReturnValue(list);
+  navigate("/reminders?view=PENDING", true);
+  const pending = { data: null, loading: true, message: null };
+  const { rerender } = render(
+    <WorkspaceViewsContext value={{ cases: pending, reminders: pending }}>
+      <ReminderQueue />
+    </WorkspaceViewsContext>,
+  );
+  expect(screen.queryByRole("tab")).toBeNull();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "More filters" }));
+  await user.click(screen.getByRole("checkbox", { name: "Include inactive case work" }));
+  const panel = screen.getByRole("dialog");
+  rerender(
+    <WorkspaceViewsContext value={testWorkspaceViews}>
+      <ReminderQueue />
+    </WorkspaceViewsContext>,
+  );
+  expect(document.querySelectorAll('[role="tab"]').length).toBeGreaterThan(0);
+  expect(screen.getByRole("dialog")).toBe(panel);
+  expect(screen.getByRole("checkbox", { name: "Include inactive case work" })).not.toBeChecked();
 });

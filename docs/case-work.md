@@ -62,7 +62,8 @@ Each tab counts its full view using the same read as the list rows. The main nav
 can read across the installation.
 
 Open a row for its workspace, or use **Reassign** to hand it over directly. Totals use the same selection
-and remain separate by currency. **Load more** adds a page from the same register state.
+and remain separate by currency. **Next page** and **Previous page** move
+through the list.
 
 ```sh
 claimgrind case list --view needs-attention
@@ -75,7 +76,11 @@ claimgrind case summary --view mine
 Responsibility leaves read permissions as they were. Dates and overdue labels use the installation's
 business date.
 
-If the register or business date changes while paging in Web, choose **Try again** to start again from the first page.
+In Web, a list shows one page of up to 50 rows. A change in the register does not move you to another
+page: your page shows what now follows your place in the list, and **This list has changed.** offers
+the first page. If your place is no longer valid, for example after the business date changes, the
+list shows its first page and says so. Printing and the browser's own search cover the page on
+screen; **Download CSV** has the whole selection.
 Report pages also restart when the facts contributing to their totals change.
 
 Find shows policy numbers and insurer claim references beside matching cases. A reference with invalid

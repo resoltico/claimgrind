@@ -6,6 +6,7 @@ open System.Threading.Tasks
 open Expecto
 open ClaimGrind.Domain
 open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
 open ClaimGrind.Application.Storage
 open ClaimGrind.Application.Reads
 open ClaimGrind.Application.Execution
@@ -66,7 +67,8 @@ let tests =
                                     raise (IO.IOException "synthetic writer secret")
                             }
 
-                        use _sink = ClaimGrind.Server.StorageFailureLog.attach writer
+                        use log = new ClaimGrind.Server.BoundedLog(TimeProvider.System, writer)
+                        use _sink = ClaimGrind.Server.StorageFailureLog.attach log
 
                         use _diagnostic = FailureDiagnostics.scope FailurePhase.Commit
 
@@ -208,6 +210,36 @@ let tests =
                             "One internally generated request correlation across attempts"
                     }
             }
+            test "refusals an operator can correct are no storage failures" {
+                let observed = Collections.Concurrent.ConcurrentQueue<Guid option>()
+                let request = Guid.NewGuid()
+
+                use _subscription =
+                    StorageDiagnostics.subscribe (fun value ->
+                        observed.Enqueue value.RequestCorrelation)
+
+                use _request = StorageDiagnostics.correlate request
+
+                let reported fault =
+                    observed.Clear()
+                    use _attempt = FailureDiagnostics.scope FailurePhase.Read
+                    FailureDiagnostics.report (OperatorFaultException fault)
+                    observed |> Seq.contains (Some request)
+
+                for fault in
+                    [
+                        OperatorFault.PersonNotFound
+                        OperatorFault.AccessEndRefused
+                        OperatorFault.OwnerRecoveryRefused
+                        OperatorFault.OwnerRecoveryNameRequired
+                        OperatorFault.OwnerRecoveryIdentityReserved
+                        OperatorFault.AttachmentRepairRefused
+                    ] do
+                    Expect.isFalse (reported fault) $"%A{fault} answers the request"
+
+                for fault in [ OperatorFault.DataKeyInvalid; OperatorFault.IntegrityFailure ] do
+                    Expect.isTrue (reported fault) $"%A{fault} is a fault of the installation"
+            }
             testTask "startup sessions and housekeeping report real provider failures once" {
                 do!
                     task {
@@ -272,6 +304,7 @@ let tests =
                                         let! _ =
                                             runtime.Sessions.Retrieve(
                                                 String.replicate 64 "a",
+                                                None,
                                                 CancellationToken.None
                                             ) in
 
@@ -335,7 +368,8 @@ let tests =
                 use writer = IO.TextWriter.Synchronized text
 
                 for _ in 1..3 do
-                    let sink = ClaimGrind.Server.StorageFailureLog.attach writer
+                    use log = new ClaimGrind.Server.BoundedLog(TimeProvider.System, writer)
+                    let sink = ClaimGrind.Server.StorageFailureLog.attach log
 
                     do
                         use _attempt = FailureDiagnostics.scope FailurePhase.Read

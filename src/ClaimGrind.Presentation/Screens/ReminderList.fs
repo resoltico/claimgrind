@@ -204,7 +204,8 @@ module ReminderListScreen =
                 |> withEmpty "label.noReminders"
             ]
 
-    let view selection state (reply: ReminderPage) = rows selection state reply.Items
+    let view selection state (reply: ReminderPage) =
+        rows selection state reply.Items |> withListChange reply.ListChanged
 
     let document (request: ReminderListRequest) (value: ReminderPage) =
         let screen = view request.View request.State value

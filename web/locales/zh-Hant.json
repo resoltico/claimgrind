@@ -394,6 +394,41 @@
     "source": "58c173e2e27e",
     "machineMade": true
   },
+  "ui.approval.waiting": {
+    "text": "請在開啟的視窗中，使用您在此處使用的帳戶重新登入。之後將記錄更改。",
+    "source": "353c582aca94",
+    "machineMade": true
+  },
+  "ui.approval.waitingToRead": {
+    "text": "請在開啟的視窗中，用您在此處使用的帳戶重新登入。之後將顯示這些項目。",
+    "source": "5f9d508da12e",
+    "machineMade": true
+  },
+  "ui.approval.open": {
+    "text": "開啟登入視窗",
+    "source": "090a43ed06ff",
+    "machineMade": true
+  },
+  "ui.approval.show": {
+    "text": "核准並顯示",
+    "source": "c58e7c92e728",
+    "machineMade": true
+  },
+  "ui.approval.missed": {
+    "text": "5 分鐘內未收到核准，因此未傳送此請求。",
+    "source": "8ffef5506cd6",
+    "machineMade": true
+  },
+  "ui.approval.ended": {
+    "text": "請關閉此視窗並返回 ClaimGrind。",
+    "source": "68aafc7ccf94",
+    "machineMade": true
+  },
+  "ui.approval.unmatched": {
+    "text": "此次登入不對應任何等待中的要求。請返回 ClaimGrind 重試。",
+    "source": "b124d2f9593d",
+    "machineMade": true
+  },
   "ui.lookingUp": {
     "text": "正在查詢…",
     "source": "a84f1079ee0e",
@@ -784,11 +819,6 @@
     "source": "732bb0a64015",
     "machineMade": true
   },
-  "ui.moreNotes": {
-    "text": "更多備註",
-    "source": "290e950a5d5c",
-    "machineMade": true
-  },
   "ui.notePlaceholder": {
     "text": "撰寫備註…",
     "source": "14d759598e8e",
@@ -814,11 +844,6 @@
     "source": "d43925e74ff6",
     "machineMade": true
   },
-  "ui.morePayments": {
-    "text": "更多付款",
-    "source": "a5bbc385d875",
-    "machineMade": true
-  },
   "ui.showAllPayments": {
     "text": "顯示所有付款",
     "source": "e1c9ee7b6ef7",
@@ -827,11 +852,6 @@
   "ui.resourceUnavailable": {
     "text": "此項目無法使用。",
     "source": "46275555e5f4",
-    "machineMade": true
-  },
-  "ui.moreRoles": {
-    "text": "更多角色",
-    "source": "729c5362a7b7",
     "machineMade": true
   },
   "ui.reloadRoles": {
@@ -887,6 +907,26 @@
   "ui.previousPage": {
     "text": "上一頁",
     "source": "1208ec01f223",
+    "machineMade": true
+  },
+  "ui.pages": {
+    "text": "頁面",
+    "source": "9046da16aea9",
+    "machineMade": true
+  },
+  "ui.pageNumber": {
+    "text": "第 {page} 頁",
+    "source": "7b2478a95138",
+    "machineMade": true
+  },
+  "ui.firstPage": {
+    "text": "第一頁",
+    "source": "0bdbb750609c",
+    "machineMade": true
+  },
+  "ui.listRestarted": {
+    "text": "您在此清單中的位置已失效。這是第一頁。",
+    "source": "8e2cf80ce0a2",
     "machineMade": true
   },
   "ui.documentPage.zero": {
@@ -992,11 +1032,6 @@
   "ui.moreViews": {
     "text": "更多檢視",
     "source": "76c7269afa9f",
-    "machineMade": true
-  },
-  "ui.loadMore": {
-    "text": "載入更多",
-    "source": "ac8991ef0101",
     "machineMade": true
   },
   "ui.updatedAt": {
@@ -1139,6 +1174,41 @@
     "source": "6fb3e676d764",
     "machineMade": true
   },
+  "ui.sessionEnd.idle": {
+    "text": "由於此處已有一段時間無人操作，您將在 {time} 登出。",
+    "source": "a34ec95ba115",
+    "machineMade": true
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "您將在 30 秒內登出。",
+    "source": "562c9240ccb2",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "您的工作階段將在 {time} 結束。之後您必須重新登入。您輸入的文字會保留在此分頁中。",
+    "source": "c2e0b0630ae7",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "您的工作階段將在 30 秒內結束。之後您必須重新登入。您輸入的文字會保留在此分頁中。",
+    "source": "0b4f3d8909a9",
+    "machineMade": true
+  },
+  "ui.sessionEnd.stay": {
+    "text": "保持登入",
+    "source": "b0a1ca803387",
+    "machineMade": true
+  },
+  "ui.retainedDraftHidden": {
+    "text": "您輸入的文字保留在此分頁中。使用同一帳戶登入後會再次顯示。",
+    "source": "847b4820d7f3",
+    "machineMade": true
+  },
+  "ui.discardRetainedDraft": {
+    "text": "捨棄此文字",
+    "source": "0808beec72e3",
+    "machineMade": true
+  },
   "ui.disclosureCaseSelector": {
     "text": "案件參考編號或 ID",
     "source": "b07e40c617f1",
@@ -1162,6 +1232,11 @@
   "ui.attachmentPreviewFailed": {
     "text": "瀏覽器無法開啟附件預覽。",
     "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.attachmentPreviewEnded": {
+    "text": "附件已更改，因此預覽已關閉。",
+    "source": "57cdbb439f5f",
     "machineMade": true
   },
   "ui.sessionTerminationUnconfirmed": {

@@ -799,7 +799,7 @@ let private rollbackRefusesReads =
                 Service.list
                     service
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         Page = { AfterCursor = None; Limit = 50 }
                         Filter = CaseListFilter.empty<string>
                     }

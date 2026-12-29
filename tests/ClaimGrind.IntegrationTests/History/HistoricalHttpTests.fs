@@ -56,7 +56,7 @@ let private caller (database: PostgresFixture.Database) =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (owner) submission ((token))
+                return! ApprovedService.executeSubmission (owner) submission ((token))
             }))
 
         acceptedPeople registered

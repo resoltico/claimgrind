@@ -36,15 +36,20 @@ if (typeof image !== "string" || !/^postgres:[1-9][0-9]*\.[0-9]+@sha256:[0-9a-f]
 process.stdout.write(image);
 JAVASCRIPT
 )"
-sign_in_callback="$(node --input-type=module - "${root}/deployment/host-auth-routes.json" <<'JAVASCRIPT'
+web_callback() {
+  node --input-type=module - "${root}/deployment/host-auth-routes.json" "$1" <<'JAVASCRIPT'
 import { readFileSync } from "node:fs";
-const { signInCallback } = JSON.parse(readFileSync(process.argv[2], "utf8"));
-if (typeof signInCallback !== "string" || !/^\/[a-z0-9/-]+$/u.test(signInCallback)) {
-  throw new Error("The host authentication contract must declare a sign-in callback path.");
+const [routes, name] = process.argv.slice(2);
+const callback = JSON.parse(readFileSync(routes, "utf8"))[name];
+if (typeof callback !== "string" || !/^\/[a-z0-9/-]+$/u.test(callback)) {
+  throw new Error("Invalid host authentication routes");
 }
-process.stdout.write(signInCallback);
+process.stdout.write(callback);
 JAVASCRIPT
-)"
+}
+sign_in_callback="$(web_callback signInCallback)"
+approval_callback="$(web_callback approvalCallback)"
+provider_sign_out="$(web_callback providerSignOut)"
 uuid() {
   local hex
   hex="$(openssl rand -hex 16)"
@@ -81,7 +86,7 @@ leaf postgres 'DNS:postgres'
 leaf witness 'DNS:witness'
 leaf identity 'DNS:identity.localhost'
 leaf identity-db 'DNS:identity-db'
-leaf front 'DNS:localhost'
+leaf front 'DNS:claimgrind.localhost'
 rm -f "${configuration}/ca.key"
 # Administration authenticates to PostgreSQL and the witness with one client certificate per role, from
 # its own CA, separate from the server trust root. The certificate CN names the role; the CA key is discarded.
@@ -118,15 +123,19 @@ witness_runtime="$(openssl rand -hex 32)"
 identity_superuser="$(openssl rand -hex 32)"
 identity_database="$(openssl rand -hex 32)"
 web_secret="$(openssl rand -hex 32)"
+web_approval_secret="$(openssl rand -hex 32)"
 service_secret="$(openssl rand -hex 32)"
 owner_login="$(openssl rand -hex 32)"
+owner_code="$(set -e; node "${root}/deployment/identity-realm.mjs" --one-time-code)"
 printf '%s' "${superuser_password}" >"${configuration}/postgres/superuser.password"
 printf '%s' "${admin_password}" >"${configuration}/postgres/admin.password"
 printf '%s' "${runtime_password}" >"${configuration}/postgres/runtime.password"
 printf '%s' "${auditor_password}" >"${configuration}/postgres/auditor.password"
 printf '%s' "${web_secret}" >"${configuration}/writer/client.secret"
+printf '%s' "${web_approval_secret}" >"${configuration}/writer/approval-client.secret"
 printf '%s' "${service_secret}" >"${configuration}/service-client.secret"
 printf '%s\n' "${owner_login}" >"${configuration}/owner-login.password"
+printf '%s\n' "${owner_code}" >"${configuration}/owner-login.code"
 printf '%s\n' "Host=postgres;Database=claimgrind;Username=claimgrind_admin;Password=${admin_password};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/ca.pem;SSL Certificate=/etc/claimgrind/admin.pem;SSL Key=/etc/claimgrind/admin.key" >"${configuration}/administration/admin.connection"
 printf '%s\n' "Host=postgres;Database=claimgrind;Username=claimgrind_runtime;Password=${runtime_password};SSL Mode=VerifyFull;Channel Binding=Require;Root Certificate=/etc/claimgrind/runtime/ca.pem" >"${configuration}/writer/runtime.connection"
 # Continuous verification reads the whole register; its command timeout bounds one batch, not the run.
@@ -149,27 +158,16 @@ db-username=keycloak
 db-password=${identity_database}
 CONF
 # The realm, with its client secrets, is read once: the identity-import service imports it into
-# the identity database and deletes it. Keycloak itself never mounts this directory. The Web and CLI
-# clients list their scopes, because Keycloak would otherwise offer both offline_access, whose
-# refresh tokens outlive the person's session at the provider. That session ends after 8 hours, as
-# long as ClaimGrind honours a sign-in: until then a new sign-in in the same browser also renews the
-# sign-in time that older tokens of the session report.
-cat >"${configuration}/identity-import/claimgrind.json" <<JSON
-{"realm":"claimgrind","enabled":true,"sslRequired":"all","ssoSessionMaxLifespan":28800,"loginWithEmailAllowed":false,"displayName":"ClaimGrind","loginTheme":"claimgrind","internationalizationEnabled":true,"supportedLocales":["en","lv","ar","ko","zh-Hans","zh-Hant","ja","es","de"],"defaultLocale":"en","bruteForceProtected":true,"bruteForceStrategy":"MULTIPLE","failureFactor":10,"waitIncrementSeconds":60,"maxFailureWaitSeconds":900,"maxDeltaTimeSeconds":43200,"quickLoginCheckMilliSeconds":1000,"minimumQuickLoginWaitSeconds":60,"permanentLockout":false,"passwordPolicy":"length(15) and maxLength(128) and notUsername and notEmail and passwordHistory(5)","otpPolicyType":"totp","otpPolicyAlgorithm":"HmacSHA1","otpPolicyDigits":6,"otpPolicyPeriod":30,"otpPolicyCodeReusable":false,"authenticationFlows":[
-{"id":"5f0f1d9e-6d0c-4c52-9a53-0e4c4a1d7f01","alias":"claimgrind sign-in","description":"Password and second factor at every sign-in; never an existing session","providerId":"basic-flow","topLevel":true,"builtIn":false,"authenticationExecutions":[{"authenticator":"auth-username-password-form","authenticatorFlow":false,"requirement":"REQUIRED","priority":10,"userSetupAllowed":false},{"flowAlias":"claimgrind second factor","authenticatorFlow":true,"requirement":"CONDITIONAL","priority":20,"userSetupAllowed":false}]},
-{"alias":"claimgrind second factor","description":"Asked of every account that has enrolled one","providerId":"basic-flow","topLevel":false,"builtIn":false,"authenticationExecutions":[{"authenticator":"conditional-user-configured","authenticatorFlow":false,"requirement":"REQUIRED","priority":10,"userSetupAllowed":false},{"authenticator":"auth-otp-form","authenticatorFlow":false,"requirement":"REQUIRED","priority":20,"userSetupAllowed":false}]}
-],"clients":[
-{"clientId":"claimgrind-web","defaultClientScopes":["web-origins","acr","profile","roles","basic","email"],"optionalClientScopes":[],"authenticationFlowBindingOverrides":{"browser":"5f0f1d9e-6d0c-4c52-9a53-0e4c4a1d7f01"},"enabled":true,"publicClient":false,"fullScopeAllowed":false,"secret":"${web_secret}","standardFlowEnabled":true,"directAccessGrantsEnabled":false,"redirectUris":["https://localhost:${web_port}${sign_in_callback}"],"attributes":{"pkce.code.challenge.method":"S256","post.logout.redirect.uris":"https://localhost:${web_port}/"}},
-{"clientId":"claimgrind-cli","defaultClientScopes":["web-origins","acr","profile","roles","basic","email"],"optionalClientScopes":[],"authenticationFlowBindingOverrides":{"browser":"5f0f1d9e-6d0c-4c52-9a53-0e4c4a1d7f01"},"enabled":true,"publicClient":true,"fullScopeAllowed":false,"standardFlowEnabled":true,"directAccessGrantsEnabled":false,"redirectUris":["http://127.0.0.1"],"attributes":{"pkce.code.challenge.method":"S256"},"protocolMappers":[{"name":"api","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","config":{"included.custom.audience":"claimgrind-api","id.token.claim":"false","access.token.claim":"true"}},{"name":"claimgrind-principal","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"claimgrind_principal","claim.value":"human","jsonType.label":"String","id.token.claim":"false","access.token.claim":"true"}}]},
-{"clientId":"claimgrind-service","enabled":true,"publicClient":false,"fullScopeAllowed":false,"secret":"${service_secret}","serviceAccountsEnabled":true,"standardFlowEnabled":false,"directAccessGrantsEnabled":false,"protocolMappers":[{"name":"api","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","config":{"included.custom.audience":"claimgrind-api","id.token.claim":"false","access.token.claim":"true"}},{"name":"claimgrind-principal","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"claimgrind_principal","claim.value":"service","jsonType.label":"String","id.token.claim":"false","access.token.claim":"true"}}]}
-],"users":[{"id":"${owner_subject}","username":"owner","enabled":true,"email":"owner@example.test","emailVerified":true,"firstName":"Local","lastName":"Owner","requiredActions":["UPDATE_PASSWORD","CONFIGURE_TOTP"],"credentials":[{"type":"password","value":"${owner_login}","temporary":true}]}]}
+# the identity database and deletes it. Keycloak itself never mounts this directory.
+node "${root}/deployment/identity-realm.mjs" >"${configuration}/identity-import/claimgrind.json" <<JSON
+{"webOrigin":"https://claimgrind.localhost:${web_port}","signInCallback":"${sign_in_callback}","approvalCallback":"${approval_callback}","providerSignOut":"${provider_sign_out}","webSecret":"${web_secret}","webApprovalSecret":"${web_approval_secret}","serviceSecret":"${service_secret}","ownerSubject":"${owner_subject}","ownerPassword":"${owner_login}","ownerCode":"${owner_code}"}
 JSON
 # The front's settings name no database login, key or identity secret; the writer's name no listener.
 cat >"${configuration}/front.env" <<ENV
 CLAIMGRIND_WEB_CERTIFICATE_PATH=/etc/claimgrind/front/server.pfx
-CLAIMGRIND_WEB_ORIGIN=https://localhost:${web_port}
+CLAIMGRIND_WEB_ORIGIN=https://claimgrind.localhost:${web_port}
 CLAIMGRIND_WEB_LISTEN_ADDRESS=0.0.0.0
-CLAIMGRIND_WEB_LISTEN_PORT=5443
+CLAIMGRIND_WEB_LISTEN_PORT=${web_port}
 CLAIMGRIND_WEB_PROBE_CA_CERT_FILE=/etc/claimgrind/front/ca.pem
 CLAIMGRIND_WRITER_SOCKET=/run/claimgrind-writer/writer.sock
 ENV
@@ -180,14 +178,18 @@ CLAIMGRIND_AUDITOR_CONNECTION_FILE=/etc/claimgrind/runtime/auditor.connection
 CLAIMGRIND_DATA_KEY_FILE=/run/claimgrind/data.key
 CLAIMGRIND_LEDGER_KEY_FILE=/run/claimgrind/ledger.key
 CLAIMGRIND_WEB_KEY_RING_DIRECTORY=/var/lib/claimgrind/key-ring
-CLAIMGRIND_WEB_ORIGIN=https://localhost:${web_port}
+CLAIMGRIND_WEB_ORIGIN=https://claimgrind.localhost:${web_port}
 CLAIMGRIND_WRITER_SOCKET=/run/claimgrind-writer/writer.sock
 CLAIMGRIND_OIDC_ISSUER=https://identity.localhost:${identity_port}/realms/claimgrind
 CLAIMGRIND_OIDC_CLIENT_ID=claimgrind-web
 CLAIMGRIND_OIDC_CLIENT_SECRET_FILE=/etc/claimgrind/runtime/client.secret
 CLAIMGRIND_OIDC_API_AUDIENCE=claimgrind-api
 CLAIMGRIND_OIDC_CLI_CLIENT_ID=claimgrind-cli
+CLAIMGRIND_OIDC_CLI_APPROVAL_CLIENT_ID=claimgrind-cli-approval
+CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_ID=claimgrind-web-approval
+CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_SECRET_FILE=/etc/claimgrind/runtime/approval-client.secret
 CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS=claimgrind-service
+CLAIMGRIND_OIDC_ACCEPTED_AMR=passkey,otp
 CLAIMGRIND_OIDC_CA_CERT_FILE=/etc/claimgrind/runtime/ca.pem
 ENV
 # Escape dotenv syntax and interpolation while retaining the exact host path.
@@ -195,7 +197,7 @@ dotenv_configuration="${configuration//\\/\\\\}"
 dotenv_configuration="${dotenv_configuration//\"/\\\"}"
 dotenv_configuration="${dotenv_configuration//\$/\$\$}"
 printf 'CLAIMGRIND_CONFIG_DIR="%s"\n' "${dotenv_configuration}" >"${configuration}/compose.env"
-printf 'CLAIMGRIND_COMPOSE_PROJECT=%s\nCLAIMGRIND_BUSINESS_ZONE=%s\nCLAIMGRIND_HOST_PORT=%s\nCLAIMGRIND_IDENTITY_PORT=%s\n' "${project}" "${zone}" "${web_port}" "${identity_port}" >>"${configuration}/compose.env"
+printf 'CLAIMGRIND_COMPOSE_PROJECT=%s\nCLAIMGRIND_BUSINESS_ZONE=%s\nCLAIMGRIND_HOST_PORT=%s\nCLAIMGRIND_FRONT_PORT=%s\nCLAIMGRIND_IDENTITY_PORT=%s\n' "${project}" "${zone}" "${web_port}" "${web_port}" "${identity_port}" >>"${configuration}/compose.env"
 # Owner identity is public configuration; initialize mints the operation identity in its transaction.
 dotenv_owner_name="${owner_display_name//\\/\\\\}"
 dotenv_owner_name="${dotenv_owner_name//\"/\\\"}"
@@ -209,9 +211,10 @@ const [configuration, webPort, identityPort] = process.argv.slice(2);
 const profileDirectory = path.join(configuration, "cli", "claimgrind");
 mkdirSync(profileDirectory, { recursive: true, mode: 0o700 });
 writeFileSync(path.join(profileDirectory, "profile.json"), JSON.stringify({
-  serviceUrl: `https://localhost:${webPort}/`,
+  serviceUrl: `https://claimgrind.localhost:${webPort}/`,
   issuer: `https://identity.localhost:${identityPort}/realms/claimgrind`,
   clientId: "claimgrind-cli",
+  approvalClientId: "claimgrind-cli-approval",
   authMode: "interactive",
   serviceTrustRootFile: path.join(configuration, "ca.pem"),
   oidcTrustRootFile: path.join(configuration, "ca.pem"),
@@ -243,9 +246,9 @@ docker run --rm --name "${project}-permissions" --label claimgrind.configuration
   --network none --read-only --mount "type=bind,\"source=${mount_configuration}\",target=/config" \
   --user 0 --entrypoint /bin/sh "${postgres_image}" \
   -c "set -eu; chown -R 999:999 /config/postgres /config/witness /config/identity-db; chown -R 1000:1000 /config/identity /config/identity-import; chown -R ${front_uid}:${claimgrind_gid} /config/front"
-unset superuser_password admin_password runtime_password auditor_password witness_superuser witness_admin witness_runtime identity_superuser identity_database web_secret service_secret owner_login
-printf 'Created fresh local configuration. Username: owner. Password file: %s/owner-login.password\n' "${configuration}"
-printf 'The password is temporary: the first sign-in replaces it and enrols an authenticator app.\n'
+unset superuser_password admin_password runtime_password auditor_password witness_superuser witness_admin witness_runtime identity_superuser identity_database web_secret web_approval_secret service_secret owner_login owner_code
+printf 'Created fresh local configuration. Username: owner. Password file: %s/owner-login.password. One-time code file: %s/owner-login.code\n' "${configuration}" "${configuration}"
+printf 'Both serve the first sign-in only: it replaces the password and enrols an authenticator app. Sign in again with that, then add passkeys.\n'
 printf 'Use the isolated browser profile and public CA. Leaf certificates expire after 30 days.\n'
 printf 'CLI setup in Bash\nclaimgrind() { XDG_CONFIG_HOME=%q XDG_STATE_HOME=%q command claimgrind "$@"; }\nclaimgrind configure --show\n' \
   "${configuration}/cli" "${configuration}/cli-state"

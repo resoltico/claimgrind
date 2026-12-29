@@ -507,6 +507,9 @@ module ResponseCodecs =
                 unitVariant
                     (RequesterKind.token RequesterKind.SignInRequired)
                     RequesterState.SignInRequired
+                unitVariant
+                    (RequesterKind.token RequesterKind.SecondFactorRequired)
+                    RequesterState.SecondFactorRequired
             ]
 
     let terminationScope =
@@ -555,11 +558,12 @@ module ResponseCodecs =
         |> named "AccessRequest"
 
     let accessRequestsPage =
-        (record (fun basis items cursor ->
+        (record (fun basis items cursor changed ->
             {
                 Basis = basis
                 AccessRequestPage.Items = items
                 NextCursor = cursor
+                ListChanged = changed
             })
         : Fields<AccessRequestPage, _>)
         |> field "basis" _.Basis ResponseScalars.workDateBasis
@@ -568,6 +572,7 @@ module ResponseCodecs =
             "nextCursor"
             _.NextCursor
             (nullable (boundedText 1 Paging.MaximumAccessRequestCursorCharacters))
+        |> field "listChanged" _.ListChanged boolean
         |> build
         |> named "AccessRequestPage"
 
@@ -857,16 +862,18 @@ module ResponseCodecs =
             ]
 
     let session =
-        (record (fun v0 v1 v2 ->
+        (record (fun v0 v1 v2 v3 ->
             {
                 Session.Authenticated = v0
                 ContractIdentity = v1
                 AntiforgeryToken = v2
+                SessionName = v3
             })
         : Fields<Session, _>)
         |> field "authenticated" _.Authenticated (boolean)
         |> field "contractIdentity" _.ContractIdentity digest
         |> field "antiforgeryToken" _.AntiforgeryToken (nullable nonempty)
+        |> field "sessionName" _.SessionName (nullable digest)
         |> build
         |> named "Session"
 
@@ -895,11 +902,13 @@ module ResponseCodecs =
                 wrongReferenceCheckDigits
                 authorizedScopeEmpty
                 order
-                counts ->
+                counts
+                changed ->
                 {
                     Basis = basis
                     Items = items
                     NextCursor = next
+                    ListChanged = changed
                     Offers = offers
                     ExactReference = exact
                     WrongReferenceCheckDigits = wrongReferenceCheckDigits
@@ -920,6 +929,7 @@ module ResponseCodecs =
         |> field "authorizedScopeEmpty" _.AuthorizedScopeEmpty boolean
         |> field "order" _.Order (VocabularyCodec.create CaseListOrder.vocabulary)
         |> field "viewCounts" _.ViewCounts (list CaseView.all.Length ViewCountCodecs.caseCount)
+        |> field "listChanged" _.ListChanged boolean
         |> build
         |> named "CasesPage"
 

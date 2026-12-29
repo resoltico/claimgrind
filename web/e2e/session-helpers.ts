@@ -43,7 +43,7 @@ const credentialsPath = (): string => {
   }
   return path;
 };
-const syntheticCredentials = async (
+export const syntheticCredentials = async (
   username?: string,
 ): Promise<{
   username: string;
@@ -336,7 +336,7 @@ const trackOidcCallback = (page: Page, applicationOrigin: string) => {
   });
   return () => callbackStatus;
 };
-const fillOidcCredentials = async (
+export const fillOidcCredentials = async (
   page: Page,
   owner: Readonly<{
     username: string;

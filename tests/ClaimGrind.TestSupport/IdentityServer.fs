@@ -106,9 +106,13 @@ let private optimizedImage =
         let path = Path.Combine(context.FullName, "Dockerfile")
         let image = pinnedImage ()
 
+        let run = Guid.NewGuid().ToString("N")
+
+        // Removing an image also removes its unnamed layers. The label keeps this run from building on
+        // those of another, which can end and remove them at any moment.
         File.WriteAllText(
             path,
-            $"FROM {image}\nRUN /opt/keycloak/bin/kc.sh build --db=dev-file --cache=local\n"
+            $"FROM {image}\nLABEL claimgrind.identity-test={run}\nRUN /opt/keycloak/bin/kc.sh build --db=dev-file --cache=local\n"
         )
 
         try
@@ -116,7 +120,7 @@ let private optimizedImage =
 
             let configured =
                 ImageFromDockerfileBuilder()
-                    .WithName("claimgrind-identity-test:" + Guid.NewGuid().ToString("N"))
+                    .WithName("claimgrind-identity-test:" + run)
                     .WithDockerfileDirectory(context.FullName)
                     .WithDeleteIfExists(false)
                     .WithCleanUp(true)
@@ -155,6 +159,7 @@ type Identity
     let key, certificate = serverCertificate root
 
     let webSecret = secret ()
+    let webApprovalSecret = secret ()
     let serviceSecret = secret ()
     let unscopedSecret = secret ()
     let password = secret ()
@@ -173,6 +178,7 @@ type Identity
                 (nonNull parameters.HostConfig).Memory <- 2L * 1024L * 1024L * 1024L)
             .WithTmpfsMount("/opt/keycloak/data/h2")
             .WithPortBinding(8443, true)
+            .WithCreateParameterModifier(FixturePorts.publish)
             .WithEnvironment("KC_BOOTSTRAP_ADMIN_USERNAME", "synthetic-admin")
             .WithEnvironment("KC_BOOTSTRAP_ADMIN_PASSWORD", adminPassword)
             .WithResourceMapping(
@@ -196,6 +202,7 @@ type Identity
                     realm
                     {
                         Web = webSecret
+                        WebApproval = webApprovalSecret
                         Service = serviceSecret
                         Unscoped = unscopedSecret
                     }
@@ -212,6 +219,7 @@ type Identity
                     }
                     {
                         Web = webSecret
+                        WebApproval = webApprovalSecret
                         Service = foreignSecret
                         Unscoped = unscopedSecret
                     }
@@ -238,6 +246,7 @@ type Identity
 
     member _.Root = root
     member _.WebSecret = webSecret
+    member _.WebApprovalSecret = webApprovalSecret
     member _.ServiceSecret = serviceSecret
 
     member _.Issuer =
@@ -256,6 +265,9 @@ type Identity
                 serviceClientSecret = serviceSecret
                 secondServiceClientId = "second-service"
                 publicClientId = "cli"
+                approvalClientId = "cli-approval"
+                webApprovalClientId = "web-approval"
+                webApprovalClientSecret = webApprovalSecret
                 unscopedClientId = "unscoped"
                 unscopedClientSecret = unscopedSecret
                 adminUsername = "synthetic-admin"

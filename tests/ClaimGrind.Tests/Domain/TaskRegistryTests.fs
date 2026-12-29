@@ -49,18 +49,18 @@ let tests =
                     ids.Length
                     "Duplicate task identities cannot collapse silently"
 
-                for token in [ "people.provisionOwner"; "people.recoverOwner" ] do
+                for token in [ "people.provisionOwner"; "people.recoverOwner"; "people.endAccess" ] do
                     let operator = declaration token
 
                     Expect.equal
                         operator.Exposure
                         TaskExposure.Operator
-                        "Owner administration is operator-only"
+                        "Administration from the host is operator-only"
 
                     Expect.isFalse
                         (Registry.clientDeclarations
                          |> List.exists (fun task -> task.Id = operator.Id))
-                        "Owner administration is unavailable through a client")
+                        "Administration from the host is unavailable through a client")
             testCase "creation is about the selected target, including child targets" (fun () ->
                 for token in
                     [

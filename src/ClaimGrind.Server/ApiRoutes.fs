@@ -49,7 +49,11 @@ module internal ApiRoutes =
                  | Representation.Human -> Service.Disclosure.activity
                  | Representation.Data -> Service.Disclosure.timeline)
         | ActorEndpoint.Query QueryTaskId.Context ->
-            Route.protectedRead Api.context ContextScreen.document Service.Disclosure.context
+            Route.protectedReply
+                Api.context
+                (fun _ -> Service.Disclosure.unprovenContext ())
+                (fun _ -> HumanReplies.read ContextScreen.document)
+                Service.Disclosure.context
         | ActorEndpoint.Query QueryTaskId.CaseGet ->
             Route.protectedRead Api.caseGet HumanCaseDocument.ofCore Service.Disclosure.get
         | ActorEndpoint.Query QueryTaskId.CaseParties ->
@@ -77,7 +81,7 @@ module internal ApiRoutes =
         | ActorEndpoint.Query QueryTaskId.OperationGet ->
             Route.protectedReply
                 Api.operationGet
-                Service.Disclosure.unavailableLookup
+                Service.Disclosure.unprovenLookup
                 (fun _ reply -> HumanReplies.lookup reply)
                 Service.Disclosure.operationGet
         | ActorEndpoint.Query QueryTaskId.PeopleList ->
@@ -112,25 +116,25 @@ module internal ApiRoutes =
         | ActorEndpoint.Command CommandTaskId.TerminateOwnSessions ->
             Route.protectedReply
                 Api.terminateOwnSessions
-                (fun _ -> Service.Disclosure.unavailableTermination ())
+                (fun _ -> Service.Disclosure.unprovenTermination ())
                 (fun _ -> HumanReplies.sessionTermination)
                 Service.Disclosure.terminateOwnSessions
         | ActorEndpoint.Command CommandTaskId.TerminatePersonSessions ->
             Route.protectedReply
                 Api.terminatePersonSessions
-                (fun _ -> Service.Disclosure.unavailableTermination ())
+                (fun _ -> Service.Disclosure.unprovenTermination ())
                 (fun _ -> HumanReplies.sessionTermination)
                 Service.Disclosure.terminatePersonSessions
         | ActorEndpoint.Operation OperationEndpoint.Preview ->
             Route.protectedReply
                 Api.operationPreview
-                Service.Disclosure.unavailablePreview
+                Service.Disclosure.unprovenPreview
                 HumanReplies.previewSubmission
                 Service.Disclosure.previewSubmission
         | ActorEndpoint.Operation OperationEndpoint.Execute ->
             Route.protectedReply
                 Api.operationExecute
-                Service.Disclosure.unavailableExecute
+                Service.Disclosure.unprovenExecute
                 (fun _ reply -> HumanReplies.execute reply)
                 Service.Disclosure.executeSubmission
 
@@ -191,10 +195,10 @@ module internal ApiRoutes =
 
     let internal admitPrincipal (context: HttpContext) principal =
         let tags = context.RequestServices.GetRequiredService<PrincipalTagger>()
-        RequestLog.principal (tags.Tag(AuthenticatedPrincipals.key principal)) context
+        RequestLog.principal (tags.Tag(SignedIn.key principal)) context
         let requests = context.RequestServices.GetRequiredService<InFlightRequests>()
 
-        match requests.TryAcquire(AuthenticatedPrincipals.key principal) with
+        match requests.TryAcquire(SignedIn.key principal) with
         | Some lease ->
             context.Response.RegisterForDispose lease
             Ok principal
@@ -213,22 +217,7 @@ module internal ApiRoutes =
                 let antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>()
 
                 let verifyPrincipal () =
-                    task {
-                        match!
-                            verify oidc configuration.Binding maximumBytes antiforgery context
-                        with
-                        | Error GateFailure.BodyTooLarge ->
-                            // The transport shape already refused and cannot enter the handler.
-                            // Verify the credential before spending the bounded discard budget.
-                            let! authenticated =
-                                RequestGate.authenticateOversized oidc antiforgery context
-
-                            return
-                                authenticated
-                                |> Result.map (fun principal -> principal, true)
-                                |> Result.mapError (fun _ -> GateFailure.BodyTooLarge)
-                        | result -> return result |> Result.map (fun principal -> principal, false)
-                    }
+                    verify oidc configuration.Binding maximumBytes antiforgery context
 
                 let! verified =
                     if RequestGate.credentialMode context = CredentialMode.Bearer then
@@ -245,17 +234,7 @@ module internal ApiRoutes =
                     else
                         verifyPrincipal ()
 
-                match
-                    verified
-                    |> Result.bind (fun (principal, oversized) ->
-                        admitPrincipal context principal
-                        |> Result.map (fun admitted -> admitted, oversized))
-                with
-                | Ok(_, true) ->
-                    do! HttpBody.drainOversizedRequest context
-                    return Error GateFailure.BodyTooLarge
-                | Ok(principal, false) -> return Ok principal
-                | Error failure -> return Error failure
+                return verified |> Result.bind (admitPrincipal context)
         }
 
     let internal admit (configuration: WriterConfiguration) context =
@@ -326,132 +305,196 @@ module internal ApiRoutes =
             | Ok representation ->
                 match! admit configuration context with
                 | Error reason -> return RouteSupport.gateFailure context reason
-                | Ok principal ->
-                    match! input handler context with
-                    | Error result -> return result
-                    | Ok(prepared, requestBytes) ->
-                        prepared.OperationId
-                        |> Option.iter (fun id -> RequestLog.operation id context)
+                | Ok signedIn ->
+                    let! received = input handler context
 
+                    received
+                    |> Result.iter (fun (prepared, _) ->
+                        prepared.OperationId
+                        |> Option.iter (fun id -> RequestLog.operation id context))
+
+                    match received, signedIn with
+                    | Error result, _ -> return result
+                    // Answered before anything about the person, or the installation, is read.
+                    | Ok(prepared, _), SignedIn.Unproven _ ->
+                        let! reply =
+                            prepared.Invoke
+                                representation
+                                RouteRequester.Unproven
+                                context.RequestAborted
+                                ignore
+
+                        return RouteSupport.actorReply reply context
+                    | Ok(prepared, requestBytes), SignedIn.Proven principal ->
                         let admission =
                             context.RequestServices.GetRequiredService<PrincipalAdmission>()
 
                         let principalKey = AuthenticatedPrincipals.key principal
 
-                        let! lease =
-                            if phasedLookup then
-                                Task.FromResult(Some(AdmissionLease.once ignore))
+                        let approvedRead = Api.readRequiresApproval endpoint
+
+                        let approvalId =
+                            if approvedRead then
+                                RequestGate.oneHeader Approval.IdHeaderName context
+                                |> Option.bind (fun value ->
+                                    Codec.uuid.Read "$.approval" (JsonValue.String value)
+                                    |> Result.toOption)
                             else
-                                admission.Acquire(
-                                    principalKey,
-                                    workload endpoint,
-                                    context.RequestAborted
-                                )
+                                prepared.OperationId
 
-                        match lease with
-                        | None ->
-                            return RouteSupport.hostFailure context HostFailureReason.RateLimited
-                        | Some lease ->
-                            try
-                                context.RequestServices.GetRequiredService<RequestCapacity>().Own
-                                    lease
-                            with error ->
-                                lease.Dispose()
-                                raise error
+                        // Only a declared request can need one. The provider's keys may have to be fetched first, so
+                        // it is read before the permit: whoever holds one waits for nobody else.
+                        let! approval =
+                            match configuration.Oidc with
+                            | Some oidc when
+                                approvedRead || Api.effect endpoint = EndpointEffect.LedgerExecution
+                                ->
+                                RequestGate.presentedApproval oidc approvalId context
+                            | _ ->
+                                Task.FromResult(Ok ClaimGrind.Application.PresentedApproval.Missing)
 
-                            let cancellation =
-                                if Api.effect endpoint = EndpointEffect.Read then
-                                    context.RequestAborted
+                        match approval with
+                        | Error reason -> return RouteSupport.gateFailure context reason
+                        | Ok approval ->
+                            let! lease =
+                                if phasedLookup then
+                                    Task.FromResult(Some(AdmissionLease.once ignore))
                                 else
-                                    System.Threading.CancellationToken.None
+                                    admission.Acquire(
+                                        principalKey,
+                                        workload endpoint,
+                                        context.RequestAborted
+                                    )
 
-                            // The write permit is held, so a change refused before this costs nothing.
-                            let charge () =
-                                if Api.effect endpoint = EndpointEffect.LedgerExecution then
+                            match lease with
+                            | None ->
+                                return
+                                    RouteSupport.hostFailure context HostFailureReason.RateLimited
+                            | Some lease ->
+                                try
                                     context.RequestServices
-                                        .GetRequiredService<ChangeBudget>()
-                                        .TryCharge(principalKey, requestBytes)
-                                else
-                                    Ok()
+                                        .GetRequiredService<RequestCapacity>()
+                                        .Own
+                                        lease
+                                with error ->
+                                    lease.Dispose()
+                                    raise error
 
-                            let! result =
-                                withActor principalKey context.RequestAborted (fun core ->
-                                    task {
-                                        if
-                                            requiresBinding
-                                            && not (
-                                                binding
-                                                |> Option.exists (Service.matchesInstallation core)
-                                            )
-                                        then
-                                            return
-                                                Error(
-                                                    RouteSupport.hostFailure
-                                                        context
-                                                        HostFailureReason.InstallationMismatch
+                                let cancellation =
+                                    if Api.effect endpoint = EndpointEffect.Read then
+                                        context.RequestAborted
+                                    else
+                                        System.Threading.CancellationToken.None
+
+                                // The write permit is held, so a change refused before this costs nothing.
+                                let charge () =
+                                    if Api.effect endpoint = EndpointEffect.LedgerExecution then
+                                        context.RequestServices
+                                            .GetRequiredService<ChangeBudget>()
+                                            .TryCharge(principalKey, requestBytes)
+                                    else
+                                        Ok()
+
+                                let! result =
+                                    withActor principalKey context.RequestAborted (fun core ->
+                                        task {
+                                            if
+                                                requiresBinding
+                                                && not (
+                                                    binding
+                                                    |> Option.exists (
+                                                        Service.matchesInstallation core
+                                                    )
                                                 )
-                                        else
-                                            let core =
-                                                AuthenticatedPrincipals.serviceContext
-                                                    principal
-                                                    core
-
-                                            let core =
-                                                if phasedLookup then
-                                                    core
-                                                    |> Service.withReadAdmission (
-                                                        phaseAdmission
-                                                            admission
-                                                            principalKey
-                                                            RequestWorkload.Read
-                                                    )
-                                                    |> Service.withWriteAdmission (
-                                                        phaseAdmission
-                                                            admission
-                                                            principalKey
-                                                            RequestWorkload.Write
-                                                    )
-                                                else
-                                                    core
-
-                                            let core =
-                                                if Api.effect endpoint = EndpointEffect.Read then
-                                                    Service.withReadCancellation
-                                                        context.RequestAborted
-                                                        core
-                                                else
-                                                    core
-
-                                            match charge () with
-                                            | Error seconds ->
+                                            then
                                                 return
                                                     Error(
-                                                        RouteSupport.rateLimitedFor context seconds
+                                                        RouteSupport.hostFailure
+                                                            context
+                                                            HostFailureReason.InstallationMismatch
                                                     )
-                                            | Ok() ->
-                                                try
-                                                    RouteSupport.markDispatched context
+                                            else
+                                                let core =
+                                                    AuthenticatedPrincipals.serviceContext
+                                                        principal
+                                                        core
+                                                    |> Service.withApproval approval
+                                                    |> Service.withReadApproval
+                                                        {
+                                                            Id = approvalId
+                                                            Proof =
+                                                                RequestGate.oneHeader
+                                                                    Approval.ProofHeaderName
+                                                                    context
+                                                            Proved =
+                                                                fun proof ->
+                                                                    context.Response.Headers[Approval
+                                                                                                .ProofHeaderName] <-
+                                                                        proof
+                                                        }
 
-                                                    let! reply =
-                                                        prepared.Invoke
-                                                            representation
-                                                            (Some core)
-                                                            cancellation
-                                                            (fun () ->
-                                                                RouteSupport.markCompleted context)
+                                                let core =
+                                                    if phasedLookup then
+                                                        core
+                                                        |> Service.withReadAdmission (
+                                                            phaseAdmission
+                                                                admission
+                                                                principalKey
+                                                                RequestWorkload.Read
+                                                        )
+                                                        |> Service.withWriteAdmission (
+                                                            phaseAdmission
+                                                                admission
+                                                                principalKey
+                                                                RequestWorkload.Write
+                                                        )
+                                                    else
+                                                        core
 
-                                                    return Ok reply
-                                                with :? WorkloadAdmissionRejectedException ->
+                                                let core =
+                                                    if
+                                                        Api.effect endpoint = EndpointEffect.Read
+                                                    then
+                                                        Service.withReadCancellation
+                                                            context.RequestAborted
+                                                            core
+                                                    else
+                                                        core
+
+                                                match charge () with
+                                                | Error seconds ->
                                                     return
                                                         Error(
-                                                            RouteSupport.hostFailure
+                                                            RouteSupport.rateLimitedFor
                                                                 context
-                                                                HostFailureReason.RateLimited
+                                                                seconds
                                                         )
-                                    })
+                                                | Ok() ->
+                                                    try
+                                                        RouteSupport.markDispatched context
 
-                            match result with
-                            | Ok(Error refusal) -> return refusal
-                            | Ok(Ok reply) -> return RouteSupport.actorReply reply context
-                            | Error refusal -> return RouteSupport.actorAdmission context refusal
+                                                        let! reply =
+                                                            prepared.Invoke
+                                                                representation
+                                                                (RouteRequester.Proven core)
+                                                                cancellation
+                                                                (fun () ->
+                                                                    RouteSupport.markCompleted
+                                                                        context)
+
+                                                        return Ok reply
+                                                    with :? WorkloadAdmissionRejectedException ->
+                                                        return
+                                                            Error(
+                                                                RouteSupport.hostFailure
+                                                                    context
+                                                                    HostFailureReason.RateLimited
+                                                            )
+                                        })
+
+                                match result with
+                                | Ok(Error refusal) -> return refusal
+                                | Ok(Ok reply) -> return RouteSupport.actorReply reply context
+                                | Error refusal ->
+                                    return RouteSupport.actorAdmission context refusal
         }

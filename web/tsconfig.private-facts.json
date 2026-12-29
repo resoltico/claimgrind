@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "tsBuildInfoFile": null,
+    // Libraries name React types that react.d.ts does not repeat. The other projects check them.
+    "skipLibCheck": true,
+    "paths": {
+      "@contracts/*": ["../contracts/*"],
+      "react": ["./private-facts/react.d.ts"]
+    }
+  },
+  "references": [],
+  "include": ["src", "private-facts", "../contracts/*.ts", "../deployment/host-auth-routes.json"]
+}

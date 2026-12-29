@@ -116,6 +116,7 @@ module internal PageCommand =
 
                         frame <-
                             Frames.withCursor next frame
+                            |> Result.map (Frames.withApprovalProof response.ApprovalProof)
                             |> Result.defaultWith (fun _ ->
                                 invalidOp "A continuation must preserve request admission.")
                     else
@@ -123,10 +124,13 @@ module internal PageCommand =
                 | None ->
                     io.Deliver frame response
 
-                    MessageCatalogs.renderCli
-                        prepared.Language
-                        (CliMessage.CursorReached(defaultArg current "—"))
-                    |> fun value -> text [ value ] |> io.Errors
+                    // Without one, the first page itself was refused, and there is nowhere to go on.
+                    current
+                    |> Option.iter (fun cursor ->
+                        MessageCatalogs.renderCli
+                            prepared.Language
+                            (CliMessage.CursorReached cursor)
+                        |> fun value -> text [ value ] |> io.Errors)
 
                     code <- response.ExitCode
                     running <- false

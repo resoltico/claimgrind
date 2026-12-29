@@ -1,12 +1,14 @@
-import { TechnicalDetails } from "../../ui/TechnicalDetails";
+import type { Notice } from "../../protocol/notices";
+import { OperationIdentity } from "./OperationIdentity";
+import { withoutTechnicalRegions } from "./technicalRegions";
 import type { Screen } from "@contracts/client";
 import { recoveryTask, type RecoveryRecord } from "../../protocol/recoveryJournal";
 import { casePath } from "../../routing/routes";
 import { followLink } from "../../routing/followLink";
 import { navigate } from "../../routing/navigation";
-import { IdentifierValue } from "../../components/IdentifierValue";
-import { CopyValue } from "../../components/CopyValue";
-import { useRecovery, type RecoveryFinalAnswer } from "../../recovery/RecoveryContext";
+import { useRecovery } from "../../recovery/RecoveryContext";
+import { isSettled, type RecoveryFinalAnswer } from "../../recovery/recoveryAnswers";
+import { useAnswerRenewal } from "../../recovery/useAnswerRenewal";
 import { useRequesterContext } from "../../hooks/useRequesterContext";
 import { NoticeView } from "../../presentation/Message";
 import { renderCatalogKey } from "../../presentation/messages";
@@ -30,36 +32,13 @@ const RecoveryContent = ({
   notRecorded: boolean;
 }) => {
   if (view !== undefined && view !== null && view.regions.length > 0) {
-    return <ScreenView view={view} timeZone={timeZone} />;
+    return <ScreenView view={withoutTechnicalRegions(view)} timeZone={timeZone} />;
   }
   return notRecorded ? (
     <p>
       <NoticeView value={{ kind: "local", reason: "notAccepted" }} />
     </p>
   ) : null;
-};
-const RecoveryIdentity = ({
-  operationId,
-  view,
-}: {
-  operationId: string;
-  view: Screen | undefined | null;
-}) => {
-  const p = usePresentation();
-  if (view?.regions.some((region) => region.role === "DETAILS") === true) {
-    return null;
-  }
-  return (
-    <TechnicalDetails>
-      <dl>
-        <dt>{p.fieldLabel("operationId")}</dt>
-        <dd>
-          <IdentifierValue value={operationId} />
-          <CopyValue label={p.fieldLabel("operationId")} value={operationId} />
-        </dd>
-      </dl>
-    </TechnicalDetails>
-  );
 };
 const RecoveryControls = ({
   answer,
@@ -89,7 +68,7 @@ const RecoveryControls = ({
           {p.text("ui.openCase")}
         </a>
       )}
-      {answer !== undefined && cleanup === null ? null : (
+      {isSettled(answer) ? null : (
         <button
           type="button"
           disabled={busy}
@@ -108,28 +87,35 @@ const RecoveryControls = ({
     </>
   );
 };
+/** The time zone that an answer was recorded in, or else the one that the requester sees. */
+const useAnswerZone = (answer: RecoveryFinalAnswer | undefined) => {
+  const requester = useRequesterContext();
+  return answer?.outcome.kind === "RECORDED"
+    ? answer.outcome.timeZone
+    : (requester?.basis.observation.timeZone ?? "UTC");
+};
 const RecoveryCard = ({
   record,
   answer,
   pending,
+  failure,
   busy,
   check,
 }: {
   record: RecoveryRecord;
   answer: RecoveryFinalAnswer | undefined;
   pending: Screen | undefined;
+  /** Why the last question about this change brought no answer. */
+  failure: Notice | undefined;
   busy: boolean;
   check: (record: RecoveryRecord) => void;
 }) => {
   const p = usePresentation();
-  const requester = useRequesterContext();
+  useAnswerRenewal(record);
   const task = recoveryTask(record);
   const state = answer?.outcome.kind ?? "CHECKING";
   const view = answer?.outcome.view ?? pending;
-  const zone =
-    answer?.outcome.kind === "RECORDED"
-      ? answer.outcome.timeZone
-      : (requester?.basis.observation.timeZone ?? "UTC");
+  const zone = useAnswerZone(answer);
   return (
     <li className="recovery-attempt">
       <div className="recovery-card-heading">
@@ -142,8 +128,13 @@ const RecoveryCard = ({
       </div>
       <RecoveryContent view={view} timeZone={zone} notRecorded={state === "NOT_RECORDED"} />
       {state === "RECORDED" ? null : <p>{p.text("ui.recoveryIdentityOnly")}</p>}
+      {failure === undefined ? null : (
+        <div className="recovery-feedback">
+          <NoticeView value={failure} />
+        </div>
+      )}
       <RecoveryControls answer={answer} record={record} busy={busy} check={check} />
-      <RecoveryIdentity operationId={record.operationId} view={view} />
+      <OperationIdentity operationId={record.operationId} view={view} timeZone={zone} />
     </li>
   );
 };
@@ -157,7 +148,7 @@ const journalMessage = {
 
 export const UnresolvedNotice = ({ showEmpty = false }: { showEmpty?: boolean }) => {
   const p = usePresentation();
-  const { operations, presentations, finals, busy, notice, journalIssues, check } = useRecovery();
+  const { operations, presentations, finals, failures, busy, journalIssues, check } = useRecovery();
   const records = [
     ...operations,
     ...Object.values(finals)
@@ -166,12 +157,12 @@ export const UnresolvedNotice = ({ showEmpty = false }: { showEmpty?: boolean })
       )
       .map((answer) => answer.record),
   ];
-  if (!showEmpty && records.length === 0 && notice === null && journalIssues.length === 0) {
+  if (!showEmpty && records.length === 0 && journalIssues.length === 0) {
     return null;
   }
   return (
     <section className="unconfirmed-list" role="status" aria-busy={busy !== null}>
-      {showEmpty && records.length === 0 && notice === null && journalIssues.length === 0 ? (
+      {showEmpty && records.length === 0 && journalIssues.length === 0 ? (
         <p>{p.text("ui.recoveryEmpty")}</p>
       ) : null}
       {journalIssues.map((issue) => (
@@ -186,16 +177,12 @@ export const UnresolvedNotice = ({ showEmpty = false }: { showEmpty?: boolean })
             record={record}
             answer={finals[record.attemptId]}
             pending={presentations[record.attemptId]}
+            failure={failures[record.attemptId]?.notice}
             busy={busy !== null}
             check={check}
           />
         ))}
       </ul>
-      {notice === null ? null : (
-        <div className="recovery-feedback">
-          <NoticeView value={notice} />
-        </div>
-      )}
     </section>
   );
 };

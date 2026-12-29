@@ -67,7 +67,7 @@ let private scenario database =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! registered = Service.executeSubmission owner registration token
+        let! registered = ApprovedService.executeSubmission owner registration token
         acceptedPeople registered
 
         let! granted =
@@ -127,7 +127,7 @@ let private scenario database =
                     | None -> Submissions.fields [ BusinessField.PolicyNumber, "Later claimant" ]
 
                 let! reply =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         (request fixture number "synthetic-a" revision taskName values)
                         token
@@ -302,7 +302,7 @@ let private scenario database =
                 (RepresentationReply.Human(HumanReplies.lookup unavailable)))
 
         let! erased =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request fixture 190 "synthetic-a" 5L "case.erase" Map.empty)
                 token

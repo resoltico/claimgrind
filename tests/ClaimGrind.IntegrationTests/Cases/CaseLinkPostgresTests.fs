@@ -23,7 +23,7 @@ let private links database =
         let fixture = database.Fixture
 
         let run actor number task binding inputs =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (Submissions.createRaw task (id fixture number) binding inputs)
                 token
@@ -57,7 +57,7 @@ let private links database =
         let source = caseTarget fixture "synthetic-a"
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request fixture 110 "LINK-TARGET" 0L "case.open" Map.empty)
                 token
@@ -185,7 +185,7 @@ let private links database =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! registered = Service.executeSubmission owner registration token
+        let! registered = ApprovedService.executeSubmission owner registration token
         acceptedPeople registered
 
         let! granted =
@@ -415,7 +415,7 @@ let private links database =
         let erase reference first =
             task {
                 let! voided =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         (request
                             fixture
@@ -433,7 +433,7 @@ let private links database =
                 accepted voided |> ignore
 
                 let! erased =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         (request fixture (first + 1) reference 2L "case.erase" Map.empty)
                         token
@@ -488,7 +488,7 @@ let private links database =
         let! _ = verified database
 
         let! other =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request fixture 127 "LINK-OTHER" 0L "case.open" Map.empty)
                 token
@@ -614,7 +614,7 @@ let private serialErasure (database: PostgresFixture.Database) =
         let openCase number name =
             task {
                 let! opened =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         (request fixture number name 0L "case.open" Map.empty)
                         token
@@ -658,11 +658,11 @@ let private serialErasure (database: PostgresFixture.Database) =
                                     }
                         })
 
-                let one = Service.executeSubmission barrier first token
+                let one = ApprovedService.executeSubmission barrier first token
 
                 try
                     do! entered.Task.WaitAsync(System.TimeSpan.FromSeconds 10.)
-                    let two = Service.executeSubmission owner second token
+                    let two = ApprovedService.executeSubmission owner second token
                     resume.TrySetResult() |> ignore
                     let! first = one
                     let! second = two
@@ -747,8 +747,8 @@ let private serialErasure (database: PostgresFixture.Database) =
                     "Stale erasure leaves the winning relationship note intact"
 
                 let! fresh = review (index + 4)
-                let! erased = Service.executeSubmission owner fresh token
-                let! retried = Service.executeSubmission owner fresh token
+                let! erased = ApprovedService.executeSubmission owner fresh token
+                let! retried = ApprovedService.executeSubmission owner fresh token
 
                 match retried.Outcome with
                 | ExecuteResult.AlreadyAccepted receipt ->
@@ -767,7 +767,7 @@ let private serialErasure (database: PostgresFixture.Database) =
                     (ExecuteResult.Rejected(Refusal.Access AccessRefusal.ResourceUnavailable))
                     "An erased target is unavailable to a late add"
             | _ ->
-                let! visible = Service.executeSubmission owner add token
+                let! visible = ApprovedService.executeSubmission owner add token
                 accepted visible |> ignore
 
                 let remove =
@@ -783,7 +783,7 @@ let private serialErasure (database: PostgresFixture.Database) =
                 do! reviewMustBeStale erase refused
 
                 let! fresh = review (index + 6)
-                let! erased = Service.executeSubmission owner fresh token
+                let! erased = ApprovedService.executeSubmission owner fresh token
                 accepted erased |> ignore
 
             let! source = Service.get owner { Target = selector } token
@@ -814,13 +814,13 @@ let private scopedErasureReview (database: PostgresFixture.Database) =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! registered = Service.executeSubmission owner registration token
+        let! registered = ApprovedService.executeSubmission owner registration token
         acceptedPeople registered
 
         let openCase number name =
             task {
                 let! result =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         (request fixture number name 0L "case.open" Map.empty)
                         token
@@ -860,7 +860,7 @@ let private scopedErasureReview (database: PostgresFixture.Database) =
 
         let stale actor submission =
             task {
-                let! refusal = Service.executeSubmission actor submission token
+                let! refusal = ApprovedService.executeSubmission actor submission token
 
                 Expect.equal
                     refusal.Outcome
@@ -884,7 +884,7 @@ let private scopedErasureReview (database: PostgresFixture.Database) =
         do! stale steward (command 310 target altered)
 
         let! linked =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (Submissions.createRaw
                     "link.add"
@@ -929,7 +929,7 @@ let private scopedErasureReview (database: PostgresFixture.Database) =
             "Stale erasure preserves its private note"
 
         let! peerErased =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (command 313 source sourceBefore.ErasureReviewToken.Value)
                 token
@@ -940,16 +940,16 @@ let private scopedErasureReview (database: PostgresFixture.Database) =
         let! fresh = read steward target
         let reviewed = command 315 target fresh.ErasureReviewToken.Value
         do! grantRole 316 requester Role.DataSteward (GrantTarget.caseId target) false
-        let! revoked = Service.executeSubmission steward reviewed token
+        let! revoked = ApprovedService.executeSubmission steward reviewed token
 
         match revoked.Outcome with
         | ExecuteResult.Rejected(Refusal.Access _) -> ()
         | other -> failtestf "Expected revoked authority to refuse: %A" other
 
         do! grantRole 317 requester Role.DataSteward (GrantTarget.caseId target) true
-        let! erased = Service.executeSubmission steward reviewed token
+        let! erased = ApprovedService.executeSubmission steward reviewed token
         let original = accepted erased
-        let! foreignRetry = Service.executeSubmission owner reviewed token
+        let! foreignRetry = ApprovedService.executeSubmission owner reviewed token
 
         Expect.equal
             foreignRetry.Outcome
@@ -995,7 +995,7 @@ let private scopedErasureReview (database: PostgresFixture.Database) =
         let currentSteward = Service.mapStore (fun _ -> Runtime.store reopened) steward
         do! stale currentSteward oldReview
 
-        let! exactRetry = Service.executeSubmission currentSteward reviewed token
+        let! exactRetry = ApprovedService.executeSubmission currentSteward reviewed token
 
         match exactRetry.Outcome with
         | ExecuteResult.AlreadyAccepted receipt ->
@@ -1006,7 +1006,7 @@ let private scopedErasureReview (database: PostgresFixture.Database) =
         | outcome -> failtestf "Expected the original acceptance: %A" outcome
 
         let! changed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 currentSteward
                 (command 315 target secondRead.ErasureReviewToken.Value)
                 token
@@ -1030,7 +1030,7 @@ let private boundedGroups (database: PostgresFixture.Database) =
         let openCase number reference =
             task {
                 let! result =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         (request fixture number reference 0L "case.open" Map.empty)
                         token
@@ -1046,7 +1046,7 @@ let private boundedGroups (database: PostgresFixture.Database) =
         let link number source target =
             task {
                 let! result =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         (Submissions.createRaw
                             "link.add"
@@ -1121,7 +1121,7 @@ let private boundedGroups (database: PostgresFixture.Database) =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! created = Service.executeSubmission owner input token
+        let! created = ApprovedService.executeSubmission owner input token
         acceptedPeople created
 
         let grantAt number target operation =
@@ -1176,7 +1176,7 @@ let private boundedGroups (database: PostgresFixture.Database) =
 
         let assertStale (reviewed: OperationSubmission) =
             task {
-                let! result = Service.executeSubmission owner reviewed token
+                let! result = ApprovedService.executeSubmission owner reviewed token
 
                 Expect.equal
                     result.Outcome
@@ -1187,7 +1187,7 @@ let private boundedGroups (database: PostgresFixture.Database) =
         let beforeDetach = request fixture 226 hub 1L "case.erase" Map.empty
 
         let! detached =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (Submissions.createRaw
                     "link.remove"
@@ -1202,7 +1202,7 @@ let private boundedGroups (database: PostgresFixture.Database) =
         let beforeReplacement = request fixture 228 hub 1L "case.erase" Map.empty
 
         let! peerErased =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request fixture 229 (limb 21) 1L "case.erase" Map.empty)
                 token

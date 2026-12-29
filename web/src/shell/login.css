@@ -27,7 +27,11 @@
     overflow-wrap: break-word;
   }
 
-  .network-status {
+  .network-status:empty {
+    margin: 0;
+  }
+
+  .network-status:not(:empty) {
     padding: var(--space-4);
     color: var(--warning-text);
     background: var(--warning-bg);

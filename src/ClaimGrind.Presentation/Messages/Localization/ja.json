@@ -49,9 +49,19 @@
     "source": "bbb46788e17a",
     "machineMade": true
   },
+  "task.people.endAccess.label": {
+    "text": "現在のアクセスを終了",
+    "source": "c6d30bd2af58",
+    "machineMade": true
+  },
   "task.people.recoverOwner.meaning": {
     "text": "人間のアカウントに設置環境所有者のアクセス権を復元するか、新しい所有者を登録します。",
     "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "task.people.endAccess.meaning": {
+    "text": "このアカウントの現在のサインインをすべて終了します。役割と有効かどうかは変わりません。",
+    "source": "6279f1ab230f",
     "machineMade": true
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -62,6 +72,16 @@
   "diagnostic.NO_CHANGES": {
     "text": "少なくとも 1 つの値を変更してください。",
     "source": "819e0906065e",
+    "machineMade": true
+  },
+  "notice.approvalNeeded": {
+    "text": "この変更には承認が必要です。もう一度サインインして、この要求だけを承認します。",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "これを読むにはあなたの承認が必要です。再度サインインして承認すると、限られた時間だけ読み続けることができます。",
+    "source": "8841bac35cba",
     "machineMade": true
   },
   "notice.changesOwnSignInIdentity": {
@@ -607,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "保守のため変更を停止しています。案件の閲覧と以前の変更の確認は引き続き行えます。",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "この要求を承認するには、もう一度サインインしてください。承認は、その対象となった要求にのみ、数分間だけ有効です。",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {
@@ -3639,6 +3664,11 @@
     "source": "78dafa13c3bd",
     "machineMade": true
   },
+  "label.actionNotCurrentlyOffered": {
+    "text": "現在この操作は利用できません。",
+    "source": "793484a81b6a",
+    "machineMade": true
+  },
   "task.case.correctPayment.label": {
     "text": "支払記録を訂正",
     "source": "22b058e234e0",
@@ -5689,6 +5719,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "第 2 要素が必要です",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "サインアウトしてから、パスキー、認証アプリ、または ClaimGrind が受け付ける別の第 2 要素でサインインしてください。設定したばかりの場合は、それを使ってもう一度サインインしてください。お持ちでない場合は、管理者に問い合わせてください。",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "アクセス申請済み",
     "source": "119387f35ffc",
@@ -5904,14 +5944,29 @@
     "source": "c7f09f79feec",
     "machineMade": true
   },
-  "input.consistentSnapshot.label": {
-    "text": "同じ台帳の状態を維持",
-    "source": "1eee71db4a0b",
+  "input.traversal.label": {
+    "text": "一覧が変わったとき",
+    "source": "c06247305c98",
     "machineMade": true
   },
-  "input.consistentSnapshot.rule": {
-    "text": "追加の読み込み中に台帳が変更された場合は、最初のページからやり直してください。",
-    "source": "6a6641f6f2ee",
+  "input.traversal.rule": {
+    "text": "最初のページの後に一覧が変わった場合の、以降のページの動作を選択します。指定しない場合は終了し、最初からやり直します。",
+    "source": "b288ea1dca98",
+    "machineMade": true
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "最初のページからやり直す",
+    "source": "7e234e2758e7",
+    "machineMade": true
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "同じ位置から続ける",
+    "source": "a680bdae28ff",
+    "machineMade": true
+  },
+  "notice.listChanged": {
+    "text": "この一覧は変更されました。",
+    "source": "7f5646f2bf06",
     "machineMade": true
   },
   "label.review.exactInstruction": {
@@ -6462,6 +6517,11 @@
   "task.people.recoverOwner.activity": {
     "text": "所有者のアクセスを復旧しました",
     "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "task.people.endAccess.activity": {
+    "text": "アカウントの以前のサインインを終了しました",
+    "source": "881149ecbe99",
     "machineMade": true
   },
   "label.accountName": {

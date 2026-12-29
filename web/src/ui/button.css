@@ -36,7 +36,8 @@
     --button-text: var(--danger-text);
     --button-border: var(--danger-text);
   }
-  .ui-button[data-disabled] {
+  .ui-button[data-disabled],
+  .ui-button[aria-disabled="true"] {
     --button-bg: var(--bg-surface);
     --button-text: var(--text-disabled);
     --button-border: var(--border-control);

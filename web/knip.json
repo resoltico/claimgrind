@@ -12,7 +12,11 @@
     "e2e/cli-pkce-driver.mjs",
     "e2e/deployment-qualification.mjs",
     "e2e/production-image-smoke.mjs",
-    "e2e/prior-realm-smoke.mjs",
+    "e2e/changed-realm-smoke.mjs",
+    "e2e/second-factor-smoke.mjs",
+    "e2e/approval-smoke.mjs",
+    "e2e/provider-sign-out-smoke.mjs",
+    "e2e/failed-sign-ins-smoke.mjs",
     "../contracts/*.ts",
     "src/protocol/schema.ts",
     "e2e/published-session-driver.mjs"

@@ -101,6 +101,7 @@ const Workspace = () => {
     <OperationEditor
       definition={definition}
       current={selected}
+      observedCase={selected}
       initialAct="case.close"
       onClose={() => {
         setSelected(null);
@@ -177,11 +178,7 @@ it.each([false, true])(
   },
 );
 
-it("a new workspace read replaces an operation observation even at the same revision", async () => {
-  const scoped = caseDocumentInput(
-    { subject: before.subject, history: "NONE" },
-    disclosureScreen("OPERATION_OBSERVATION_CANARY"),
-  );
+it("the page asks for its own answer after an editor read a newer case", async () => {
   const refreshed = caseDocumentInput(
     { subject: before.subject, history: "NONE" },
     disclosureScreen("REFRESHED_SAME_REVISION"),
@@ -207,15 +204,15 @@ it("a new workspace read replaces an operation observation even at the same revi
       key: "case-selection",
       act: "case.close" as const,
       render: (
-        _current: CurrentCase,
+        _current: CurrentCase | null,
         _refresh: () => void,
         _unavailable: () => void,
         _available: boolean,
-        observe: (value: CurrentCase) => void,
+        observe: () => void,
       ) => (
         <button
           onClick={() => {
-            observe(scoped);
+            observe();
           }}
         >
           Observe case
@@ -223,10 +220,7 @@ it("a new workspace read replaces an operation observation even at the same revi
       ),
     },
   };
-  const { rerender } = render(<CaseDetail {...props} reloadSignal={0} />);
+  render(<CaseDetail {...props} reloadSignal={0} />);
   await user.click(await screen.findByRole("button", { name: "Observe case" }));
-  await screen.findByText("OPERATION_OBSERVATION_CANARY");
-  rerender(<CaseDetail {...props} reloadSignal={1} />);
   await screen.findByText("REFRESHED_SAME_REVISION");
-  expect(screen.queryByText("OPERATION_OBSERVATION_CANARY")).toBeNull();
 });

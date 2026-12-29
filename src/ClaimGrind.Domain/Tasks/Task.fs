@@ -28,6 +28,7 @@ type TaskDeclaration =
         Selection: TaskSelection option
         Family: ActFamily
         Consequence: Consequence
+        AccessEffect: AccessEffect
         Review: TaskReview
         RequiresErasureReview: bool
         Execution: TaskExecution
@@ -41,6 +42,13 @@ type TaskDeclaration =
     member this.RequiresHumanRequester =
         not this.Capabilities.IsEmpty
         && List.forall Access.humanOnlyCapability this.Capabilities
+
+    /// Whoever requests such a command signs in again for that one command. Operator commands run on
+    /// the host, where no sign-in exists.
+    member this.RequiresApproval =
+        this.Exposure = TaskExposure.Client
+        && (this.AccessEffect <> AccessEffect.Unaffected
+            || this.Consequence = Consequence.Irreversible)
 
     member this.ActivityHeadline = "task." + TaskId.token this.Id + ".activity"
 
@@ -199,7 +207,8 @@ module internal TaskChanges =
             | Some state, PartValue.Person person ->
                 person.Enabled <> state.Actor.Enabled
                 || person.Profile <> state.Profile
-                || (person.Principal |> Option.exists ((<>) state.Actor.Principal))
+                // Stating an identity ends earlier access, also when it is the same one again.
+                || person.Principal.IsSome
                 || (person.Grants
                     |> List.exists (fun assignment ->
                         Map.containsKey assignment.Grant state.Grants <> assignment.Active))

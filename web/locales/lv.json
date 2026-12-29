@@ -439,6 +439,41 @@
     "source": "58c173e2e27e",
     "machineMade": true
   },
+  "ui.approval.waiting": {
+    "text": "Atvērtajā logā pierakstieties vēlreiz ar kontu, ko izmantojat šeit. Pēc tam izmaiņas tiks reģistrētas.",
+    "source": "353c582aca94",
+    "machineMade": true
+  },
+  "ui.approval.waitingToRead": {
+    "text": "Atvērtajā logā pierakstieties vēlreiz ar kontu, ko izmantojat šeit. Pēc tam ieraksti tiks parādīti.",
+    "source": "5f9d508da12e",
+    "machineMade": true
+  },
+  "ui.approval.open": {
+    "text": "Atvērt pierakstīšanās logu",
+    "source": "090a43ed06ff",
+    "machineMade": true
+  },
+  "ui.approval.show": {
+    "text": "Apstiprināt un parādīt",
+    "source": "c58e7c92e728",
+    "machineMade": true
+  },
+  "ui.approval.missed": {
+    "text": "5 minūšu laikā apstiprinājums netika saņemts, tāpēc šis pieprasījums netika nosūtīts.",
+    "source": "8ffef5506cd6",
+    "machineMade": true
+  },
+  "ui.approval.ended": {
+    "text": "Aizveriet šo logu un atgriezieties ClaimGrind.",
+    "source": "68aafc7ccf94",
+    "machineMade": true
+  },
+  "ui.approval.unmatched": {
+    "text": "Šī pierakstīšanās neatbilst nevienam gaidošam pieprasījumam. Atgriezieties ClaimGrind un mēģiniet vēlreiz.",
+    "source": "b124d2f9593d",
+    "machineMade": true
+  },
   "ui.lookingUp": {
     "text": "Meklē…",
     "source": "a84f1079ee0e",
@@ -784,11 +819,6 @@
     "source": "c2eec812666c",
     "machineMade": true
   },
-  "ui.moreNotes": {
-    "text": "Vairāk piezīmju",
-    "source": "290e950a5d5c",
-    "machineMade": true
-  },
   "ui.notePlaceholder": {
     "text": "Ierakstiet piezīmi…",
     "source": "14d759598e8e",
@@ -814,11 +844,6 @@
     "source": "d43925e74ff6",
     "machineMade": true
   },
-  "ui.morePayments": {
-    "text": "Vairāk maksājumu",
-    "source": "a5bbc385d875",
-    "machineMade": true
-  },
   "ui.showAllPayments": {
     "text": "Rādīt visus maksājumus",
     "source": "e1c9ee7b6ef7",
@@ -827,11 +852,6 @@
   "ui.resourceUnavailable": {
     "text": "Šis vienums nav pieejams.",
     "source": "46275555e5f4",
-    "machineMade": true
-  },
-  "ui.moreRoles": {
-    "text": "Vairāk lomu",
-    "source": "729c5362a7b7",
     "machineMade": true
   },
   "ui.reloadRoles": {
@@ -887,6 +907,26 @@
   "ui.previousPage": {
     "text": "Iepriekšējā lapa",
     "source": "1208ec01f223",
+    "machineMade": true
+  },
+  "ui.pages": {
+    "text": "Lapas",
+    "source": "9046da16aea9",
+    "machineMade": true
+  },
+  "ui.pageNumber": {
+    "text": "{page}. lapa",
+    "source": "7b2478a95138",
+    "machineMade": true
+  },
+  "ui.firstPage": {
+    "text": "Pirmā lapa",
+    "source": "0bdbb750609c",
+    "machineMade": true
+  },
+  "ui.listRestarted": {
+    "text": "Jūsu vieta šajā sarakstā vairs nav derīga. Šī ir pirmā lapa.",
+    "source": "8e2cf80ce0a2",
     "machineMade": true
   },
   "ui.documentPage.zero": {
@@ -992,11 +1032,6 @@
   "ui.moreViews": {
     "text": "Vairāk skatu",
     "source": "76c7269afa9f",
-    "machineMade": true
-  },
-  "ui.loadMore": {
-    "text": "Ielādēt vēl",
-    "source": "ac8991ef0101",
     "machineMade": true
   },
   "ui.updatedAt": {
@@ -1139,6 +1174,41 @@
     "source": "6fb3e676d764",
     "machineMade": true
   },
+  "ui.sessionEnd.idle": {
+    "text": "Jūs tiksiet izrakstīts plkst. {time}, jo šeit kādu laiku neviens neko nav darījis.",
+    "source": "a34ec95ba115",
+    "machineMade": true
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "Jūs tiksiet izrakstīts pēc mazāk nekā 30 sekundēm.",
+    "source": "562c9240ccb2",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "Jūsu sesija beidzas plkst. {time}. Pēc tam jums būs jāpierakstās vēlreiz. Jūsu ievadītais teksts paliek šajā cilnē.",
+    "source": "c2e0b0630ae7",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "Jūsu sesija beidzas pēc mazāk nekā 30 sekundēm. Pēc tam jums būs jāpierakstās vēlreiz. Jūsu ievadītais teksts paliek šajā cilnē.",
+    "source": "0b4f3d8909a9",
+    "machineMade": true
+  },
+  "ui.sessionEnd.stay": {
+    "text": "Palikt pierakstītam",
+    "source": "b0a1ca803387",
+    "machineMade": true
+  },
+  "ui.retainedDraftHidden": {
+    "text": "Jūsu ievadītais teksts ir saglabāts šajā cilnē. Tas atkal parādīsies, kad pierakstīsieties ar to pašu kontu.",
+    "source": "847b4820d7f3",
+    "machineMade": true
+  },
+  "ui.discardRetainedDraft": {
+    "text": "Atmest šo tekstu",
+    "source": "0808beec72e3",
+    "machineMade": true
+  },
   "ui.disclosureCaseSelector": {
     "text": "Lietas atsauce vai ID",
     "source": "b07e40c617f1",
@@ -1162,6 +1232,11 @@
   "ui.attachmentPreviewFailed": {
     "text": "Pārlūks nevarēja atvērt pielikuma priekšskatījumu.",
     "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.attachmentPreviewEnded": {
+    "text": "Priekšskatījums tika aizvērts, jo pielikumi ir mainījušies.",
+    "source": "57cdbb439f5f",
     "machineMade": true
   },
   "ui.sessionTerminationUnconfirmed": {

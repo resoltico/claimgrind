@@ -202,7 +202,7 @@ it("lists, reloads, pages and selects cases through typed list outcomes", async 
     kind: "ID",
     caseId: "20000000-0000-4000-8000-000000000001",
   });
-  await user.click(getButton("Load more"));
+  await user.click(getButton("Next page"));
   expect(await screen.findByRole("link", { name: "CC-6XBX-RTDQ-XE13-CG4W-91" })).toBeVisible();
   await user.click(getButton("Refresh"));
   expect(select).toHaveBeenCalledTimes(1);
@@ -240,7 +240,7 @@ it("shows current fields, server act labels, full expandable history and retryab
   );
   const entry = (await screen.findAllByText("Timeline recorder"))[0]!.closest("li")!;
   expect(entry).toHaveTextContent("Timeline recorder");
-  await user.click(getButton("Load more"));
+  await user.click(getButton("Next page"));
   await user.click(casesBreadcrumb());
   expect(back).toHaveBeenCalledOnce();
 });
@@ -520,7 +520,7 @@ it.each(["clear", "apply"])("%s of the last viewless filter keeps All", async (a
   await waitFor(() => {
     expect(list).toHaveBeenCalledWith(
       "token",
-      { limit: 50, consistentSnapshot: true, status: ["CLOSED"] },
+      { traversal: "KEEP_POSITION", limit: 50, status: ["CLOSED"] },
       expect.anything(),
     );
   });
@@ -606,6 +606,7 @@ it.each([
         "content-encoding": "identity",
         "content-disposition": `attachment; filename="${csvExportTransport.filenames[endpoint]}"`,
         "ClaimGrind-Installation": installationId,
+        [csvExportTransport.requesterHeader]: activeRequester.subject.actorId,
       },
     });
 

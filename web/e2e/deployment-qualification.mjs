@@ -1,5 +1,5 @@
 import http from "node:http";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import https from "node:https";
@@ -7,7 +7,8 @@ import net from "node:net";
 import path from "node:path";
 import process from "node:process";
 import { chromium, expect } from "@playwright/test";
-import { signInOwner } from "./identity-sign-in.mjs";
+import { enrolOwner, signInOwner } from "./identity-sign-in.mjs";
+import { passkeyContext } from "./virtual-passkey.mjs";
 
 const [root, owned] = process.argv.slice(2);
 const { consumerContractIdentity, presentationLanguages, presentationPseudolanguage } =
@@ -25,6 +26,12 @@ let sequence = 0;
 const progress = (value) => {
   stage = value;
   writeFileSync(path.join(owned, "deployment.progress"), `${stage}\n`, { mode: 0o600 });
+};
+/** Notes which lines of these scripts failed. An error's own text can hold private data; they cannot. */
+const recordPlace = (error) => {
+  const frames = String(error?.stack).matchAll(/\/web\/e2e\/([a-z-]+\.mjs:\d+):\d+/gu);
+  const place = [...frames].slice(0, 6).map(([, frame]) => frame);
+  writeFileSync(path.join(owned, "deployment.place"), `${place.join(" ")}\n`, { mode: 0o600 });
 };
 const command = (executable, args, timeout = 1_200_000, expectedExit = 0) => {
   // Compose interpolation must never select an operator's existing configuration or project.
@@ -105,15 +112,25 @@ const qualifyIdentityMemory = () => {
     throw new Error("The owned identity container does not retain its memory bound.");
   }
 };
-const port = () =>
-  new Promise((resolve, reject) => {
+// The restart frees the port for a moment. The system and Docker give out higher ones to others, who
+// could take it then.
+const port = async (attempts = 20) => {
+  const candidate = randomInt(20_000, 30_000);
+  const free = await new Promise((resolve, reject) => {
     const server = net.createServer();
-    server.on("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const selected = server.address().port;
-      server.close((error) => (error ? reject(error) : resolve(selected)));
+    server.on("error", (error) => (error.code === "EADDRINUSE" ? resolve(false) : reject(error)));
+    server.listen(candidate, "127.0.0.1", () => {
+      server.close((error) => (error ? reject(error) : resolve(true)));
     });
   });
+  if (free) {
+    return candidate;
+  }
+  if (attempts === 1) {
+    throw new Error("No free port was found for the deployment.");
+  }
+  return port(attempts - 1);
+};
 const settings = () =>
   Object.fromEntries(
     readFileSync(path.join(configuration, "compose.env"), "utf8")
@@ -169,19 +186,20 @@ const awaitIdentity = async () => {
   }
   throw new Error("Owned deployment identity readiness deadline.");
 };
-const priorRealmFile = "prior-claimgrind-realm.json";
-const priorRealmName = "Prior ClaimGrind Realm";
-const writePriorRealm = (origin, displayName) => {
+// A realm that an operator added: the import must neither replace it nor give it our theme.
+const otherRealmFile = "another-realm.json";
+const otherRealmName = "Another Realm";
+const writeOtherRealm = (origin, displayName) => {
   writeFileSync(
-    path.join(owned, priorRealmFile),
+    path.join(owned, otherRealmFile),
     JSON.stringify({
-      realm: "prior-claimgrind",
+      realm: "another-realm",
       displayName,
       enabled: true,
       sslRequired: "all",
       clients: [
         {
-          clientId: "prior-web",
+          clientId: "other-web",
           enabled: true,
           publicClient: true,
           standardFlowEnabled: true,
@@ -208,8 +226,8 @@ const writePriorRealm = (origin, displayName) => {
       cleanupImage,
       "-ec",
       'install -m 0644 "/work/$1" "/work/$2/identity-import/$1"',
-      "write-prior-realm",
-      priorRealmFile,
+      "write-other-realm",
+      otherRealmFile,
       path.basename(configuration),
     ],
     60_000,
@@ -240,12 +258,12 @@ const expectImportConsumed = () => {
     60_000,
   );
 };
-const verifyPriorRealm = async (browser, origin, provider) => {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+const verifyOtherRealm = async (browser, origin, provider) => {
+  const context = await passkeyContext(browser, { ignoreHTTPSErrors: true });
   try {
-    const login = new URL("/realms/prior-claimgrind/protocol/openid-connect/auth", provider);
+    const login = new URL("/realms/another-realm/protocol/openid-connect/auth", provider);
     login.search = new URLSearchParams({
-      client_id: "prior-web",
+      client_id: "other-web",
       redirect_uri: `${origin}/signin-oidc`,
       response_type: "code",
       scope: "openid",
@@ -253,7 +271,7 @@ const verifyPriorRealm = async (browser, origin, provider) => {
     const page = await context.newPage();
     const response = await page.goto(login.href);
     expect(response?.status()).toBe(200);
-    await expect(page.locator("#kc-header-wrapper")).toHaveText(priorRealmName);
+    await expect(page.locator("#kc-header-wrapper")).toHaveText(otherRealmName);
     await expect(page.locator("#username")).toBeVisible();
     await expect(page.locator('link[href$="/css/claimgrind.css"]')).toHaveCount(0);
   } finally {
@@ -389,7 +407,6 @@ const login = async (context, origin, provider) => {
   }
   process.stdout.write("The provider refused the wrong synthetic credentials.\n");
   try {
-    // The first sign-in replaces the temporary password and enrols TOTP; later ones use both.
     await signInOwner(
       page,
       configuration,
@@ -402,6 +419,20 @@ const login = async (context, origin, provider) => {
   } finally {
     await page.close();
   }
+};
+// Every system has its own font. A wide one shows on each of them what does not fit a narrow screen.
+// Browsers draw a lone `monospace` smaller, but not when it is named twice.
+const verifyProviderWidth = async (page) => {
+  const beyond = () =>
+    page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - innerWidth));
+  expect(await beyond()).toBe(0);
+  const wide = await page.addStyleTag({
+    content: "* { font-family: monospace, monospace !important; }",
+  });
+  expect(await beyond()).toBe(0);
+  await wide.evaluate((style) => {
+    style.remove();
+  });
 };
 const verifyProviderAppearance = async (page, dark) => {
   await page.keyboard.press("Tab");
@@ -423,7 +454,6 @@ const verifyProviderAppearance = async (page, dark) => {
         style.outlineColor,
       ];
     })(),
-    overflow: document.documentElement.scrollWidth > innerWidth,
     sheets: [...document.styleSheets].map(({ href }) => href),
   }));
   expect(appearance.token).toBe(dark ? "#a0c6fe" : "#0f52ab");
@@ -437,7 +467,6 @@ const verifyProviderAppearance = async (page, dark) => {
     dark ? "rgb(160, 198, 254)" : "rgb(32, 104, 203)",
   ]);
   if (
-    appearance.overflow ||
     appearance.sheets.findIndex((url) => url?.endsWith("/css/styles.css")) < 0 ||
     appearance.sheets.findIndex((url) => url?.endsWith("/css/styles.css")) >=
       appearance.sheets.findIndex((url) => url?.endsWith("/css/claimgrind.css"))
@@ -597,7 +626,22 @@ const verifyProviderBrand = async (page, language) => {
   }
 };
 
+// The passkey step must be one press away from the first page, by keyboard too, and under a name.
+const verifyPasskeyButton = async (page) => {
+  const languageNames = await page.locator("#login-select-toggle option").allInnerTexts();
+  expect(languageNames.filter((name) => /^[a-z]{2}(-|$)/u.test(name.trim()))).toEqual([]);
+  const button = page.locator("#claimgrind-passkey-button");
+  const label = (await button.innerText()).trim();
+  expect(label).not.toMatch(/^$|doAuthenticate/u);
+  await page.locator("#username").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(button).toBeFocused();
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
+  await expect(page.locator("#authenticateWebAuthnButton")).toBeVisible();
+  return label;
+};
 const verifyProviderTheme = async (browser, origin, provider, languages) => {
+  const passkeyLabels = new Set();
   for (const [index, language] of languages.entries()) {
     // Do not overrun the real five-per-minute app challenge window in a clean installation.
     if (index === 5) {
@@ -605,7 +649,7 @@ const verifyProviderTheme = async (browser, origin, provider, languages) => {
         setTimeout(resolve, 61_000);
       });
     }
-    const context = await browser.newContext({
+    const context = await passkeyContext(browser, {
       ignoreHTTPSErrors: true,
       locale: "en-US",
       viewport: { width: 320, height: 720 },
@@ -638,8 +682,10 @@ const verifyProviderTheme = async (browser, origin, provider, languages) => {
       await expect(page.locator("#password")).toHaveAttribute("autocomplete", "current-password");
       await expect(page.locator("#kc-login")).toBeVisible();
       await verifyProviderAppearance(page, language === "ar");
+      await verifyProviderWidth(page);
       await verifyMarkResponse(await brandedMark);
       await verifyProviderBrand(page, language);
+      passkeyLabels.add(await verifyPasskeyButton(page));
       process.stdout.write(
         `Rendered provider locale ${language} (form, direction, inherited and branded styles).\n`,
       );
@@ -652,10 +698,13 @@ const verifyProviderTheme = async (browser, origin, provider, languages) => {
       await context.close();
     }
   }
+  if (passkeyLabels.size !== languages.length) {
+    throw new Error("The passkey button must be named in every language of its own.");
+  }
   process.stdout.write(`Rendered identity provider locales: ${languages.join(", ")}.\n`);
 };
 const verifyCliTheme = async (browser, provider) => {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-US" });
+  const context = await passkeyContext(browser, { ignoreHTTPSErrors: true, locale: "en-US" });
   const state = randomBytes(24).toString("base64url");
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -695,7 +744,8 @@ const verifyCliTheme = async (browser, provider) => {
     await page.goto(endpoint.href);
     await expect(page.locator("#kc-page-title")).toHaveText("Sign in to ClaimGrind");
     await expect(page.locator('link[href$="/css/claimgrind.css"]')).toHaveCount(1);
-    await signInOwner(page, configuration, (url) => url.href.startsWith(`${redirect}/?`));
+    // The owner's first sign-in, which replaces the password and enrols TOTP; later ones use both.
+    await enrolOwner(page, configuration, (url) => url.href.startsWith(`${redirect}/?`));
     if (!page.url().startsWith(`${redirect}/?`)) {
       throw new Error("The CLI client did not return to its own loopback receiver.");
     }
@@ -736,8 +786,8 @@ const qualify = async (origin, provider, ca) => {
     );
     await verifyProviderTheme(browser, origin, provider, languages);
     await verifyCliTheme(browser, provider);
-    await verifyPriorRealm(browser, origin, provider);
-    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    await verifyOtherRealm(browser, origin, provider);
+    const context = await passkeyContext(browser, { ignoreHTTPSErrors: true });
     await login(context, origin, provider);
     await verifyWebMark(context, origin);
     progress("owner-context");
@@ -807,7 +857,7 @@ const qualify = async (origin, provider, ca) => {
       /^CC-[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}-[0-9]{2}$/u,
     );
     progress("restart");
-    writePriorRealm(origin, "Replacement realm import must be skipped");
+    writeOtherRealm(origin, "Replacement realm import must be skipped");
     // The one-shot import runs again before Keycloak: it must skip the existing realm.
     compose("run", "--rm", "--no-deps", "-T", "identity-import");
     compose("restart", "identity", "writer", "web");
@@ -819,7 +869,7 @@ const qualify = async (origin, provider, ca) => {
     await awaitIdentity();
     progress("restart-login");
     await verifyProviderTheme(browser, origin, provider, languages);
-    await verifyPriorRealm(browser, origin, provider);
+    await verifyOtherRealm(browser, origin, provider);
     process.stdout.write(
       "The imported stock-theme realm retained its existing display name despite a conflicting import file.\n",
     );
@@ -907,8 +957,8 @@ try {
     120_000,
   );
   project = settings().CLAIMGRIND_COMPOSE_PROJECT;
-  const origin = `https://localhost:${webPort}`;
-  writePriorRealm(origin, priorRealmName);
+  const origin = `https://claimgrind.localhost:${webPort}`;
+  writeOtherRealm(origin, otherRealmName);
   progress("build-and-start");
   command(
     "bash",
@@ -932,8 +982,9 @@ try {
   progress("owner-login");
   await qualify(origin, provider, ca);
   progress("qualified");
-} catch {
+} catch (error) {
   failed = true;
+  recordPlace(error);
   process.stderr.write(`Fresh deployment qualification failed during ${stage}.\n`);
   if (project !== undefined) {
     try {

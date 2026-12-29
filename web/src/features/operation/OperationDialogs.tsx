@@ -1,14 +1,14 @@
 import { usePresentation } from "../../presentation/context";
 import { ButtonControl as Button } from "../../ui/ButtonControl";
 import { useEffect, useRef } from "react";
-import type { Notice } from "../../protocol/notices";
+import type { OutcomeNotice } from "../../protocol/notices";
 import { NoticeView } from "../../presentation/Message";
 import type { ProductMetadata, CaseLinkedReceipt } from "../../api/service";
 import { ScreenView } from "../../ui/ScreenView";
 type AcceptedOperationProps = {
   definition: ProductMetadata;
   receipt: CaseLinkedReceipt;
-  message: Notice | null;
+  message: OutcomeNotice | null;
   onCommitted: (receipt: CaseLinkedReceipt) => void;
 };
 export const AcceptedOperation = ({ receipt, message, onCommitted }: AcceptedOperationProps) => {

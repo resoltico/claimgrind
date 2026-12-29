@@ -1,4 +1,4 @@
-import type { Notice } from "../../protocol/notices";
+import type { OpenNotice } from "../../protocol/notices";
 import { BrowserSessionCommands } from "../settings/BrowserSessions";
 import { isOperationAffordance } from "../../operation/affordances";
 import { TaskControls } from "../../ui/TaskControls";
@@ -26,12 +26,12 @@ export const ActorActions = ({
   target: PeopleTarget;
   busy: boolean;
   onOpen: () => void;
-  onDisclosureRefused?: ((notice?: Notice) => void) | undefined;
+  onDisclosureRefused?: ((notice?: OpenNotice) => void) | undefined;
 }) => (
   <fieldset className="actor-actions" disabled={busy}>
     <TaskControls
       compact
-      actions={target.actions.filter(isOperationAffordance)}
+      actions={(target.actions ?? []).filter(isOperationAffordance)}
       onAction={(action) => {
         if (isOperationAffordance(action)) {
           target.begin(action);

@@ -1,3 +1,4 @@
+import { reviewStep } from "../../src/operation/reviewStep";
 import { prepareRequest } from "../../src/protocol/preparedRequest";
 import { expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -54,6 +55,7 @@ it.each([
         model={{
           prepared,
           review,
+          reviewStep: reviewStep(review),
           phase: "REVIEWING",
           busy: false,
           confirmed: false,

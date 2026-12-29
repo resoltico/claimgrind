@@ -48,7 +48,7 @@ let private registered (database: PostgresFixture.Database) =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! person = Service.executeSubmission admin submission token
+        let! person = ApprovedService.executeSubmission admin submission token
         StoreFixtures.acceptedPeople person
 
         let! granted =

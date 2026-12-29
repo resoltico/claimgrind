@@ -9,6 +9,20 @@ type Representation =
     | Human
     | Data
 
+module Approval =
+    /// The ID token of the sign-in that approves what a request asks for.
+    [<Literal>]
+    let HeaderName = "ClaimGrind-Approval"
+
+    /// The random ID that the client chose for the approval of a read. A change has its operation ID.
+    [<Literal>]
+    let IdHeaderName = "ClaimGrind-Approval-Id"
+
+    /// In a reply, what lets the person read on without another approval until its fixed end. In a
+    /// request, the one from an earlier reply. Never part of a document, which may be printed or kept.
+    [<Literal>]
+    let ProofHeaderName = "ClaimGrind-Approval-Proof"
+
 module Representation =
     [<Literal>]
     let HeaderName = "ClaimGrind-Representation"

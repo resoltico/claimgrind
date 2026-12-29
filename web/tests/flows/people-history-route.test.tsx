@@ -153,9 +153,9 @@ it("sends the direct actor URL filter on every page without a people lookup", as
     );
   vi.stubGlobal("fetch", fetch);
   const view = showHistory();
-  await userEvent.setup().click(await screen.findByRole("button", { name: "Load more" }));
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Next page" }));
   await screen.findByText("Enable account");
-  expect(view.container.querySelectorAll(".people-history .region-timeline > li")).toHaveLength(2);
+  expect(view.container.querySelectorAll(".people-history .region-timeline > li")).toHaveLength(1);
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(requestAt(fetch, 0)).toEqual({ limit: 50, actorId: first });
   expect(requestAt(fetch, 1)).toEqual({ limit: 50, actorId: first, cursor: "older-page" });
@@ -227,7 +227,7 @@ it("cancels an obsolete actor observation and ignores a late page from an uncoop
     .mockResolvedValueOnce(page([entry(second, 29)]));
   vi.stubGlobal("fetch", fetch);
   const view = showHistory();
-  await userEvent.setup().click(await screen.findByRole("button", { name: "Load more" }));
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Next page" }));
   await act(() =>
     Promise.resolve().then(() => {
       navigate(`/people-history?actorId=${second}`);
@@ -249,32 +249,26 @@ it("cancels an obsolete actor observation and ignores a late page from an uncoop
   expect(requestAt(fetch, 2)).toEqual({ limit: 50, actorId: second });
 });
 
-it.each([
-  { code: "RESOURCE_UNAVAILABLE", action: "ASK_FOR_ACCESS" },
-  { code: "INVALID_CURSOR", action: "READ_CURRENT", target: "cursor" },
-] as const)(
-  "clears retained history on $code and reloads the same filter without a cursor",
-  async (diagnostic) => {
-    const fetch = vi
-      .fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(page([entry()], "older-page"))
-      .mockResolvedValueOnce(rejected(diagnostic))
-      .mockResolvedValueOnce(page([entry(second, 29)]));
-    vi.stubGlobal("fetch", fetch);
-    showHistory();
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Load more" }));
-    await screen.findByRole("alert");
-    expect(screen.queryByText("Current target one")).toBeNull();
-    expect(screen.queryByText("Current history recorder")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
-    await screen.findByText("Current target two");
-    expect(requestAt(fetch, 2)).toEqual({ limit: 50, actorId: first });
-  },
-);
+it("clears the history on a refusal and asks for the same page again", async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(page([entry()], "older-page"))
+    .mockResolvedValueOnce(rejected({ code: "RESOURCE_UNAVAILABLE", action: "ASK_FOR_ACCESS" }))
+    .mockResolvedValueOnce(page([entry(second, 29)]));
+  vi.stubGlobal("fetch", fetch);
+  showHistory();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
+  await screen.findByRole("alert");
+  expect(screen.queryByText("Current target one")).toBeNull();
+  expect(screen.queryByText("Current history recorder")).toBeNull();
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Refresh" }));
+  await screen.findByText("Current target two");
+  expect(requestAt(fetch, 2)).toEqual({ limit: 50, actorId: first, cursor: "older-page" });
+});
 
-it("masks history on a transient delivery failure and reloads from page one", async () => {
+it("masks history on a transient delivery failure and asks for the same page again", async () => {
   const fetch = vi
     .fn<typeof globalThis.fetch>()
     .mockResolvedValueOnce(page([entry()], "older-page"))
@@ -293,14 +287,14 @@ it("masks history on a transient delivery failure and reloads from page one", as
   vi.stubGlobal("fetch", fetch);
   const view = showHistory();
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Load more" }));
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
   await screen.findByRole("alert");
   expect(screen.queryByText("Current target one")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Refresh" }));
   await screen.findByText("Enable account");
   expect(view.container.querySelectorAll(".people-history .region-timeline > li")).toHaveLength(1);
   expect(requestAt(fetch, 1)).toEqual({ limit: 50, actorId: first, cursor: "older-page" });
-  expect(requestAt(fetch, 2)).toEqual({ limit: 50, actorId: first });
+  expect(requestAt(fetch, 2)).toEqual({ limit: 50, actorId: first, cursor: "older-page" });
 });
 
 it("renders the affected account link and the separate recorder without revealing a bootstrap principal as a name", async () => {

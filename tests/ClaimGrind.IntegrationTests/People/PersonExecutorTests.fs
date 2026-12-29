@@ -49,7 +49,7 @@ let private changed (database: PostgresFixture.Database) actor number principal 
                 taskName
                 Map.empty
 
-        let! outcome = Service.executeSubmission actor submission token
+        let! outcome = ApprovedService.executeSubmission actor submission token
         acceptedPeople outcome
     }
 

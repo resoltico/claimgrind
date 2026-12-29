@@ -478,7 +478,7 @@ let private roundTrips database =
                 13, 3L, "case.erase", Map.empty, "ERASED"
             ] do
             let! result =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (StoreFixtures.request
                         database.Fixture

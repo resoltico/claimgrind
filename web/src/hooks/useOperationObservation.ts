@@ -14,6 +14,15 @@ const useObservedAttachmentReceipt = (receipt: HumanDocument | null) => {
   return receipt !== null && cache?.permitsAttachmentReceipt(receipt) !== false ? receipt : null;
 };
 
+type Lookup = NonNullable<
+  ReturnType<typeof useEndpoint<typeof apiEndpoints.operationGet>>["value"]
+>["outcome"];
+const recordedDocument = (outcome: Lookup | undefined) =>
+  outcome?.kind === "ACCEPTED" ? outcome.document : null;
+/** A pending operation has its own screen, which tells until when it may still be recorded. */
+const pendingScreen = (outcome: Lookup | undefined) =>
+  outcome?.kind === "PENDING" ? outcome.document.screen : null;
+
 export const useOperationObservation = (initialOperationId = "") => {
   const [operationId, setOperationId] = useState(initialOperationId);
   const [submitted, setSubmitted] = useState<string | null>(
@@ -28,11 +37,9 @@ export const useOperationObservation = (initialOperationId = "") => {
     JSON.stringify([installationId, requester?.subject.actorId]),
     installationId,
   );
-  const receipt = useObservedAttachmentReceipt(
-    submitted !== null && query.value?.outcome.kind === "ACCEPTED"
-      ? query.value.outcome.document
-      : null,
-  );
+  const outcome = submitted === null ? undefined : query.value?.outcome;
+  const receipt = useObservedAttachmentReceipt(recordedDocument(outcome));
+  const pending = pendingScreen(outcome);
   const changeOperationId = (value: string): void => {
     setOperationId(value);
     setSubmitted(null);
@@ -51,7 +58,8 @@ export const useOperationObservation = (initialOperationId = "") => {
     operationId,
     setOperationId: changeOperationId,
     receipt,
-    message: submitted === null ? null : query.message,
+    pending,
+    message: submitted === null || pending !== null ? null : query.message,
     loading: submitted !== null && query.loading,
     observe,
   };

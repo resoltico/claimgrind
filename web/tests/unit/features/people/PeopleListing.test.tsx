@@ -8,7 +8,7 @@ import { chooseOption } from "../../../support/choice-entry";
 import type { ApiResult, ServiceResponse } from "../../../../src/api/service";
 import { render, screen } from "../../../support/presentation-test-support";
 import { mockEndpoint, getEndpointMock } from "../../../support/endpoint-mocks";
-import { PeopleListing } from "../../../../src/features/people/PeopleListing";
+import { SearchablePeople } from "../../../support/people-listing.fixtures";
 const actorId = "10000000-0000-4000-8000-000000000001";
 const subject = "A long principal subject whose complete value remains accessible";
 const displayName = "Authored account name";
@@ -101,7 +101,7 @@ const setup = (mayReadGrants: boolean, row = owner, cursor: string | null = null
   });
   const select = vi.fn();
   render(
-    <PeopleListing
+    <SearchablePeople
       onSelect={select}
       onDisclosureRefused={vi.fn()}
       onDisclosureRestored={vi.fn()}
@@ -215,7 +215,7 @@ it("sends literal name/contact and raw role filters to the server, resets its cu
     .mockResolvedValueOnce({ kind: "outcome", status: 200, value: people([]) })
     .mockResolvedValueOnce({ kind: "outcome", status: 200, value: people([selected]) });
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Load more" }));
+  await user.click(screen.getByRole("button", { name: "Next page" }));
   expect(listing.mock.calls[1]![1]).toEqual({ limit: 50, cursor: "opaque-next" });
   const literal = "Ａ名+س@example.invalid";
   await user.type(screen.getByRole("searchbox", { name: "Search accounts" }), literal);
@@ -226,7 +226,7 @@ it("sends literal name/contact and raw role filters to the server, resets its cu
   expect(listing.mock.calls[3]![1]).toEqual({ limit: 50, text: literal, role: "CASE_READER" });
   expect(listing.mock.calls[1]![2]?.aborted).toBe(true);
   expect(screen.queryByText(displayName)).toBeNull();
-  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
   await act(async () => {
     pending.resolve({
       kind: "outcome",

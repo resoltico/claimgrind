@@ -32,7 +32,9 @@ let private execute fixture actor number target taskName values =
         let! input =
             personSubmission fixture.Store (id fixture number) target None taskName values
 
-        let! reply = Service.executeSubmission actor input Threading.CancellationToken.None
+        let! reply =
+            ApprovedService.executeSubmission actor input Threading.CancellationToken.None
+
         return accepted reply
     }
 
@@ -62,7 +64,7 @@ let internal factsAndPaging fixture =
             | _ -> failtest "Expected people subject"
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -208,7 +210,7 @@ let internal permissions fixture =
         let! owner = caseWorker fixture
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)

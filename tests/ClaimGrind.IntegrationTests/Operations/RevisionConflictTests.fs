@@ -40,7 +40,7 @@ let private update amount =
     |> Submissions.updates
 
 let private caseWrite fixture owner number expected taskName values =
-    Service.executeSubmission
+    ApprovedService.executeSubmission
         owner
         (((request fixture number "CONFLICT-1" expected taskName values)))
         token
@@ -183,7 +183,7 @@ let tests =
                                     DomainInputs.actorProfile
                                 ))
 
-                        return! Service.executeSubmission (owner) submission (token)
+                        return! ApprovedService.executeSubmission (owner) submission (token)
                     })
 
                 accepted registered |> ignore
@@ -222,7 +222,7 @@ let tests =
                 for number, expected, summary in
                     [ 77200, 0L, "First summary"; 77201, 1L, "Second summary" ] do
                     let! changed =
-                        Service.executeSubmission
+                        ApprovedService.executeSubmission
                             owner
                             ((ClaimGrind.TestSupport.Submissions.createRaw)
                                 "work.update"
@@ -242,7 +242,7 @@ let tests =
                     accepted changed |> ignore
 
                 let! staleWork =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         ((ClaimGrind.TestSupport.Submissions.createRaw)
                             "work.update"
@@ -271,7 +271,7 @@ let tests =
                     "Financial changes do not enter work conflicts"
 
                 let! planned =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         ((ClaimGrind.TestSupport.Submissions.createRaw)
                             "reminder.create"
@@ -288,7 +288,7 @@ let tests =
                 accepted planned |> ignore
 
                 let! revised =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         ((ClaimGrind.TestSupport.Submissions.createRaw)
                             "reminder.update"
@@ -305,7 +305,7 @@ let tests =
                 accepted revised |> ignore
 
                 let! staleReminder =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         ((ClaimGrind.TestSupport.Submissions.createRaw)
                             "reminder.complete"

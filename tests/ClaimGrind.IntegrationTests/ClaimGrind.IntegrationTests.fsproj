@@ -16,6 +16,7 @@
     <Compile Include="Operations/OperationStorageTests.fs" />
     <Compile Include="Operations/OperationReadTests.fs" />
     <Compile Include="Server/RepresentationDispatchTests.fs" />
+    <Compile Include="Operations/RepeatedReviewTests.fs" />
     <Compile Include="Operations/ExpiryFrontierPostgresTests.fs" />
     <Compile Include="Operations/ExpiryConfirmationTests.fs" />
     <Compile Include="Administration/CheckpointAdministrationTests.fs" />
@@ -71,6 +72,8 @@
     <Compile Include="Storage/DurableVocabularyTests.fs" />
     <Compile Include="People/ActorProfilesPostgresTests.fs" />
     <Compile Include="People/AdmitPostgresTests.fs" />
+    <Compile Include="People/ApprovalTests.fs" />
+    <Compile Include="People/ReadApprovalTests.fs" />
     <Compile Include="People/PeopleDirectoryPostgresTests.fs" />
     <Compile Include="Operations/ActorReceiptReadPostgresTests.fs" />
     <Compile Include="People/RequesterContextTests.fs" />
@@ -78,11 +81,13 @@
     <Compile Include="Operations/OperationLookupDisclosureTests.fs" />
     <Compile Include="Sessions/SessionDrain.fs" />
     <Compile Include="Sessions/SessionCapRace.fs" />
+    <Compile Include="Sessions/PersonSessionLimit.fs" />
     <Compile Include="Sessions/SessionHosts.fs" />
     <Compile Include="Sessions/SessionTests.fs" />
     <Compile Include="Storage/ProjectionSchemaTests.fs" />
     <Compile Include="Fixtures/FixtureDisposalTests.fs" />
     <Compile Include="Storage/PostgresReadinessTests.fs" />
+    <Compile Include="Storage/ContainerPortTests.fs" />
     <Compile Include="Storage/StoreTests.fs" />
     <Compile Include="Work/WorklistFixtures.fs" />
     <Compile Include="Work/WorklistQueryTests.fs" />
@@ -108,6 +113,7 @@
     <Compile Include="Work/CaseListReadSequencingTests.fs" />
     <Compile Include="Paging/PaginationScenarios.fs" />
     <Compile Include="Paging/PositionPaginationTests.fs" />
+    <Compile Include="Paging/KeepPositionTests.fs" />
     <Compile Include="People/PeopleContinuationTests.fs" />
     <Compile Include="Server/ProtocolMappingTests.fs" />
     <Compile Include="Verification/DiagnosticWitnesses.fs" />
@@ -153,10 +159,13 @@
     <Compile Include="Storage/WitnessOutageTests.fs" />
     <Compile Include="Storage/RegisterOutageTests.fs" />
     <Compile Include="Administration/OwnerOperationsTests.fs" />
+    <Compile Include="Administration/EndAccessTests.fs" />
     <Compile Include="Administration/AdministrationPeopleWriteTests.fs" />
     <Compile Include="Administration/CheckpointCommandTests.fs" />
     <Compile Include="Sessions/SessionTerminationTests.fs" />
     <Compile Include="Sessions/SessionTicketBindingTests.fs" />
+    <Compile Include="Sessions/UnprovenSignInTests.fs" />
+    <Compile Include="Sessions/ProviderSignOutTests.fs" />
     <Compile Include="Administration/OperatorFaultProcessTests.fs" />
     <Compile Include="Administration/AdministrationSignalTests.fs" />
     <Compile Include="Verification/ProjectionRebuildTests.fs" />

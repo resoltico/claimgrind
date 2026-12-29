@@ -160,7 +160,9 @@ def native_platforms(full, targets):
 BROWSER_SHARDS = {"chromium": 6, "firefox": 2, "webkit": 2}
 # One shard's Playwright run, which its globalTimeout bounds.
 BROWSER_SHARD_PLAYWRIGHT_MINUTES = 20
-# One shard's whole run: its published fixture, bootstrap, Playwright run and readback.
+# The first shard of each engine then also runs the tests that wait for a session's limits.
+BROWSER_SESSION_LIMITS_MINUTES = 12
+# One shard's whole run: its published fixture, bootstrap, Playwright runs and readback.
 BROWSER_SHARD_RUN_MINUTES = 45
 
 
@@ -269,8 +271,11 @@ if __name__ == "__main__":
         print(BROWSER_SHARDS[command[1]])
     elif command == ["browser-shard-playwright-minutes"]:
         print(BROWSER_SHARD_PLAYWRIGHT_MINUTES)
+    elif command == ["browser-session-limits-minutes"]:
+        print(BROWSER_SESSION_LIMITS_MINUTES)
     elif len(command) == 3 and command[0] == "browser-stage-minutes":
         print(browser_stage_minutes(command[1] or None, command[2] or None))
     else:
         sys.exit("Usage: python3 eng/ci_policy.py plan|gate|browser-shards ENGINE|"
-                 "browser-shard-playwright-minutes|browser-stage-minutes ENGINE SHARD")
+                 "browser-shard-playwright-minutes|browser-session-limits-minutes|"
+                 "browser-stage-minutes ENGINE SHARD")

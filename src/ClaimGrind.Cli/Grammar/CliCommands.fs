@@ -135,7 +135,7 @@ module CliCommands =
                 + " service|oidc]"
                 "configure --language " + languageChoices + " [--format text|json]"
                 "configure --display-locale " + displayChoices + " [--format text|json]"
-                "configure --service-url URL --issuer URL --client-id ID --auth-mode interactive|automation [--service-trust-root-file PATH] [--oidc-trust-root-file PATH] [--language "
+                "configure --service-url URL --issuer URL --client-id ID --auth-mode interactive|automation [--approval-client-id ID] [--service-trust-root-file PATH] [--oidc-trust-root-file PATH] [--language "
                 + languageChoices
                 + "] [--display-locale "
                 + displayChoices

@@ -30,6 +30,7 @@ type PreparationStep =
     | Recovery
     | AttachmentPreview
     | ConfirmationPreview
+    | Approval
 
 [<RequireQualifiedAccess>]
 type PreparationCause =
@@ -76,6 +77,10 @@ type Invocation =
             Input: JsonValue
             Bytes: byte array
             Upload: byte array option
+            Approval: ApprovalToken option
+            /// The approval of a read names itself, because no operation does.
+            ApprovalId: Guid option
+            ApprovalProof: string option
         }
 
 module Frames =
@@ -132,6 +137,7 @@ module Frames =
     let acceptsInstallationBinding (endpoint: ClaimGrind.Wire.Route) =
         Api.requiresInstallation endpoint
         || endpoint.Id = EndpointId.Actor(ActorEndpoint.Operation OperationEndpoint.Preview)
+        || Api.readRequiresApproval endpoint
 
     let bindInstallation installation (invocation: Invocation) =
         if installation = Guid.Empty || not (acceptsInstallationBinding invocation.Target) then
@@ -158,6 +164,102 @@ module Frames =
     let internal upload (invocation: Invocation) = invocation.Upload
 
     let internal withUpload upload (invocation: Invocation) = { invocation with Upload = upload }
+
+    let internal approval (invocation: Invocation) = invocation.Approval
+
+    /// An approval belongs to one exact request: the frame it is added to is sent unchanged.
+    let internal withApproval approval (invocation: Invocation) =
+        { invocation with
+            Approval = Some approval
+        }
+
+    /// What the provider signs when the person approves this request.
+    let internal fingerprint (invocation: Invocation) person =
+        match value Api.operationExecute invocation, invocation.InstallationId with
+        | Some submission, Some installation ->
+            ApprovalFingerprint.ofSubmission installation person submission
+        | _ -> None
+
+    /// The core declares which commands a person must approve.
+    let internal requiresApproval (invocation: Invocation) =
+        value Api.operationExecute invocation
+        |> Option.exists (fun submission ->
+            (TaskDeclarations.describe (TaskId.token submission.Task)).RequiresApproval)
+
+    /// The core declares which reads a person must approve.
+    let internal readRequiresApproval (invocation: Invocation) =
+        Api.readRequiresApproval invocation.Target
+
+    let internal approvalId (invocation: Invocation) = invocation.ApprovalId
+
+    let internal withApprovalId id (invocation: Invocation) =
+        { invocation with ApprovalId = Some id }
+
+    let internal approvalProof (invocation: Invocation) = invocation.ApprovalProof
+
+    /// What lets the person read the next page without another approval.
+    let internal withApprovalProof proof (invocation: Invocation) =
+        { invocation with
+            ApprovalProof = proof
+        }
+
+    /// What the provider signs when the person approves this read.
+    let internal readFingerprint (invocation: Invocation) person =
+        match
+            value Api.disclosureTrail invocation, invocation.InstallationId, invocation.ApprovalId
+        with
+        | Some request, Some installation, Some id ->
+            Some(ApprovalFingerprint.ofTrail installation person id request)
+        | _ -> None
+
+    /// The filters that the approval covers, as they are sent.
+    let private readIdentity (invocation: Invocation) =
+        let filters =
+            match invocation.Input with
+            | JsonValue.Object fields ->
+                [
+                    for name, value in fields do
+                        match value with
+                        | JsonValue.String text when name <> WireMembers.Cursor -> $"{name}={text}"
+                        | _ -> ()
+                ]
+            | _ -> []
+
+        invocation.Target.Token :: filters |> String.concat " "
+
+    /// The command and the IDs exactly as they are sent. Names come from the service; these do not.
+    let internal requestIdentity (invocation: Invocation) =
+        let case =
+            function
+            | CaseSelector.Reference reference -> reference
+            | CaseSelector.Id id -> (CaseId.value id).ToString "D"
+
+        let child selector (id: Guid option) =
+            case selector :: (id |> Option.map _.ToString("D") |> Option.toList)
+
+        let target =
+            function
+            | OperationBinding.CaseNew _ -> []
+            | OperationBinding.Case(selector, _, _)
+            | OperationBinding.Work(selector, _) -> [ case selector ]
+            | OperationBinding.Payment(selector, id)
+            | OperationBinding.Note(selector, id)
+            | OperationBinding.Attachment(selector, id)
+            | OperationBinding.Link(selector, id) -> child selector id
+            | OperationBinding.Party(selector, current)
+            | OperationBinding.Reminder(selector, current) ->
+                child selector (Option.map fst current)
+            | OperationBinding.People(id, _) -> id |> Option.map _.ToString("D") |> Option.toList
+
+        match value Api.operationExecute invocation with
+        | None when readRequiresApproval invocation -> readIdentity invocation
+        | None -> invalidOp "Only an execution has a command to approve."
+        | Some submission ->
+            TaskId.token submission.Task
+            :: (match submission.Operation with
+                | Ok submitted -> target (OperationSubmission.rawBinding submitted.Binding)
+                | Error _ -> [])
+            |> String.concat " "
 
     let operationId invocation =
         EndpointValues.operationId invocation.Typed
@@ -195,6 +297,9 @@ module Frames =
                         Input = value
                         Bytes = bytes
                         Upload = None
+                        Approval = None
+                        ApprovalId = None
+                        ApprovalProof = None
                     }
         with :? ArgumentException ->
             error "$.input" "invalid request format"
@@ -300,6 +405,9 @@ module Frames =
                                     Input = input
                                     Bytes = prepared
                                     Upload = None
+                                    Approval = None
+                                    ApprovalId = None
+                                    ApprovalProof = None
                                 })
             | Error problem, _ -> Error problem
             | _ -> error "$.input" "missing input"
@@ -353,20 +461,11 @@ module Frames =
             MintedIdentity = true
         }
 
-    /// Refresh only an automatically allocated ID that has never reached transport or the journal.
-    let refreshProvisional (clock: TimeProvider) allocate (invocation: Invocation) =
-        let shouldAllocate =
-            invocation.Provisional
-            && (match operationId invocation with
-                | Some _ when invocation.ReportIdentity -> true
-                | Some raw ->
-                    OperationId.create raw
-                    |> Option.exists (fun operation ->
-                        clock.GetUtcNow() - OperationId.issuedAt operation
-                        >= TimeSpan.FromMinutes 9.)
-                | None -> false)
-
-        if shouldAllocate then
+    /// Replaces an ID that the client assigned and that has never reached the journal or an execution.
+    /// The ID of the result is final.
+    let renewProvisional allocate (invocation: Invocation) =
+        match operationId invocation with
+        | Some _ when invocation.Provisional ->
             let input =
                 match invocation.Input with
                 | JsonValue.Object fields ->
@@ -390,8 +489,20 @@ module Frames =
                     Provisional = false
                 }
             | Error _ -> invalidOp "Replacing a typed operation ID must preserve admission."
+        | _ -> { invocation with Provisional = false }
+
+    /// Makes the ID final just before sending, and replaces an assigned one that has grown old.
+    let refreshProvisional (clock: TimeProvider) allocate (invocation: Invocation) =
+        let aged =
+            operationId invocation
+            |> Option.bind OperationId.create
+            |> Option.exists (fun operation ->
+                clock.GetUtcNow() - OperationId.issuedAt operation >= TimeSpan.FromMinutes 9.)
+
+        if invocation.ReportIdentity || aged then
+            renewProvisional allocate invocation
         else
-            { invocation with Provisional = false }
+            freeze invocation
 
     let reportsIdentity (invocation: Invocation) = invocation.ReportIdentity
     let isProvisional (invocation: Invocation) = invocation.Provisional
@@ -414,6 +525,15 @@ module Frames =
             invalidArg (nameof invocation) "Invocation exceeds its byte limit."
 
         bytes
+
+    /// The review of exactly the execution `invocation` would send.
+    let internal review (invocation: Invocation) =
+        value Api.operationExecute invocation
+        |> Option.bind (create Api.operationPreview >> Result.toOption)
+        |> Option.map (fun review ->
+            { review with
+                InstallationId = invocation.InstallationId
+            })
 
     let internal terminationRecovery invocation =
         let settle endpoint request =

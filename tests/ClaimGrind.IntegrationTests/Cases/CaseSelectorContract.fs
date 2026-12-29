@@ -36,7 +36,7 @@ let identities (fixture: Fixture) =
                 (ClaimGrind.Application.Contracts.OperationBinding.CaseNew(0L))
                 (ClaimGrind.TestSupport.Submissions.fields (RegistrationInput.values (registration)))
 
-        let! opened = Service.executeSubmission actor ((openInput)) token
+        let! opened = ApprovedService.executeSubmission actor ((openInput)) token
         let opening = accepted opened
         let reference = CaseReference.format (caseReceipt opening).Reference
 
@@ -105,7 +105,7 @@ let identities (fixture: Fixture) =
                 ))
                 CaseTransitionInputs.closed
 
-        let! closed = Service.executeSubmission actor ((close)) token
+        let! closed = ApprovedService.executeSubmission actor ((close)) token
         let receipt = accepted closed
 
         Expect.equal
@@ -114,7 +114,7 @@ let identities (fixture: Fixture) =
             "Mutation receipt retains the creation ID"
 
         let! replay =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (Submissions.createRaw
                     "case.close"
@@ -195,7 +195,7 @@ let identities (fixture: Fixture) =
         | _ -> failtest "Equivalent selector continuation must remain valid"
 
         let! second =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (request fixture 612 "SELECTOR-OTHER" 0L "case.open" openInput.Envelope.Inputs)
                 token
@@ -206,7 +206,7 @@ let identities (fixture: Fixture) =
             "Another OPEN has a distinct creation identity"
 
         let! wrongTarget =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (Submissions.createRaw
                     "case.close"
@@ -252,7 +252,7 @@ let identities (fixture: Fixture) =
         acceptedPeople stewardship
 
         let! voided =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (Submissions.createRaw
                     "case.void"
@@ -268,7 +268,7 @@ let identities (fixture: Fixture) =
         accepted voided |> ignore
 
         let! erased =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (Submissions.createRaw
                     "case.erase"
@@ -300,7 +300,7 @@ let identities (fixture: Fixture) =
         | _ -> failtest "Retained tombstone must remain addressable"
 
         let! reuse =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 ((ClaimGrind.TestSupport.Submissions.withOperationId (id fixture 623) (openInput)))
                 token
@@ -313,7 +313,7 @@ let identities (fixture: Fixture) =
             "The later case receives its own permanent reference"
 
         let! fresh =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (request fixture 624 "SELECTOR-FRESH" 0L "case.open" openInput.Envelope.Inputs)
                 token
@@ -352,7 +352,7 @@ let grantScopes (fixture: Fixture) =
         let expectedId = CaseFixtures.caseId (id fixture 630)
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (fixture)
@@ -385,7 +385,7 @@ let grantScopes (fixture: Fixture) =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (actor) submission (token)
+                return! ApprovedService.executeSubmission (actor) submission (token)
             })
 
         acceptedPeople registered
@@ -431,11 +431,11 @@ let grantScopes (fixture: Fixture) =
             | _ -> failtest "Person part review required"
         | _ -> failtest "The independent ID-scoped grant must preview"
 
-        let! granted = Service.executeSubmission actor ((input)) token
+        let! granted = ApprovedService.executeSubmission actor ((input)) token
         let acceptedGrant = accepted granted
 
         let! replay =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (Submissions.createRaw
                     "people.grant"
@@ -554,7 +554,7 @@ let grantScopes (fixture: Fixture) =
         acceptedPeople stewardship
 
         let! voided =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 ((ClaimGrind.TestSupport.Submissions.createRaw
                     "case.void"
@@ -576,7 +576,7 @@ let grantScopes (fixture: Fixture) =
         accepted voided |> ignore
 
         let! erased =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 ((ClaimGrind.TestSupport.Submissions.createRaw
                     "case.erase"

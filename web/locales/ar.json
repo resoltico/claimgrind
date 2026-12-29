@@ -439,6 +439,41 @@
     "source": "58c173e2e27e",
     "machineMade": true
   },
+  "ui.approval.waiting": {
+    "text": "سجّل الدخول مرة أخرى في النافذة التي فُتحت، بالحساب الذي تستخدمه هنا. بعد ذلك يُسجَّل التغيير.",
+    "source": "353c582aca94",
+    "machineMade": true
+  },
+  "ui.approval.waitingToRead": {
+    "text": "سجّل الدخول مرة أخرى في النافذة التي فُتحت، بالحساب الذي تستخدمه هنا. بعد ذلك تُعرض الإدخالات.",
+    "source": "5f9d508da12e",
+    "machineMade": true
+  },
+  "ui.approval.open": {
+    "text": "فتح نافذة تسجيل الدخول",
+    "source": "090a43ed06ff",
+    "machineMade": true
+  },
+  "ui.approval.show": {
+    "text": "الموافقة والعرض",
+    "source": "c58e7c92e728",
+    "machineMade": true
+  },
+  "ui.approval.missed": {
+    "text": "لم تصل أي موافقة خلال 5 دقائق، لذلك لم يُرسَل هذا الطلب.",
+    "source": "8ffef5506cd6",
+    "machineMade": true
+  },
+  "ui.approval.ended": {
+    "text": "أغلق هذه النافذة وارجع إلى ClaimGrind.",
+    "source": "68aafc7ccf94",
+    "machineMade": true
+  },
+  "ui.approval.unmatched": {
+    "text": "لا ينتمي تسجيل الدخول هذا إلى أي طلب قيد الانتظار. ارجع إلى ClaimGrind وحاول مرة أخرى.",
+    "source": "b124d2f9593d",
+    "machineMade": true
+  },
   "ui.lookingUp": {
     "text": "جارٍ البحث…",
     "source": "a84f1079ee0e",
@@ -784,11 +819,6 @@
     "source": "c2eec812666c",
     "machineMade": true
   },
-  "ui.moreNotes": {
-    "text": "المزيد من الملاحظات",
-    "source": "290e950a5d5c",
-    "machineMade": true
-  },
   "ui.notePlaceholder": {
     "text": "اكتب ملاحظة…",
     "source": "14d759598e8e",
@@ -814,11 +844,6 @@
     "source": "d43925e74ff6",
     "machineMade": true
   },
-  "ui.morePayments": {
-    "text": "مزيد من الدفعات",
-    "source": "a5bbc385d875",
-    "machineMade": true
-  },
   "ui.showAllPayments": {
     "text": "عرض جميع الدفعات",
     "source": "e1c9ee7b6ef7",
@@ -827,11 +852,6 @@
   "ui.resourceUnavailable": {
     "text": "هذا العنصر غير متاح.",
     "source": "46275555e5f4",
-    "machineMade": true
-  },
-  "ui.moreRoles": {
-    "text": "المزيد من الأدوار",
-    "source": "729c5362a7b7",
     "machineMade": true
   },
   "ui.reloadRoles": {
@@ -887,6 +907,26 @@
   "ui.previousPage": {
     "text": "الصفحة السابقة",
     "source": "1208ec01f223",
+    "machineMade": true
+  },
+  "ui.pages": {
+    "text": "الصفحات",
+    "source": "9046da16aea9",
+    "machineMade": true
+  },
+  "ui.pageNumber": {
+    "text": "الصفحة {page}",
+    "source": "7b2478a95138",
+    "machineMade": true
+  },
+  "ui.firstPage": {
+    "text": "الصفحة الأولى",
+    "source": "0bdbb750609c",
+    "machineMade": true
+  },
+  "ui.listRestarted": {
+    "text": "لم يعد موضعك في هذه القائمة صالحًا. هذه هي الصفحة الأولى.",
+    "source": "8e2cf80ce0a2",
     "machineMade": true
   },
   "ui.documentPage.zero": {
@@ -992,11 +1032,6 @@
   "ui.moreViews": {
     "text": "المزيد من طرق العرض",
     "source": "76c7269afa9f",
-    "machineMade": true
-  },
-  "ui.loadMore": {
-    "text": "تحميل المزيد",
-    "source": "ac8991ef0101",
     "machineMade": true
   },
   "ui.updatedAt": {
@@ -1139,6 +1174,41 @@
     "source": "6fb3e676d764",
     "machineMade": true
   },
+  "ui.sessionEnd.idle": {
+    "text": "سيتم تسجيل خروجك في {time} لأن أحدًا لم يفعل شيئًا هنا منذ فترة.",
+    "source": "a34ec95ba115",
+    "machineMade": true
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "سيتم تسجيل خروجك خلال أقل من 30 ثانية.",
+    "source": "562c9240ccb2",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "تنتهي جلستك في {time}. يجب عليك بعد ذلك تسجيل الدخول مرة أخرى. يبقى النص الذي كتبته في علامة التبويب هذه.",
+    "source": "c2e0b0630ae7",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "تنتهي جلستك خلال أقل من 30 ثانية. يجب عليك بعد ذلك تسجيل الدخول مرة أخرى. يبقى النص الذي كتبته في علامة التبويب هذه.",
+    "source": "0b4f3d8909a9",
+    "machineMade": true
+  },
+  "ui.sessionEnd.stay": {
+    "text": "البقاء مسجّل الدخول",
+    "source": "b0a1ca803387",
+    "machineMade": true
+  },
+  "ui.retainedDraftHidden": {
+    "text": "النص الذي كتبته محفوظ في علامة التبويب هذه. سيظهر مرة أخرى عند تسجيل الدخول بالحساب نفسه.",
+    "source": "847b4820d7f3",
+    "machineMade": true
+  },
+  "ui.discardRetainedDraft": {
+    "text": "تجاهل هذا النص",
+    "source": "0808beec72e3",
+    "machineMade": true
+  },
   "ui.disclosureCaseSelector": {
     "text": "مرجع الملف أو معرّفه",
     "source": "b07e40c617f1",
@@ -1162,6 +1232,11 @@
   "ui.attachmentPreviewFailed": {
     "text": "تعذّر على المتصفح فتح معاينة المرفق.",
     "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.attachmentPreviewEnded": {
+    "text": "أُغلقت المعاينة لأن المرفقات تغيّرت.",
+    "source": "57cdbb439f5f",
     "machineMade": true
   },
   "ui.sessionTerminationUnconfirmed": {

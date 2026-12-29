@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "../../../support/presentation-test-support";
 import { WorklistFilters } from "../../../../src/features/work/worklist/WorklistFilters";
-import { PeopleListing } from "../../../../src/features/people/PeopleListing";
+import { SearchablePeople } from "../../../support/people-listing.fixtures";
 
 afterEach(() => vi.unstubAllGlobals());
 it("renders semantic worklist sets as independent Core-labelled checkboxes", async () => {
@@ -55,7 +55,7 @@ it("takes role choices from the semantic people query and sends only authored fi
   );
   vi.stubGlobal("fetch", fetch);
   render(
-    <PeopleListing
+    <SearchablePeople
       onSelect={vi.fn()}
       onDisclosureRefused={vi.fn()}
       onDisclosureRestored={vi.fn()}

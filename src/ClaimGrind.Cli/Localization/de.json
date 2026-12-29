@@ -14,6 +14,21 @@
     "source": "dfb0a6878428",
     "machineMade": true
   },
+  "cli.approvalSignIn": {
+    "text": "Diese Änderung braucht Ihre Freigabe. Melden Sie sich im Browser erneut an, um genau diese Anfrage freizugeben: {request}",
+    "source": "0dacd8bb4874",
+    "machineMade": true
+  },
+  "cli.readApprovalSignIn": {
+    "text": "Zum Lesen ist Ihre Freigabe nötig. Melden Sie sich im Browser erneut an, um genau diese Anfrage freizugeben: {request}",
+    "source": "c0e4c3ea0983",
+    "machineMade": true
+  },
+  "cli.approvalOutsideBatch": {
+    "text": "Diese Anfrage braucht Ihre Freigabe, die ein Stapel nicht einholen kann. Senden Sie sie einzeln: {command}",
+    "source": "5ae2c82ecf00",
+    "machineMade": true
+  },
   "cli.callbackAccepted": {
     "text": "Sie sind angemeldet. Sie können diesen Tab schließen und zum Terminal zurückkehren.",
     "source": "1fccb6eb38a8",
@@ -77,6 +92,16 @@
   "cli.configuration.privateInputRefused": {
     "text": "ClaimGrind konnte die über {setting} angegebene Datei nicht als private Eingabedatei lesen.",
     "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind konnte die über {setting} angegebene CA-Zertifikatsdatei nicht lesen.",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "Andere können in die über {setting} angegebene CA-Zertifikatsdatei schreiben. Entziehen Sie ihrer Gruppe und allen anderen das Schreibrecht.",
+    "source": "f63f364de90b",
     "machineMade": true
   },
   "cli.configuration.trustRootInvalid": {
@@ -335,8 +360,8 @@
     "machineMade": true
   },
   "cli.help.liveTraversal": {
-    "text": "Text- und JSON-Seiten prüfen den Zugriff erneut und können einen Neustart ab Seite eins erfordern. Mit --consistent-snapshot muss der Registerzustand gleich bleiben, sofern die Option angeboten wird.\nCSV prüft seinen eigenen Fortsetzungscursor. --consistent-snapshot ist dabei unzulässig. Wird bei --all --format csv eine spätere Seite abgelehnt, bleiben die bereits geschriebenen Bytes auf stdout erhalten. Der Befehl endet mit einem Hinweis auf den unvollständigen Export.",
-    "source": "446bd2885523",
+    "text": "Text- und JSON-Seiten prüfen den Zugriff erneut. Hat sich eine Liste seit ihrer ersten Seite geändert, endet sie dort, und Sie beginnen von vorn. Mit --traversal KEEP_POSITION wird sie, sofern die Option angeboten wird, an derselben Stelle fortgesetzt, und die Änderung wird gemeldet.\nCSV prüft seinen eigenen Fortsetzungscursor. --traversal ist dabei unzulässig. Wird bei --all --format csv eine spätere Seite abgelehnt, bleiben die bereits geschriebenen Bytes auf stdout erhalten. Der Befehl endet mit einem Hinweis auf den unvollständigen Export.",
+    "source": "d8bc50120168",
     "machineMade": true
   },
   "cli.help.recovery": {

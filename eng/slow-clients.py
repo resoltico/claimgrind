@@ -1,16 +1,19 @@
-"""Holds many slow requests against the front from one host, as an attacker would.
+"""Holds many slow requests against the front from one host, as someone with an account could.
 
 Usage: python3 -I slow-clients.py HOST PORT CA_FILE AUTHORITY CONNECTIONS SECONDS
 
 HOST and PORT are where the front listens; AUTHORITY is its public origin's host and port, which
-the front requires as the TLS server name and Host header.
+the front requires as the TLS server name and Host header. Standard input holds three lines: an
+access token, the contract identity and the installation. Without them the writer refuses from the
+headers, and the front, which then never asks for a body, has nothing to hold.
 
 Each connection sends a POST that announces a 65000-byte JSON body and then sends 300 bytes a
 second. A connection the front closes or refuses is opened again until SECONDS pass. Prints one
 JSON line: how many requests the front refused as busy (429), how many it closed while their body
 was still arriving (with 408 or no answer), how many got any other answer, the most connections
 open at once, and the most requests still unanswered 3 seconds after they were sent. The front
-refuses a request beyond the client's share at once, so those are the requests it admitted.
+refuses a request beyond the client's share at once, and the writer one beyond the account's, so
+those are the requests that both admitted.
 """
 
 import json
@@ -29,6 +32,7 @@ host, port, ca, authority, connections, seconds = (
     int(sys.argv[6]),
 )
 server_name = authority.rsplit(":", 1)[0]
+token, contract, installation = sys.stdin.buffer.read().split()
 context = ssl.create_default_context(cafile=ca)
 context.minimum_version = ssl.TLSVersion.TLSv1_2
 stop = time.monotonic() + seconds
@@ -60,8 +64,9 @@ def request():
     stream.sendall(
         b"POST /api/operation.execute HTTP/1.1\r\nHost: %s\r\n"
         b"Content-Type: application/json\r\nContent-Length: 65000\r\n"
-        b"Origin: https://%s\r\nSec-Fetch-Site: same-origin\r\n\r\n{"
-        % (authority.encode("ascii"), authority.encode("ascii"))
+        b"Authorization: Bearer %s\r\nClaimGrind-Contract: %s\r\n"
+        b"ClaimGrind-Installation: %s\r\n\r\n{"
+        % (authority.encode("ascii"), token, contract, installation)
     )
     return stream
 

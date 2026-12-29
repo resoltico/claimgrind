@@ -15,6 +15,8 @@ open ClaimGrind.Presentation
 type internal ShellConsole =
     {
         Read: bool -> string -> Task<ShellLine>
+        /// Reads the answer to a question that is on the screen already.
+        ReadAnswer: string -> Task<ShellLine>
         Interrupt: unit -> unit
         CancelRead: unit -> unit
         Output: Stream
@@ -137,7 +139,7 @@ type internal ShellSession
             ReadLine = fun () -> readReview (console.Read false (question ()))
         }
 
-    let readConfirmation (cancelled: Task<string option>) =
+    let readConfirmation question (cancelled: Task<string option>) =
         // Cancellation and registration share the shell gate. A registered reader
         // is completed by the terminal before the command can return to the prompt.
         let pending =
@@ -145,7 +147,7 @@ type internal ShellSession
                 if cancelled.IsCompleted then
                     None
                 else
-                    Some(console.Read false ""))
+                    Some(console.ReadAnswer question))
 
         pending |> Option.bind readReview
 

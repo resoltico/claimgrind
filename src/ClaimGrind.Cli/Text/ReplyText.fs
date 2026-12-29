@@ -84,6 +84,7 @@ module internal ReplyText =
             presenter Api.operationExecute OperationText.executeLinesForWithDetails |> snd
         | EndpointId.Host HostEndpoint.Session -> screenPresenter Api.session
         | EndpointId.Host HostEndpoint.Logout -> screenPresenter Api.logout
+        | EndpointId.Host HostEndpoint.StartApproval -> screenPresenter Api.startApproval
 
     let private replyLines details (rendering: RenderingContext) request (reply: ServiceReply) =
         presenterFor reply.Route.Id details rendering request reply

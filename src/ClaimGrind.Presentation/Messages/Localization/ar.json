@@ -49,9 +49,19 @@
     "source": "bbb46788e17a",
     "machineMade": true
   },
+  "task.people.endAccess.label": {
+    "text": "إنهاء الوصول الحالي",
+    "source": "c6d30bd2af58",
+    "machineMade": true
+  },
   "task.people.recoverOwner.meaning": {
     "text": "استعد صلاحيات مالك التثبيت لحساب أو سجّل مالكًا جديدًا.",
     "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "task.people.endAccess.meaning": {
+    "text": "إنهاء كل عمليات تسجيل الدخول الحالية لهذا الحساب. لا تتغير أدواره ولا حالة تمكينه.",
+    "source": "6279f1ab230f",
     "machineMade": true
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -62,6 +72,16 @@
   "diagnostic.NO_CHANGES": {
     "text": "غيّر قيمة واحدة على الأقل.",
     "source": "819e0906065e",
+    "machineMade": true
+  },
+  "notice.approvalNeeded": {
+    "text": "يحتاج هذا التغيير إلى موافقتك: تسجّل الدخول مرة أخرى للموافقة على هذا الطلب تحديدًا.",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "تتطلب قراءة هذا موافقتك: تسجّل الدخول مرة أخرى للموافقة عليها، ثم يمكنك مواصلة القراءة لفترة محدودة.",
+    "source": "8841bac35cba",
     "machineMade": true
   },
   "notice.changesOwnSignInIdentity": {
@@ -607,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "التغييرات موقوفة للصيانة. لا يزال بإمكانك عرض الملفات والتحقق من التغييرات السابقة.",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "سجّل الدخول مرة أخرى للموافقة على هذا الطلب. لا تسري الموافقة إلا على الطلب نفسه الذي أُعطيت له، ولبضع دقائق فقط.",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {
@@ -3774,6 +3799,11 @@
     "source": "78dafa13c3bd",
     "machineMade": true
   },
+  "label.actionNotCurrentlyOffered": {
+    "text": "هذا الإجراء غير متاح حالياً.",
+    "source": "793484a81b6a",
+    "machineMade": true
+  },
   "task.case.correctPayment.label": {
     "text": "تصحيح قيد دفعة",
     "source": "22b058e234e0",
@@ -5824,6 +5854,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "العامل الثاني مطلوب",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "سجّل الخروج، ثم ادخل باستخدام مفتاح مرور أو تطبيق مصادقة أو عامل ثانٍ آخر يقبله ClaimGrind. إذا كنت قد أعددت أحدها للتو، فسجّل الدخول مجددًا باستخدامه. وإذا لم يكن لديك أي منها، فاسأل أحد المسؤولين.",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "تم طلب الوصول",
     "source": "119387f35ffc",
@@ -5904,14 +5944,29 @@
     "source": "c7f09f79feec",
     "machineMade": true
   },
-  "input.consistentSnapshot.label": {
-    "text": "الحفاظ على حالة السجل نفسها",
-    "source": "1eee71db4a0b",
+  "input.traversal.label": {
+    "text": "عند تغيّر القائمة",
+    "source": "c06247305c98",
     "machineMade": true
   },
-  "input.consistentSnapshot.rule": {
-    "text": "إذا تغيّر السجل أثناء تحميل المزيد، ابدأ من الصفحة الأولى من جديد.",
-    "source": "6a6641f6f2ee",
+  "input.traversal.rule": {
+    "text": "اختر ما تفعله صفحة لاحقة إذا تغيّرت القائمة منذ الصفحة الأولى. إن لم تحدد شيئًا، تنتهي الصفحات وتبدأ من جديد.",
+    "source": "b288ea1dca98",
+    "machineMade": true
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "البدء من جديد من الصفحة الأولى",
+    "source": "7e234e2758e7",
+    "machineMade": true
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "المتابعة من الموضع نفسه",
+    "source": "a680bdae28ff",
+    "machineMade": true
+  },
+  "notice.listChanged": {
+    "text": "تغيّرت هذه القائمة.",
+    "source": "7f5646f2bf06",
     "machineMade": true
   },
   "label.review.exactInstruction": {
@@ -6462,6 +6517,11 @@
   "task.people.recoverOwner.activity": {
     "text": "تمت استعادة وصول المالك",
     "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "task.people.endAccess.activity": {
+    "text": "تم إنهاء عمليات تسجيل الدخول السابقة للحساب",
+    "source": "881149ecbe99",
     "machineMade": true
   },
   "label.accountName": {

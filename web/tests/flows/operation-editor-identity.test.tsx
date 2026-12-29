@@ -40,6 +40,7 @@ const editor = (
   <OperationEditor
     definition={definition}
     current={current}
+    observedCase={current}
     initialAct={initialAct}
     onClose={vi.fn()}
     onCommitted={vi.fn()}

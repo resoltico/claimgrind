@@ -17,6 +17,7 @@ type DatabaseSuccess =
     | Initialized of Guid
     | InitializationSkipped of Guid
     | OwnerRecovery of OwnerRecoveryResult
+    | AccessEnded of AccessEnded
     | MasterKeyRotated of installationId: Guid
     | EncryptionGenerationRotated of generation: Guid
     | Rebuilt of ProjectionRebuildReport
@@ -367,6 +368,19 @@ module Replies =
                  |> field "actorId" fst ResponseScalars.actorId
                  |> field "operationId" snd ResponseScalars.operationId)
             variant
+                "ACCESS_ENDED"
+                (DatabaseSuccess.AccessEnded >> Reply.Succeeded)
+                (function
+                | Reply.Succeeded(DatabaseSuccess.AccessEnded ended) -> Some ended
+                | _ -> None)
+                (record (fun actor operation ->
+                    {
+                        AccessEnded.ActorId = actor
+                        OperationId = operation
+                    })
+                 |> field "actorId" _.ActorId ResponseScalars.actorId
+                 |> field "operationId" _.OperationId ResponseScalars.operationId)
+            variant
                 "OWNER_UNCHANGED"
                 (OwnerRecoveryResult.Unchanged
                  >> DatabaseSuccess.OwnerRecovery
@@ -541,6 +555,9 @@ module Replies =
 
     let ownerRecovery result =
         Reply.Succeeded(DatabaseSuccess.OwnerRecovery result) |> encode
+
+    let accessEnded ended =
+        Reply.Succeeded(DatabaseSuccess.AccessEnded ended) |> encode
 
     /// Head is the canonical checkpoint artifact, directly reusable as --checkpoint FILE.
     let head checkpoint =

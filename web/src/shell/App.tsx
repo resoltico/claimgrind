@@ -9,12 +9,14 @@ import { useRoute } from "../routing/useRoute";
 import { MissingPage } from "./MissingPage";
 import { LoginScreen } from "./LoginScreen";
 import { Dashboard } from "./Dashboard";
-import { useSessionContext } from "../session/SessionContext";
+import { useSessionContext, useSessionEndContext } from "../session/SessionContext";
 import { SessionProvider } from "../session/SessionProvider";
+import { SessionEndNotice } from "./SessionEndNotice";
 import { Message, NoticeView } from "../presentation/Message";
 const EndedSession = () => {
   const p = usePresentation();
-  const draft = [...new Set(useContext(SessionDraftContext)?.text() ?? [])];
+  // Whoever sees this page may be someone else, so it names no text.
+  const kept = useContext(SessionDraftContext)?.keptDrafts() ?? [];
   return (
     <main className="login-shell">
       <section className="login-card" aria-labelledby="ended-session-title">
@@ -22,16 +24,7 @@ const EndedSession = () => {
         <a className="login-link" href={loginPath(p.language)} target="_blank" rel="noopener">
           {p.text("ui.signIn")}
         </a>
-        {draft.length === 0 ? null : (
-          <section aria-label={p.text("ui.retainedDraft")}>
-            <h2>{p.text("ui.retainedDraft")}</h2>
-            {draft.map((text) => (
-              <p className="retained-draft-text" key={text}>
-                <bdi>{text}</bdi>
-              </p>
-            ))}
-          </section>
-        )}
+        {kept.length === 0 ? null : <p>{p.text("ui.retainedDraftHidden")}</p>}
       </section>
     </main>
   );
@@ -86,63 +79,57 @@ const SessionEntry = () => {
   return route.screen === "missing" ? <MissingPage /> : <SessionFeedback />;
 };
 
-const OfflineWorkspace = ({
-  authenticated,
-  settingsOutlet,
-}: {
-  authenticated: boolean;
-  settingsOutlet: Ref<HTMLDivElement>;
-}) => {
+/** Its place is always there, also over an open dialog, or a change would go unheard. */
+const NetworkStatus = ({ online }: { online: boolean }) => (
+  <p className="network-status" role="status" data-react-aria-top-layer="true">
+    {online ? null : <Message id="ui.browserOffline" />}
+  </p>
+);
+const OfflineSettings = ({ settingsOutlet }: { settingsOutlet: Ref<HTMLDivElement> }) => {
   const route = useRoute();
   return (
-    <>
-      <p className="network-status" role="status">
-        <Message id="ui.browserOffline" />
-      </p>
-      {authenticated && (
-        <div className="offline-settings">
-          {route.screen !== "settings" && (
-            <Button
-              variant="secondary"
-              onPress={() => {
-                navigate("/settings");
-              }}
-            >
-              <Message id="ui.settings" />
-            </Button>
-          )}
-          <div ref={settingsOutlet} />
-        </div>
+    <div className="offline-settings">
+      {route.screen !== "settings" && (
+        <Button
+          variant="secondary"
+          onPress={() => {
+            navigate("/settings");
+          }}
+        >
+          <Message id="ui.settings" />
+        </Button>
       )}
-    </>
+      <div ref={settingsOutlet} />
+    </div>
   );
 };
+const hasWorkspace = ({ kind }: ReturnType<typeof useSessionContext>["state"]) =>
+  kind !== "anonymous" && kind !== "signingOut" && kind !== "ended";
 const SessionContent = () => {
   const { state } = useSessionContext();
+  const { phase, confirm } = useSessionEndContext();
   const [established, setEstablished] = useState(false);
   const [offlineSettings, setOfflineSettings] = useState<HTMLDivElement | null>(null);
   const authenticated = state.kind === "authenticated";
   const online = useSyncExternalStore(observeConnectivity, browserOnline);
-  const active = authenticated && online;
+  // Past the last known end, the page waits hidden until the server says that the session lives.
+  const active = authenticated && online && phase.kind !== "OVER";
   if (authenticated && !established) {
     setEstablished(true);
   }
   return (
     <>
-      {!online && (
-        <OfflineWorkspace authenticated={authenticated} settingsOutlet={setOfflineSettings} />
-      )}
+      <NetworkStatus online={online} />
+      {!online && authenticated ? <OfflineSettings settingsOutlet={setOfflineSettings} /> : null}
       <div hidden={!active} inert={!active}>
         <DocumentTitleScope active={active}>
-          {established &&
-          state.kind !== "anonymous" &&
-          state.kind !== "signingOut" &&
-          state.kind !== "ended" ? (
+          {established && hasWorkspace(state) ? (
             <Dashboard offlineSettings={online ? null : offlineSettings} />
           ) : null}
         </DocumentTitleScope>
       </div>
       {online && !authenticated ? <SessionEntry /> : null}
+      <SessionEndNotice phase={phase} stay={confirm} />
     </>
   );
 };

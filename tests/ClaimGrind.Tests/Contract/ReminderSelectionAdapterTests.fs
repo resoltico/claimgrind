@@ -36,6 +36,7 @@ let private page =
     {
         ViewCounts = []
         ReminderPage.Basis = DomainInputs.workBasis
+        ListChanged = false
         NextCursor = None
         Items =
             [

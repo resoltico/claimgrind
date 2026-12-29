@@ -37,7 +37,7 @@ let private register fixture owner operation principal =
                 "people.register"
                 (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.actorProfile))
 
-        return! Service.executeSubmission (owner) submission (token)
+        return! ApprovedService.executeSubmission (owner) submission (token)
     })
 
 let private directory owner principal =
@@ -69,7 +69,7 @@ let internal summaries fixture =
         let! owner = caseWorker fixture
 
         let! a =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -85,7 +85,7 @@ let internal summaries fixture =
         let a = accepted a |> caseReceipt
 
         let! b =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -183,7 +183,7 @@ let internal summaries fixture =
                         "people.disable"
                         (Map.empty)
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople disabled
@@ -255,7 +255,7 @@ let internal contradictedServiceGrant fixture =
         let! owner = caseWorker fixture
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -407,7 +407,7 @@ let internal contradictedServiceGrant fixture =
 
         // Submitted directly: the fixture's own review read would already fail closed.
         let! rejected =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (ClaimGrind.TestSupport.Submissions.create
                     "people.revoke"

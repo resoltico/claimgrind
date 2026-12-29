@@ -27,7 +27,7 @@
 CREATE EXTENSION pg_trgm WITH SCHEMA public VERSION '1.6';
 
 CREATE SCHEMA claimgrind;
-COMMENT ON SCHEMA claimgrind IS 'claimgrind-format-9-witness-administration';
+COMMENT ON SCHEMA claimgrind IS 'claimgrind-format-10-ended-access';
 REVOKE ALL ON SCHEMA claimgrind FROM PUBLIC;
 -- Functions created by the owner, now or by any later hand-applied change, grant PUBLIC nothing.
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
@@ -49,7 +49,7 @@ CREATE TABLE claimgrind.baseline_identity (
 
 CREATE TABLE claimgrind.installation (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
-    installation_format smallint NOT NULL CHECK (installation_format = 3),
+    installation_format smallint NOT NULL CHECK (installation_format = 4),
     installation_id uuid NOT NULL
         CHECK (installation_id <> '00000000-0000-0000-0000-000000000000'),
     -- Immutable canonical IANA identifier, validated by the administration tool.
@@ -228,7 +228,7 @@ CREATE TABLE claimgrind.ledger (
     sequence bigint PRIMARY KEY CHECK (sequence BETWEEN 1 AND 9007199254740991),
     previous_hash bytea NOT NULL CHECK (octet_length(previous_hash)=32),
     entry_hash bytea NOT NULL UNIQUE CHECK (octet_length(entry_hash)=32),
-    installation_format smallint NOT NULL CHECK (installation_format=3),
+    installation_format smallint NOT NULL CHECK (installation_format=4),
     -- IEEE P1363 ECDSA P-256 signature of entry_hash under installation.ledger_public_key.
     signature bytea NOT NULL CHECK (octet_length(signature)=64),
     operation_id uuid NOT NULL UNIQUE CHECK (operation_id<>'00000000-0000-0000-0000-000000000000'),
@@ -720,7 +720,7 @@ BEGIN
     END IF;
     SELECT * INTO STRICT head FROM claimgrind.ledger_head WHERE singleton FOR UPDATE;
     IF p_sequence<>head.sequence+1 OR p_previous_hash<>head.entry_hash THEN RAISE EXCEPTION 'operation does not extend the current head' USING ERRCODE='CC001'; END IF;
-    IF p_installation IS DISTINCT FROM (SELECT installation_id FROM claimgrind.installation) OR p_format<>3
+    IF p_installation IS DISTINCT FROM (SELECT installation_id FROM claimgrind.installation) OR p_format<>4
        OR NOT claimgrind.json_shape(p_structure,ARRAY['binding','retained']) OR jsonb_typeof(p_structure->'binding') IS DISTINCT FROM 'object' OR jsonb_typeof(p_structure->'retained') IS DISTINCT FROM 'object'
        OR jsonb_typeof(p_effects) IS DISTINCT FROM 'array' OR jsonb_typeof(p_compartments) IS DISTINCT FROM 'array'
        OR jsonb_array_length(p_effects) NOT BETWEEN 1 AND 50 OR jsonb_array_length(p_compartments)>2 THEN
@@ -1493,10 +1493,15 @@ CREATE TABLE claimgrind.browser_flows (
 );
 CREATE INDEX browser_flows_expiry ON claimgrind.browser_flows(expires_at);
 
+-- Ending sessions also refuses the sign-ins that began before it and have not completed. A cut names a
+-- person, a session at the identity provider, or both; it applies to a sign-in that has all it names.
 CREATE TABLE claimgrind.browser_session_cuts (
-    principal_key text COLLATE "C" PRIMARY KEY CHECK (principal_key ~ '^[0-9a-f]{64}$'),
+    principal_key text COLLATE "C" CHECK (principal_key ~ '^[0-9a-f]{64}$'),
+    provider_session text COLLATE "C" CHECK (provider_session ~ '^[0-9a-f]{64}$'),
     position bigint NOT NULL CHECK (position > 0),
-    expires_at timestamptz NOT NULL CHECK (isfinite(expires_at))
+    expires_at timestamptz NOT NULL CHECK (isfinite(expires_at)),
+    CHECK (principal_key IS NOT NULL OR provider_session IS NOT NULL),
+    CONSTRAINT browser_session_cuts_named UNIQUE NULLS NOT DISTINCT (principal_key,provider_session)
 );
 CREATE INDEX browser_session_cuts_expiry ON claimgrind.browser_session_cuts(expires_at);
 
@@ -1523,6 +1528,8 @@ CREATE TABLE claimgrind.sessions (
     credential_actor uuid,
     credential_generation bigint CHECK (credential_generation BETWEEN 1 AND 9007199254740991),
     CHECK ((credential_actor IS NULL)=(credential_generation IS NULL)),
+    -- A keyed tag of the identity provider's name for its own session, if it stated one.
+    provider_session text COLLATE "C" CHECK (provider_session ~ '^[0-9a-f]{64}$'),
     created_at timestamptz NOT NULL CHECK (isfinite(created_at)),
     absolute_expiry timestamptz NOT NULL CHECK (isfinite(absolute_expiry)),
     last_activity timestamptz NOT NULL CHECK (isfinite(last_activity)),
@@ -1531,6 +1538,7 @@ CREATE TABLE claimgrind.sessions (
 );
 CREATE INDEX sessions_expiry ON claimgrind.sessions (absolute_expiry);
 CREATE INDEX sessions_principal ON claimgrind.sessions (principal_key,key_digest);
+CREATE INDEX sessions_provider ON claimgrind.sessions (provider_session) WHERE provider_session IS NOT NULL;
 
 -- An ended session's digest is kept until its sealed deadline, so its row can never be recreated.
 CREATE TABLE claimgrind.ended_sessions (
@@ -1541,7 +1549,7 @@ CREATE INDEX ended_sessions_retention ON claimgrind.ended_sessions (retained_unt
 
 CREATE FUNCTION claimgrind.create_session(
     p_digest text, p_principal text, p_ticket bytea, p_recovery uuid, p_actor uuid, p_generation bigint,
-    p_created timestamptz, p_expiry timestamptz, p_idle double precision)
+    p_provider_session text, p_created timestamptz, p_expiry timestamptz, p_idle double precision)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     IF p_created IS NULL OR p_created < clock_timestamp() - interval '5 minutes'
@@ -1552,18 +1560,20 @@ BEGIN
         RAISE EXCEPTION 'an ended session cannot be recreated' USING ERRCODE='CC004';
     END IF;
     INSERT INTO claimgrind.sessions(key_digest,protected_ticket,payload_version,created_at,absolute_expiry,
-        last_activity,idle_seconds,principal_key,recovery_generation,credential_actor,credential_generation)
-    VALUES (p_digest,p_ticket,2,p_created,p_expiry,p_created,p_idle,p_principal,p_recovery,p_actor,p_generation);
+        last_activity,idle_seconds,principal_key,recovery_generation,credential_actor,credential_generation,
+        provider_session)
+    VALUES (p_digest,p_ticket,2,p_created,p_expiry,p_created,p_idle,p_principal,p_recovery,p_actor,p_generation,
+        p_provider_session);
 END $$;
 
 -- Locks the row for the caller's transaction; definer rights do not widen what the caller may write.
 CREATE FUNCTION claimgrind.claim_session(p_digest text)
 RETURNS TABLE(protected_ticket bytea, payload_version integer, absolute_expiry timestamptz,
     last_activity timestamptz, idle_seconds double precision, principal_key text, recovery_generation uuid,
-    credential_actor uuid, credential_generation bigint)
+    credential_actor uuid, credential_generation bigint, provider_session text)
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
     SELECT s.protected_ticket,s.payload_version,s.absolute_expiry,s.last_activity,s.idle_seconds,
-           s.principal_key,s.recovery_generation,s.credential_actor,s.credential_generation
+           s.principal_key,s.recovery_generation,s.credential_actor,s.credential_generation,s.provider_session
     FROM claimgrind.sessions s WHERE s.key_digest=p_digest FOR UPDATE
 $$;
 
@@ -1827,7 +1837,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON claimgrind.browser_session_cuts TO claim
 GRANT SELECT, INSERT, DELETE ON claimgrind.session_termination_results TO claimgrind_runtime;
 -- Runtime writers reach session rows only through the session definers.
 GRANT SELECT ON claimgrind.sessions TO claimgrind_runtime;
-GRANT EXECUTE ON FUNCTION claimgrind.create_session(text,text,bytea,uuid,uuid,bigint,timestamptz,timestamptz,double precision),
+GRANT EXECUTE ON FUNCTION claimgrind.create_session(text,text,bytea,uuid,uuid,bigint,text,timestamptz,timestamptz,double precision),
     claimgrind.claim_session(text), claimgrind.touch_session(text,timestamptz), claimgrind.renew_session(text,bytea),
     claimgrind.end_sessions(text[]), claimgrind.end_principal_sessions(text[]),
     claimgrind.end_expired_sessions(timestamptz,integer) TO claimgrind_runtime;

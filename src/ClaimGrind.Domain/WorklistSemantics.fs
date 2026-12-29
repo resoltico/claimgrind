@@ -110,6 +110,15 @@ type CaseListOrder =
     | Received
     | NextReminder
 
+/// What a continued list does when it changed. A list changed if its membership or order, as the
+/// requester may see it, differs from what the first page saw; other writes are no change of the list.
+[<RequireQualifiedAccess>]
+type ListTraversal =
+    /// The continuation ends, so the pages of one traversal always belong together.
+    | EndOnChange
+    /// The page after the recorded position is read, and the reply says that the list changed.
+    | KeepPosition
+
 [<RequireQualifiedAccess>]
 type CaseView =
     | NeedsAttention

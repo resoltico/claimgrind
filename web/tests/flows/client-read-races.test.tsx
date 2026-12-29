@@ -16,6 +16,7 @@ if (accepted.outcome.kind !== "ACCEPTED") {
 const receipt = accepted.outcome.document;
 const unavailable = {
   kind: "human",
+  about: "REQUESTER",
   advice: {
     message: { messageId: "diagnostic.RESOURCE_UNAVAILABLE", arguments: [] },
     action: "ASK_FOR_ACCESS",
@@ -95,7 +96,15 @@ const snapshot = (authenticated: boolean, antiforgeryToken: string) => {
     throw new Error("Session fixture required");
   }
   return endpointResponse("session", {
-    outcome: { ...value.outcome, data: { ...value.outcome.data, authenticated, antiforgeryToken } },
+    outcome: {
+      ...value.outcome,
+      data: {
+        ...value.outcome.data,
+        authenticated,
+        antiforgeryToken,
+        sessionName: authenticated ? "a".repeat(64) : null,
+      },
+    },
   });
 };
 

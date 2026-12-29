@@ -184,7 +184,7 @@ module internal CsvExport =
                             let! result =
                                 snapshot.Cases
                                     {
-                                        ConsistentSnapshot = None
+                                        Traversal = None
                                         CaseListRequest.Filter = filter
                                         Page = { AfterCursor = cursor; Limit = limit }
                                     }

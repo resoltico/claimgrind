@@ -1,4 +1,5 @@
 import { busyBeforeDispatch } from "../../../support/service-ui.fixtures";
+import { InsideDialog } from "../../../../src/ui/Dialog";
 import { ScreenView } from "../../../../src/ui/ScreenView";
 import type { HumanDocument } from "@contracts/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -58,6 +59,35 @@ const response = (caption: string) =>
     }),
     { status: 200, headers: { "Content-Type": "application/json" } },
   );
+const withDetails = (caption: string) => {
+  const receipt = document(caption);
+  const technical: HumanDocument["screen"]["regions"][number] = {
+    role: "DETAILS",
+    content: {
+      kind: "ENTRIES",
+      entries: [
+        {
+          key: "operationId",
+          labelId: "label.details",
+          prominence: "DETAIL",
+          value: { kind: "TEXT", value: `${caption} details` },
+        },
+      ],
+    },
+  };
+  return new Response(
+    JSON.stringify({
+      representation: "HUMAN",
+      operationId,
+      outcome: {
+        kind: "ACCEPTED",
+        byRequester: true,
+        document: { ...receipt, screen: { regions: [...receipt.screen.regions, technical] } },
+      },
+    }),
+    { status: 200, headers: { "Content-Type": "application/json" } },
+  );
+};
 const Feedback = () => {
   const accepted = useAcceptedOperation();
   const cache = useEndpointCache();
@@ -211,3 +241,51 @@ it("retries a rate-limited receipt read explicitly without resubmitting the reco
     expect(JSON.parse(init.body)).toMatchObject({ operationId });
   }
 });
+
+const identity = () =>
+  screen.getByText(
+    (_, element) => element?.tagName === "BDI" && element.textContent === operationId,
+  );
+it.each([
+  { place: "a dialog", inDialog: true },
+  { place: "the page", inDialog: false },
+])(
+  "keeps opened technical details open in $place when answers arrive and leave",
+  async ({ inDialog }) => {
+    const replies: ((value: Response) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            replies.push(resolve);
+          }),
+      ),
+    );
+    render(
+      <InsideDialog value={inDialog ? { current: new Set() } : null}>{workspace()}</InsideDialog>,
+    );
+    const invalidate = screen.getByText("Invalidate observations");
+    fireEvent.click(screen.getByText("Retain accepted identity"));
+    const opener = screen.getByText("Technical details");
+    if (inDialog) {
+      opener.closest("details")!.open = true;
+    } else {
+      fireEvent.click(opener);
+    }
+    expect(identity()).toBeVisible();
+    await waitFor(() => {
+      expect(replies).toHaveLength(1);
+    });
+    replies[0]!(withDetails("First"));
+    expect(await screen.findByText("First details")).toBeVisible();
+    fireEvent.click(invalidate);
+    expect(screen.queryByText("First details")).toBeNull();
+    expect(identity()).toBeVisible();
+    await waitFor(() => {
+      expect(replies).toHaveLength(2);
+    });
+    replies[1]!(withDetails("Second"));
+    expect(await screen.findByText("Second details")).toBeVisible();
+  },
+);

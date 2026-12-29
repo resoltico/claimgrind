@@ -62,6 +62,7 @@ module internal Declarations =
         creates
         family
         consequence
+        accessEffect
         review
         capabilities
         inputs
@@ -79,6 +80,7 @@ module internal Declarations =
             Selection = None
             Family = family
             Consequence = consequence
+            AccessEffect = accessEffect
             Review = review
             RequiresErasureReview = false
             Execution = TaskExecution.Structured
@@ -94,7 +96,18 @@ module internal Declarations =
             Collections = collections
         }
 
-    let create token aggregate target creates family consequence capabilities inputs collections =
+    let create
+        token
+        aggregate
+        target
+        creates
+        family
+        consequence
+        accessEffect
+        capabilities
+        inputs
+        collections
+        =
         createWithReview
             token
             aggregate
@@ -102,11 +115,14 @@ module internal Declarations =
             creates
             family
             consequence
+            accessEffect
             TaskReview.Required
             capabilities
             inputs
             collections
 
+    /// A command on a case. It cannot change access or identity, which only a person's record holds:
+    /// FamilyParts.applyWith refuses every change of a person that such a command would make.
     let familyWithReview token target creates family consequence review capabilities inputs =
         createWithReview
             token
@@ -115,6 +131,7 @@ module internal Declarations =
             creates
             family
             consequence
+            AccessEffect.Unaffected
             review
             capabilities
             inputs

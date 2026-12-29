@@ -199,7 +199,7 @@ let internal register fixture (actor: ServiceContext) n principal =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (actor) submission ((token))
+                return! ApprovedService.executeSubmission (actor) submission ((token))
             }))
 
         acceptedPeople outcome

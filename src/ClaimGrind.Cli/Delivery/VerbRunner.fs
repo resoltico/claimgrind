@@ -18,7 +18,8 @@ type internal VerbConsole =
         Output: Stream
         Errors: Stream
         Review: InteractiveConsole
-        ReadConfirmation: (Task<string option> -> string option) option
+        /// Reads the answer to a question that is on the screen already.
+        ReadConfirmation: (string -> Task<string option> -> string option) option
     }
 
 /// A local publication remains successful if an interrupt races with the completed write.
@@ -48,15 +49,22 @@ module internal VerbRunner =
         ask
         =
         if prepared.Format = VerbFormat.Json && io.Review.IsInteractive then
+            let mutable question = ""
+
+            let write (bytes: byte array) =
+                let text = question + Text.Encoding.UTF8.GetString bytes
+                question <- text.Substring(text.LastIndexOf '\n' + 1)
+                CliDiscovery.writeOutputBytes io.Errors bytes
+
             let ask read =
                 ask
                     { io.Review with
                         ReadLine = read
-                        Write = CliDiscovery.writeOutputBytes io.Errors
+                        Write = write
                     }
 
             match io.ReadConfirmation with
-            | Some read -> processor.ConfirmWith(read, ask)
+            | Some read -> processor.ConfirmWith((fun cancelled -> read question cancelled), ask)
             | None -> processor.Confirm(io.Review.ReadLine, ask)
         else
             ask io.Review
@@ -298,6 +306,7 @@ module internal VerbRunner =
             ExitCode = Frames.exitCode frame
             HostContractIdentity = None
             AfterPublication = None
+            ApprovalProof = None
         }
 
     let private previewFailure invocation step (response: CliReply) =

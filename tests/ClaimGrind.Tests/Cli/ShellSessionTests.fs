@@ -7,6 +7,7 @@ open System.Threading
 open System.Threading.Tasks
 open ClaimGrind.Cli
 open ClaimGrind.Domain
+open ClaimGrind.Application.Contracts
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
 open ClaimGrind.TestSupport
@@ -434,6 +435,74 @@ let private failedStatusRetainsUncertainty () =
             "The exact frozen retry frame survives status failure"
     }
 
+/// Gives one signal before the reply is out.
+type private SignallingOutput(signal: unit -> unit) =
+    inherit MemoryStream()
+    let mutable given = false
+
+    override _.Write(bytes: ReadOnlySpan<byte>) =
+        if not given then
+            given <- true
+            signal ()
+
+        base.Write bytes
+
+let private interruptedRecordedReply () =
+    task {
+        use terminal =
+            new Terminal(
+                [
+                    ShellLine.Text
+                        "case close --outcome other CC-951Y-HX0E-H66F-CPM9-95 --expected-revision 1 --operation-id 10000000-0000-7000-8000-000000000001 --format json"
+                    ShellLine.Text "exit"
+                ]
+            )
+
+        let mutable interrupt = ignore
+        use output = new SignallingOutput(fun () -> interrupt ())
+
+        let invoke frame dispatched _ =
+            dispatched ()
+            let operation = Frames.operationId frame |> Option.get
+
+            CliReply.result
+                frame
+                (CliReplies.writeData
+                    Api.operationExecute
+                    {
+                        OperationId = operation
+                        Outcome =
+                            ExecuteResult.Accepted(
+                                HandlerStub.receipt operation "CC-XE9K-MAK4-MB6P-FXMR-33"
+                            )
+                    })
+            |> CaseBuilders.accepted
+            |> Task.FromResult
+
+        use processor =
+            RemoteFrameProcessor.ForTest(Stream.Null, output, terminal.Errors, invoke, noDiscard)
+
+        let shell =
+            ShellSession(
+                Clock(),
+                { terminal.Console with
+                    Output = output
+                },
+                processor
+            )
+
+        interrupt <- shell.Interrupt
+        let! _ = shell.Run().WaitAsync(TimeSpan.FromSeconds 5.)
+        let errors = text terminal.Errors
+
+        Expect.stringContains
+            errors
+            "Change recorded (10000000-0000-7000-8000-000000000001)."
+            "Ctrl-C while the reply is printed says that the change is recorded"
+
+        Expect.stringContains errors "Exit code: 3" "The prompt does not call it cancelled"
+    }
+
 let private downloadPreviewRefusal () =
     task {
         let directory = Directory.CreateTempSubdirectory "claimgrind-shell-preview-refusal-"
@@ -543,6 +612,16 @@ let private interruptConfirmation beforeReader terminate =
                         fun history prompt ->
                             reads.Add history
                             console.Read history prompt
+                    ReadAnswer =
+                        fun question ->
+                            reads.Add false
+
+                            Expect.stringEnds
+                                question
+                                " to confirm: "
+                                "The terminal knows the question that an edited answer writes again"
+
+                            console.ReadAnswer question
                     Errors = errors
                 },
                 processor
@@ -703,6 +782,9 @@ let tests =
             testTask "Ctrl-C clears prompt input before a second exits" { do! interruptPrompt () }
             testTask "consecutive prompt interrupts cannot disappear between reads" {
                 do! consecutiveInterrupts ()
+            }
+            testTask "Ctrl-C during the reply to a recorded change reports the change" {
+                do! interruptedRecordedReply ()
             }
             testTask "status-output failure preserves mutation uncertainty and retry" {
                 do! failedStatusRetainsUncertainty ()

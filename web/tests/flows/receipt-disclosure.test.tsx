@@ -1,12 +1,15 @@
 import { actorRefInput } from "../support/inputs";
+import { onPage } from "../support/page-content";
 import { expect, it, vi } from "vitest";
-import { render, screen } from "../support/presentation-test-support";
+import { render, screen, waitFor } from "../support/presentation-test-support";
 import { OperationLookup } from "../../src/features/recovery/OperationLookup";
 import { peopleReceipt } from "../support/reply.fixtures";
+import { leaseClock } from "../support/lease-clock";
 import { definition } from "../support/service-ui.fixtures";
 import { endpointResponse } from "../support/transport-response.fixtures";
 
 it("renders the supplied receipt view without assuming a case snapshot", async () => {
+  const clock = leaseClock();
   const receipt = peopleReceipt();
   vi.stubGlobal(
     "fetch",
@@ -56,5 +59,13 @@ it("renders the supplied receipt view without assuming a case snapshot", async (
     />,
   );
   expect(await screen.findByText("Synthetic recorder")).toBeVisible();
+  clock.pass(14_000);
+  expect(screen.getByText("Synthetic recorder")).toBeVisible();
   expect(document.querySelector('.record-view [data-entry="policyNumber"]')).toBeNull();
+  // No answer renews it in time, so it leaves the page with the lease.
+  vi.mocked(fetch).mockImplementation(() => Promise.withResolvers<Response>().promise);
+  clock.pass(1_500);
+  await waitFor(() => {
+    expect(onPage()).not.toContain("Synthetic recorder");
+  });
 });

@@ -27,7 +27,9 @@ let private principal name create =
 
 let private execute services input =
     task {
-        let! reply = Service.executeSubmission services input token
+        let! reply =
+            ClaimGrind.TestSupport.ApprovedService.executeSubmission services input token
+
         accepted reply |> ignore
     }
 
@@ -53,7 +55,7 @@ let private cases services filter =
             Service.list
                 services
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { AfterCursor = None; Limit = 50 }
                     Filter = filter
                 }
@@ -363,7 +365,7 @@ let run (fixture: Fixture) (corrupt: ActorId -> CaseId -> Task<unit>) =
             Service.list
                 globalServices
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { AfterCursor = None; Limit = 1 }
                     Filter = baseFilter
                 }
@@ -376,7 +378,7 @@ let run (fixture: Fixture) (corrupt: ActorId -> CaseId -> Task<unit>) =
             Service.list
                 globalServices
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page =
                         {
                             AfterCursor = first.NextCursor
@@ -398,7 +400,7 @@ let run (fixture: Fixture) (corrupt: ActorId -> CaseId -> Task<unit>) =
             Service.list
                 globalServices
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page =
                         {
                             AfterCursor = first.NextCursor
@@ -415,7 +417,7 @@ let run (fixture: Fixture) (corrupt: ActorId -> CaseId -> Task<unit>) =
             Service.list
                 globalServices
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page =
                         {
                             AfterCursor = second.NextCursor

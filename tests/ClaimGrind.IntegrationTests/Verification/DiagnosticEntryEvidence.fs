@@ -39,7 +39,7 @@ let entriesEvidence () =
             let submission =
                 requestAs fixture (next ()) "ENTRY-WITNESSES" revision taskName values
 
-            Service.executeSubmission actor submission ct
+            ApprovedService.executeSubmission actor submission ct
 
         let payment amount currency =
             "case.recordPayment",
@@ -89,7 +89,7 @@ let entriesEvidence () =
                 OperationSubmission.admit envelope
                 |> Result.defaultWith (fun () -> failtest "Well-typed grant authoring is admitted")
 
-            let! reply = Service.executeSubmission actor submission ct
+            let! reply = ApprovedService.executeSubmission actor submission ct
             results.Add(refused reply)
 
         let! opened =
@@ -123,7 +123,7 @@ let entriesEvidence () =
                 "note.remove", Some Guid.Empty, Map.empty
             ] do
             let! reply =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (Submissions.createRaw
                         taskName
@@ -291,14 +291,14 @@ let associationEvidence () =
             |> Map.ofList
 
         let move taskName binding values =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (Submissions.createRaw taskName (next ()) binding values)
                 ct
 
         let openCase reference additional =
             let input = requestAs fixture (next ()) reference 0L "case.open" additional
-            Service.executeSubmission actor input ct
+            ApprovedService.executeSubmission actor input ct
 
         let! opened = openCase "DIAG-ASSOCIATIONS" Map.empty
         let source = CaseSelector.Id((accepted opened |> caseReceipt).CaseId)
@@ -423,13 +423,13 @@ let authoredIdentityAndClosureEvidence () =
             Submissions.input key, SubmissionValue.Text text
 
         let requestCase number taskName values =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (request fixture number "DIAG-AUTHORED" 1L taskName values)
                 ct
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (request fixture 8600 "DIAG-AUTHORED" 0L "case.open" Map.empty)
                 ct
@@ -496,7 +496,7 @@ let authoredIdentityAndClosureEvidence () =
                 let! submission =
                     personSubmission fixture.Store (id fixture number) original None taskName values
 
-                return! Service.executeSubmission actor submission ct
+                return! ApprovedService.executeSubmission actor submission ct
             }
 
         let! registered =
@@ -544,7 +544,7 @@ let authoredIdentityAndClosureEvidence () =
         let plan = Submissions.reminderPlan "Synthetic follow-up" "2026-11-18"
 
         let reminder number taskName selected values =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (Submissions.createRaw
                     taskName
@@ -591,7 +591,10 @@ let attachmentEvidence () =
 
         let! actor = caseWorker fixture
         let reference = "ATTACHMENT-WITNESSES"
-        let! opened = Service.executeSubmission actor (openRequest fixture 8700 reference) ct
+
+        let! opened =
+            ApprovedService.executeSubmission actor (openRequest fixture 8700 reference) ct
+
         let target = CaseSelector.Id((accepted opened |> caseReceipt).CaseId)
 
         let draft number name length digest =
@@ -628,7 +631,7 @@ let attachmentEvidence () =
                     (OperationBinding.Attachment(target, Some Guid.Empty))
                     Map.empty
             ] do
-            let! rejected = Service.executeSubmission actor invalid ct
+            let! rejected = ApprovedService.executeSubmission actor invalid ct
             witnesses.Add(refused rejected)
 
         let! mismatch = upload (valid 8706) (Encoding.UTF8.GetBytes "abd")

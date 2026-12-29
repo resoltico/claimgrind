@@ -151,7 +151,7 @@ let tests =
                         let tasks =
                             [|
                                 for index in 1..20 ->
-                                    (Service.executeSubmission
+                                    (ApprovedService.executeSubmission
                                         actor
                                         (((request
                                             (database.Fixture)
@@ -373,7 +373,8 @@ let tests =
                                     RegistrationInput.values (registration)
                                 ))
 
-                        let! failed = (Service.executeSubmission actor ((operation)) (token))
+                        let! failed =
+                            (ApprovedService.executeSubmission actor ((operation)) (token))
 
                         Expect.equal
                             failed.Outcome
@@ -396,7 +397,8 @@ let tests =
 
                         do! sql database "DROP TRIGGER reject_commit ON claimgrind.cases"
 
-                        let! retry = (Service.executeSubmission actor ((operation)) (token))
+                        let! retry =
+                            (ApprovedService.executeSubmission actor ((operation)) (token))
 
                         accepted retry |> ignore
                     }))
@@ -531,7 +533,7 @@ let tests =
                         let! actor = caseWorker database.Fixture
 
                         let! opened =
-                            (Service.executeSubmission
+                            (ApprovedService.executeSubmission
                                 actor
                                 (((request
                                     (database.Fixture)

@@ -10,7 +10,7 @@ open ClaimGrind.Application.Contracts
 open ClaimGrind.Application.Storage
 open ClaimGrind.Server
 
-type private SetClock(start: DateTimeOffset) =
+type internal SetClock(start: DateTimeOffset) =
     inherit TimeProvider()
     member val Now = start with get, set
     override this.GetUtcNow() = this.Now
@@ -88,6 +88,71 @@ let tests =
                         "securityEvent", "ACCESS_REQUEST_UNVERIFIED", 5L + 7L
                     |]
                     "The burst before the stop is flushed, and nothing is logged after it"
+            }
+
+            test "a held line counts every refused approval, names 100, and names every used one" {
+                let clock = SetClock(DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))
+                use writer = new StringWriter()
+                let log = SecurityEventLog.attach clock writer
+                let actor = Guid.Parse "10000000-0000-7000-8000-000000000001"
+                let command = ClaimGrind.Domain.TaskId.ofLiteral "people.disable"
+
+                let operation number =
+                    Guid(number, 0s, 0x7000s, 0x80uy, 0uy, 0uy, 0uy, 0uy, 0uy, 0uy, 1uy)
+
+                for number in 0..150 do
+                    for event, problem in
+                        [
+                            SecurityEvent.ApprovalRefused, Some ApprovalProblem.OtherRequest
+                            SecurityEvent.ApprovalUsed, None
+                        ] do
+                        SecurityEvents.reportWith
+                            event
+                            [
+                                ClaimGrind.Application.SecurityEventDetail.Approval(
+                                    ClaimGrind.Application.ApprovedRequest.Change(
+                                        operation number,
+                                        command
+                                    ),
+                                    actor,
+                                    problem
+                                )
+                            ]
+
+                log.Dispose()
+
+                let written =
+                    writer.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    |> Array.map (fun line ->
+                        use document = JsonDocument.Parse line
+                        let root = document.RootElement
+
+                        root.GetProperty("event").GetString(),
+                        root.GetProperty("count").GetInt64(),
+                        [
+                            for item in root.GetProperty("details").EnumerateArray() ->
+                                item.GetProperty("operation").GetGuid(),
+                                item.GetProperty("actor").GetGuid(),
+                                item.GetProperty("command").GetString(),
+                                item.GetProperty("cause").GetString()
+                        ])
+                    |> Array.sortBy (fun (event, count, _) -> event, count)
+
+                let refused number =
+                    operation number, actor, "people.disable", "OTHER_REQUEST"
+
+                let used number =
+                    operation number, actor, "people.disable", null
+
+                Expect.equal
+                    written
+                    [|
+                        "APPROVAL_REFUSED", 1L, [ refused 0 ]
+                        "APPROVAL_REFUSED", 150L, List.map refused [ 1..100 ]
+                        "APPROVAL_USED", 1L, [ used 0 ]
+                        "APPROVAL_USED", 150L, List.map used [ 1..150 ]
+                    |]
+                    "A flood of refused approvals cannot grow the line"
             }
 
             test "an accepted history gap is logged with its activation and waived anchor" {

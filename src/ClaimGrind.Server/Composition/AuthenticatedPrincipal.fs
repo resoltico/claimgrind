@@ -10,6 +10,13 @@ open ClaimGrind.Application.Contracts
 type AuthenticatedPrincipal =
     private | AuthenticatedPrincipal of PrincipalKey * RequesterClaims * VerifiedCredential option
 
+/// Who a validated credential speaks for. A person whose sign-in stated no accepted method is known
+/// by key alone, for admission limits and signing out: no application service can be made for them.
+[<RequireQualifiedAccess; StructuralEquality; NoComparison>]
+type SignedIn =
+    | Proven of AuthenticatedPrincipal
+    | Unproven of PrincipalKey
+
 module AuthenticatedPrincipals =
     let human issuer subject =
         PrincipalKey.human issuer subject
@@ -34,3 +41,9 @@ module AuthenticatedPrincipals =
         match credential with
         | Some proof -> core |> Service.withClaims claims |> Service.withCredential proof
         | None -> invalidOp "An HTTP principal has no verified credential."
+
+module SignedIn =
+    let key =
+        function
+        | SignedIn.Proven principal -> AuthenticatedPrincipals.key principal
+        | SignedIn.Unproven key -> key

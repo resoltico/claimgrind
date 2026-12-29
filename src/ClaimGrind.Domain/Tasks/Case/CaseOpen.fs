@@ -16,6 +16,7 @@ let declaration =
         true
         ActFamily.Business
         Consequence.Routine
+        AccessEffect.Unaffected
         [ Capability.Register ]
         (operation :: revision :: group TaskInputMode.Optional RecordGroup.Registration)
         [ PartyTasks.collection ]

@@ -90,7 +90,7 @@ let internal populated (database: PostgresFixture.Database) =
         let! actor = caseWorker database.Fixture
 
         let! outcome =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -106,7 +106,7 @@ let internal populated (database: PostgresFixture.Database) =
         let receipt = accepted outcome
 
         let! second =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -156,7 +156,7 @@ let internal erased fixture (actor: ServiceContext) =
     task {
         let request = request (fixture) (13) ("synthetic-a") (1L) "case.erase" (Map.empty)
 
-        let! result = (Service.executeSubmission actor ((request)) (token))
+        let! result = (ApprovedService.executeSubmission actor ((request)) (token))
 
         return accepted result
     }

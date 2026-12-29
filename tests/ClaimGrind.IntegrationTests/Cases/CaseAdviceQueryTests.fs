@@ -53,7 +53,7 @@ let tests =
                                         DomainInputs.actorProfile
                                     ))
 
-                            return! Service.executeSubmission (admin) submission (token)
+                            return! ApprovedService.executeSubmission (admin) submission (token)
                         })
                         |> Async.AwaitTask
 
@@ -77,7 +77,7 @@ let tests =
                     StoreFixtures.core database.Fixture principal
 
                 let write n principal revision taskName values =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         (core principal)
                         (StoreFixtures.request
                             database.Fixture

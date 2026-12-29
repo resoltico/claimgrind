@@ -39,7 +39,7 @@ let tests =
                         99102, 2L, "case.reopen", CaseTransitionInputs.reopened
                     ] do
                     let! reply =
-                        Service.executeSubmission
+                        ApprovedService.executeSubmission
                             owner
                             (request fixture number "TIMELINE-1" revision taskName values)
                             token
@@ -47,7 +47,7 @@ let tests =
                     accepted reply |> ignore
 
                 let! work =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         ((ClaimGrind.TestSupport.Submissions.createRaw)
                             "work.update"
@@ -82,7 +82,7 @@ let tests =
                         Submissions.reminderPlan "Updated next reminder" "2027-12-31"
                     ] do
                     let! reply =
-                        Service.executeSubmission
+                        ApprovedService.executeSubmission
                             owner
                             (Submissions.createRaw
                                 taskName

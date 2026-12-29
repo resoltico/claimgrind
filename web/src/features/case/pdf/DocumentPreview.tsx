@@ -8,6 +8,7 @@ import {
 } from "react";
 import { attachmentTransport } from "@contracts/client";
 import { readAttachmentPreviewResource } from "../../../api/attachments";
+import type { SealedPreview } from "../../../hooks/sealedPreview";
 import { usePresentation } from "../../../presentation/context";
 import { pluralKey } from "../../../presentation/messages";
 import { isPositiveInteger, messageRecord, previewChannel } from "./channel";
@@ -56,12 +57,12 @@ const isFailedPage = (data: unknown, requestId: number) =>
   data["requestId"] === requestId;
 
 export const DocumentPreview = ({
-  bytes,
+  preview,
   title,
   unavailable,
   closeButton,
 }: {
-  bytes: ArrayBuffer;
+  preview: SealedPreview;
   title: string;
   unavailable: string;
   closeButton: RefObject<HTMLButtonElement | null>;
@@ -70,7 +71,7 @@ export const DocumentPreview = ({
   const session = useRef<Connection | null>(null);
   const clock = useRef(0);
   const [position, setPosition] = useState<Position | null>(null);
-  const [requested, setRequested] = useState(1);
+  const [requested, setRequested] = useState(preview.page);
   const [failed, setFailed] = useState(false);
   const previousButton = useRef<HTMLButtonElement>(null);
   const nextButton = useRef<HTMLButtonElement>(null);
@@ -116,6 +117,7 @@ export const DocumentPreview = ({
       (page === 1 && document.activeElement === previousButton.current) ||
       (page === connection.pageCount && document.activeElement === nextButton.current);
     connection.page = page;
+    preview.showsPage(page);
     connection.requestId++;
     connection.awaiting = true;
     window.clearTimeout(clock.current);
@@ -126,7 +128,8 @@ export const DocumentPreview = ({
 
   const start = (frame: HTMLIFrameElement) => {
     const viewer = frame.contentWindow;
-    if (viewer === null || session.current !== null) {
+    const bytes = preview.copy();
+    if (viewer === null || bytes === null || session.current !== null) {
       fail();
       return;
     }
@@ -135,7 +138,7 @@ export const DocumentPreview = ({
       port: channel.port1,
       requests: new AbortController(),
       requestId: 1,
-      page: 1,
+      page: preview.page,
       pageCount: null,
       awaiting: true,
     };

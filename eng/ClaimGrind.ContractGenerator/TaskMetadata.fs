@@ -57,6 +57,7 @@ module TaskMetadata =
             creates
             paged
             csv
+            requiresApproval
             inputs
             collections
             =
@@ -81,6 +82,7 @@ module TaskMetadata =
                     ledger
                     |> Option.map (fun declaration ->
                         declaration.Review |> Vocabulary.token TaskReview.vocabulary)
+                requiresApproval = requiresApproval
                 reviewedLabelId =
                     ledger
                     |> Option.bind (fun declaration ->
@@ -183,6 +185,7 @@ module TaskMetadata =
                     declaration.Creates
                     false
                     false
+                    declaration.RequiresApproval
                     declaration.Inputs
                     declaration.Collections)
 
@@ -203,6 +206,7 @@ module TaskMetadata =
                     false
                     declaration.Paged
                     declaration.Csv
+                    declaration.RequiresApproval
                     declaration.Inputs
                     [])
 

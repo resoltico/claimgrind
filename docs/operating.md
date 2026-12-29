@@ -92,9 +92,12 @@ closed, as when the writer serves the client directly.
 Set the public web origin and OIDC client settings for your issuer. Register the confidential
 browser client's redirect URI at the web origin plus the sign-in callback in the
 [host authentication paths](../deployment/host-auth-routes.json), and its post-logout redirect
-URI at the web origin plus `/`. The issuer must advertise an HTTPS `end_session_endpoint` in
+URI at the web origin plus `/`. Have the provider [report sign-outs](#sign-outs-at-the-provider) to the
+same client. The issuer must advertise an HTTPS `end_session_endpoint` in
 discovery metadata. Keep logout query parameters out of identity-provider and proxy logs because
 the request carries an ID token hint. Configure the native client and API audience for CLI access. See [CLI use](integrating.md#cli-use).
+Set `CLAIMGRIND_OIDC_ACCEPTED_AMR` to the methods that prove a second factor at your provider; the
+writer does not start without it. See [Second factors](#second-factors).
 
 Prepare these paths under the absolute `CLAIMGRIND_CONFIG_DIR`.
 
@@ -109,6 +112,7 @@ Prepare these paths under the absolute `CLAIMGRIND_CONFIG_DIR`.
 | `postgres/server.pem`, `postgres/server.key` | PostgreSQL TLS certificate for the `postgres` hostname and its private key. PostgreSQL runs as the image's `postgres` user (UID and GID 999) with no capabilities: give the `postgres` directory and its files to 999 with mode 0700 and 0600, or keep the key root-owned with mode 0640 and group 999. Use an RSA or ECDSA certificate with a SHA-256 or stronger signature; channel binding does not support Ed25519 or RSA-PSS server certificates. |
 | `front/server.pfx` | A passwordless PFX with one private key, its publicly trusted HTTPS leaf certificate for the web origin, and all required intermediate certificates. Give the `front` directory and file to `CLAIMGRIND_FRONT_UID`; nothing else goes in it. |
 | `writer/client.secret` | The confidential browser client's OIDC client secret. |
+| `writer/approval-client.secret` | The secret of the Web app's [approvals client](#approvals). Use a secret of its own, not that of `writer/client.secret`; nothing checks this. |
 | `writer/runtime.connection`, `writer/ca.pem` | Runtime connection string and the PostgreSQL trust root. Set `Root Certificate=/etc/claimgrind/runtime/ca.pem`. |
 | `writer/auditor.connection` | The `claimgrind_auditor` connection string for [continuous verification](#continuous-verification), with verified TLS and a command timeout long enough for one verification batch. |
 | `administration/admin.connection`, `administration/ca.pem`, `administration/admin.pem`, `administration/admin.key` | Administration connection string, the PostgreSQL trust root, and the administration client certificate and its private key (mode 0600). Set `Root Certificate=/etc/claimgrind/administration/ca.pem;SSL Certificate=/etc/claimgrind/administration/admin.pem;SSL Key=/etc/claimgrind/administration/admin.key`. |
@@ -215,6 +219,11 @@ and keys. For an incompatible register, operator commands report `FORMAT_MISMATC
 `SCHEMA_MISMATCH` according to the failed check. An incompatible witness reports
 `WITNESS_MISMATCH` in owner commands or `RUNTIME_WITNESS_MISMATCH` at Web startup.
 
+There is no import from an incompatible register. Before you replace one, take out what you need with
+the release that wrote it: [CSV files](integrating.md#csv-downloads) of cases, case histories, reports,
+reminders and people's changes, and each attachment on its own. Keep that release, the register, the
+witness and the keys for as long as you may have to look something up.
+
 Settle unconfirmed operations against the installation that received them before replacing it. Keep
 the matching database, keys, build, browser profiles, CLI state, and unresolved operation IDs until
 their outcomes are known. Use an authorized [operation lookup](integrating.md#operation-lookup) if a
@@ -301,6 +310,7 @@ uncertain result. Remote database connections require verified TLS.
 | --- | --- |
 | `initialize ZONE --owner-issuer URL --owner-subject SUBJECT --owner-name NAME` | Record the zone, ledger seal and first owner atomically in the provisioned baseline. |
 | `recover-owner --owner-issuer URL --owner-subject SUBJECT [--owner-name NAME] [--actor-id ID]` | Enable a person, bind the sign-in identity and grant installation Owner. See [Recover owner access](#recover-owner-access). |
+| `end-access --actor-id ID`, or `end-access --issuer URL --subject SUBJECT` | End the access a person has obtained so far. See [End a person's access from the host](#end-a-persons-access-from-the-host). |
 | `head` | Emit a reusable checkpoint with installation, operation prefix/hash and expiry frontier. |
 | `status` | Read identity, formats, zone, policy, head, maintenance, recovery publication generation and counts. |
 | `maintenance acquire GENERATION PAUSE_ID` | Serialize with earlier writes and pause register writes. |
@@ -329,6 +339,25 @@ unchanged and the ledger does not advance. The installation must already have a 
 works during maintenance. Initialization and recovery are recorded as by the
 installation operator. If someone else may hold the owner's tokens, first
 [end their sessions at the provider](#ending-a-persons-access).
+
+## End a person's access from the host
+
+When someone else may hold a person's session or tokens, first
+[end their sessions at the provider](#ending-a-persons-access). A session that is still open there
+hands out new tokens. Then use the administration connection and run:
+
+```sh
+claimgrind-server end-access --actor-id ID
+```
+
+- It ends every browser session and refuses every access token that the person has obtained so far.
+  They can sign in again at once if their account is enabled.
+- It changes neither their roles nor whether the account is enabled, so it suits a disabled account
+  and the only Owner too.
+- `--issuer URL --subject SUBJECT` selects the human account that has this sign-in identity now. An
+  earlier identity selects nobody. Use `--actor-id` for a service account.
+- Each run is recorded as by the installation operator, also when nobody was signed in. It works
+  during maintenance.
 
 Help and version are offline. Use `claimgrind-server version --json` for compiled release identity. Owner failures use a separate bounded envelope,
 with `kind: "OPERATOR_FAULT"` and a `fault` code. Local configuration faults also identify the
@@ -430,7 +459,7 @@ operations. Storage refuses an append through any other login, and an entry that
 login fails every read and `verify` with `LEDGER_ATTRIBUTION`; treat it like `SIGNATURE`.
 
 Set `CLAIMGRIND_LEDGER_KEY_FILE` for the writer to the absolute path of the private key file. Administration
-reads it only for `initialize` and `recover-owner`, which append to the ledger; other owner commands
+reads it only for `initialize`, `recover-owner` and `end-access`, which append to the ledger; other owner commands
 run without it. The writer refuses to start with `RUNTIME_LEDGER_KEY_MISMATCH`, and administration with
 `LEDGER_KEY_MISMATCH`, when the file holds a key other than the pinned one. The local configuration
 command generates `ledger.key` with mode 0600, and both Compose templates mount it read-only.
@@ -500,6 +529,11 @@ credentials with user flows disabled. List the exact allowed machine client IDs 
 code with S256 PKCE and service accounts disabled. The Web client uses confidential authorization
 code with S256 PKCE. Restrict mapper configuration and token grants to trusted issuer operators.
 
+If you run your own Keycloak, use 26.8.4 or later. Earlier versions let a person who has only entered
+the password pass over what the provider still asks of them, such as setting up a second factor or
+replacing the password, and still sign in
+([CVE-2026-133221](https://github.com/keycloak/keycloak/issues/55375)).
+
 Configure the provider to ask for credentials at every ClaimGrind sign-in, for the Web and the CLI
 client alike. ClaimGrind requests this with `prompt=login` and `max_age=0`. The Web server also
 refuses a sign-in whose `auth_time` is earlier than its start, less the two-second clock allowance. It
@@ -539,55 +573,276 @@ session, and ClaimGrind refuses it 8 hours after the last sign-in in that sessio
 maximum at 8 hours, those hours run from the first sign-in in that browser, so a CLI sign-in made
 late in them ends sooner.
 
+### Second factors
+
+ClaimGrind opens only for a person whose sign-in proved a passkey or a second factor. It asks the
+provider for that proof in the `amr` claim of the ID token (Web) and of the access token (CLI).
+`CLAIMGRIND_OIDC_ACCEPTED_AMR` lists the values that count, separated by commas:
+
+- One value that the token states and the list contains is enough. Upper and lower case differ.
+  ClaimGrind does not read `acr`. It takes a claim that is one text instead of a list as a list of one.
+- The writer refuses to start without the setting, or with an empty or repeated value. It also
+  refuses values that by [RFC 8176](https://www.rfc-editor.org/rfc/rfc8176) prove no second factor:
+  `pwd`, `pin`, `kba`, `user`, `geo`, `rba`, `wia`, `face`, `fpt`, `iris`, `retina` and `vbm`. The
+  startup code is then `OIDC_METHOD_INSUFFICIENT`. Have the provider state the factor itself, such as
+  `hwk` or `swk` for a passkey, `sc` for a smart card or `otp` for an authenticator code.
+- `sms` and `tel` are allowed, but whoever takes over a telephone number gets those codes. Avoid them.
+- Changing the list ends every browser session that was opened under another one, at its next
+  request. The order of the values does not matter.
+- Service accounts have no second factor and are not affected.
+
+Anyone else who signs in is told only that a second factor is required, and can sign out. The answer
+is the same whether the person is registered, disabled or unknown, and nobody can request access with
+such a sign-in. Whoever has just set up a passkey or an authenticator app signs in once more with it.
+
+With your own provider, have it state the methods in both tokens, and keep them in refreshed access
+tokens. In Keycloak, give each step of the sign-in flow an **Authenticator Reference** and a
+**Authenticator Reference Max Age** of 28800 seconds, and add the **Authentication Method Reference
+(AMR)** mapper to both clients. Keycloak drops a method once its age passes that maximum, and the
+default is no time at all.
+
+In the evaluation realm, and as a recommendation for your own:
+
+- **Everyone signs in with a passkey, or with a password and an authenticator code.** Someone who has
+  only a password is refused, not asked to set up a factor, because a stolen password would then be
+  enough. The provider's own account page asks for the same.
+- **Prefer passkeys.** An authenticator code can be typed into a false page that passes it on at once.
+  A passkey works only at the provider's address, so decide on that address before people register
+  passkeys: they are lost when it changes.
+- **A synced passkey is as safe as the account that syncs it.** Whoever takes over a person's Apple or
+  Google account or password manager may get the passkey and so sign in as that person. The evaluation
+  realm accepts synced passkeys. A security key keeps its passkey on the device.
+- **A passkey does not protect someone who also keeps an authenticator code.** The attacker chooses which
+  one to ask for on a false page.
+- **Have two factors on different devices**, best two passkeys, under **Signing in** at
+  `/realms/REALM/account`, and have a second Owner. Then one lost device locks nobody out and does not
+  need the operator.
+- **The account page can remove a factor.** Someone at a signed-in, unattended browser can open that
+  page while the provider's session lasts, up to 8 hours. The provider
+  [records it](#what-the-provider-records). Have people sign out of the provider when they finish.
+- **Wrong passwords or codes lock an account for a while.** A stranger who knows a user name can so
+  keep out someone who has only a password and an authenticator app. A passkey still works during a
+  lockout. The sign-in page does not say that an account is locked, because that would tell a stranger
+  that it exists; the provider's events do. [Resetting the sign-in](#reset-a-persons-sign-in) ends a
+  lockout, and so does **Unlock** on the user's page in Keycloak's administration console.
+
+### Approvals
+
+A change to someone's access, a case erasure and every other change that cannot be undone needs an
+approval: the person signs in again, with a second factor, for that one request. An approval counts
+for five minutes after its sign-in, for the person who gave it, and for exactly the request it was
+given for. So whoever holds only a stolen session or access token cannot make such a change.
+
+A person who reads the [disclosure trail](#disclosure-trail) needs an approval too, for one choice of
+filters. It lets them turn the pages for 30 minutes from its sign-in; then they approve again and go on
+at the same place. A service account is not asked.
+
+Approvals have clients of their own at the provider, so that its page can say what the sign-in is
+for. With your own provider, create both:
+
+- `CLAIMGRIND_OIDC_CLI_APPROVAL_CLIENT_ID` names the one for the command line: a public client with the
+  same redirect address as the CLI client.
+- `CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_ID` names the one for the Web app: a confidential client with a
+  secret of its own in `writer/approval-client.secret`. Its redirect address is the web origin plus the
+  approval callback in the [host authentication paths](../deployment/host-auth-routes.json).
+
+Both need these properties:
+
+- Authorization code with S256 PKCE.
+- The same sign-in flow and method mapper as the other clients. It must ask for credentials every
+  time, and state only the methods of the sign-in it just asked for.
+- No `claimgrind_principal` and no ClaimGrind API audience, so that its tokens open nothing.
+- No refresh tokens and no `offline_access`.
+
+The provider returns the ID token with the `nonce` of the request, as OpenID Connect
+requires. Have your sign-in page tell people that they are approving an action, as the evaluation
+realm's does. It cannot say which one. The CLI needs its client in its
+[profile](integrating.md#cli-configuration).
+
+While the provider is down, nobody can approve anything, so disabling someone is not possible either.
+You can still [end their access](#end-a-persons-access-from-the-host); disable their account at the
+provider before it comes back, or in ClaimGrind once it has.
+
+### Reset a person's sign-in
+
+On an evaluation stack, use this for someone new, for someone who lost every passkey and
+authenticator, and when a sign-in is in the wrong hands. It also brings back the only Owner. Run it
+from the source checkout with the stack running:
+
+```bash
+node deployment/reset-sign-in.mjs CONFIG USERNAME
+```
+
+- It disables the account at the provider, removes its password and every factor, ends its sessions
+  there and then its [access to ClaimGrind](#end-a-persons-access-from-the-host). It then enables the
+  account with a temporary password and a one-time code. If it is interrupted, the account stays
+  disabled; run it again.
+- It first checks that the realm still asks everyone for what the [evaluation
+  realm](../deployment/identity-realm.mjs) declares. If someone changed that, it names the difference
+  and changes nothing.
+- It works through a temporary administration client in Keycloak's `master` realm, `claimgrind-setup-`
+  and eight characters. It prints that name first and its removal at the end. The next run removes a
+  client that an interrupted one left, so run it once at a time.
+- It prints the name of a private file that holds the password and the code. Hand that file over
+  protected, and delete it. **Neither expires until it is used.** To cancel them, run the command with
+  `--withdraw`, which also disables the account.
+- The person signs in with both, sets a new password and registers a passkey, or an authenticator app
+  if you add `--authenticator-app`. ClaimGrind does not accept the one-time code as a second factor:
+  it opens when they sign in again with what they set up.
+- **Set up the factor in one go.** The one-time code is used up as soon as it is entered. Whoever
+  closes the page after that and before the passkey or authenticator app is set up cannot sign in any
+  more: the provider answers the password with "Cannot login, credential setup required". Run the
+  command again and hand over the new file.
+- `--create` adds the account if the provider has none of that name. The provider asks the person for
+  their email address and name at the first sign-in. Then
+  [add the person](people-and-access.md#add-a-person) in ClaimGrind.
+- It changes no role and enables nobody in ClaimGrind.
+
+Make sure that you hand it to the right person: whoever holds the file becomes them. With your own
+provider, follow the same order: close the account, remove its factors, end its sessions, run
+`end-access`, and only then let the person enrol again.
+
 ### Ending a person's access
 
 Do these in this order, at the provider first. A session that is still open there can make old tokens
 valid again at the person's next sign-in, even after their ClaimGrind account was disabled and enabled.
 
 1. End their sessions at the provider. In Keycloak the person uses **Sign out all devices** under
-   **Device activity** at `/realms/REALM/account`, which also ends offline tokens. An administrator who
-   signs one user out ends the sessions but not the offline tokens, which step 4 above stops.
-2. End their ClaimGrind browser sessions, which the provider does not end. Disable the account and
-   enable it again. The last enabled Owner cannot be disabled; have them sign in and use
-   **End my ClaimGrind browser sessions** in Settings.
+   **Device activity** at `/realms/REALM/account`, which also ends offline tokens. The page shows that
+   button only when more than one session is open. An administrator who signs one user out ends the
+   sessions but not the offline tokens, which step 4 above stops.
+2. End their access to ClaimGrind. A provider that [reports sign-outs](#sign-outs-at-the-provider)
+   usually ends their browser sessions with step 1, but not for certain, and never their CLI access
+   tokens. Disable the account and enable it again, or
+   [end their access from the host](#end-a-persons-access-from-the-host), which
+   also works for the last enabled Owner and leaves a disabled account disabled.
 
-An access token already issued stays usable until it expires, five minutes by Keycloak's default,
-unless the account was disabled in step 2.
+Either way, access tokens issued before step 2 are refused from then on.
 
-After an upgrade from 0.3.0, do not wait for access obtained before it to run out. End it for everyone:
-on an evaluation stack with the script below, elsewhere with steps 4 and 5 above and then by signing
-out all sessions of the realm. Browser sessions opened before the upgrade end within 8 hours of their
-sign-in.
+### Sign-outs at the provider
 
-### Existing evaluation stacks
+When someone signs out at the identity provider, or its administrator signs them out, the provider
+can tell ClaimGrind, which then ends the browser sessions that came from that sign-in. An open page
+asks for a new sign-in at its next request. The evaluation stack is set up for this.
 
-A realm written by the current `configure-local.sh` already has these provider settings and has the
-owner replace the generated password at the first sign-in. The provider keeps an existing realm's
-settings, so an evaluation stack set up by 0.3.0 needs two steps:
+**This is a convenience, not the way to cut someone off.** For someone who must lose access now,
+disable their ClaimGrind account or [end their access from the host](#end-a-persons-access-from-the-host).
+Keycloak 26.8.4 sends nothing when:
 
-1. With the stack running, from the current source checkout, with your configuration directory for
-   `CONFIG`:
-   `docker compose --env-file CONFIG/compose.env -f deployment/compose.yaml exec -T identity bash -s <deployment/require-fresh-sign-in.sh`.
-   It changes the two clients' sign-in flow and offline access and limits the session maximum to 8
-   hours, keeping a shorter one. It reads the result back and then ends every session in the realm:
-   people sign in again, and no refresh or offline token from before works. It prints the name of
-   the temporary administration client it creates, `claimgrind-setup-` and eight characters, and
-   then that it removed it. If the last line is missing, because the service stopped for example,
-   run it again once the service is healthy: it removes every client in the `master` realm with that
-   prefix. Run it once at a time, because that includes the client of another run still in progress.
-2. 0.3.0 called the owner's generated password temporary but did not have it replaced. Sign in at
-   `/realms/claimgrind/account` on the identity address and set a new password under **Signing in**.
-   Treat the old one as exposed only if someone else could have read `owner-login.password`.
+- an administrator disables or deletes the account, or resets its password;
+- an administrator signs out everyone in the realm at once;
+- a session at the provider reaches its maximum age;
+- the session is an offline one.
+
+It also sends each message only once. If ClaimGrind cannot be reached or answers with an error, the
+message is lost, and Keycloak logs `KC-SERVICES0057: Logout for client 'claimgrind-web' failed`. The
+browser session then lasts until its [normal limits](#token-profile-and-clock).
+
+A message signed with a key that ClaimGrind does not know waits, for at most 14 seconds, until the
+provider has been asked for its keys again, which happens at most every 2 seconds. Keycloak gives up
+after 5 seconds and logs the failure, but the message still counts if its key is then found. At most
+eight messages wait like this. While they do, another one with an unknown key gets HTTP 429 at once and
+is lost; messages with a known key are not affected. If the provider does not answer, the reply is HTTP
+503, and the [request log](#monitoring) names the provider, not the message.
+
+**CLI access tokens are not ended.** The CLI cannot renew one after the sign-out, but one already
+issued works until it expires. The provider's setting decides how long that takes; Keycloak's
+default is 5 minutes. For immediate effect, use `end-access`.
+
+Which sessions end depends on what the message names:
+
+| The message names | These browser sessions end |
+|---|---|
+| A session, with or without the person | Those from that session at the provider |
+| Only the person | All of that person's |
+
+- If the ID token of a sign-in had no `sid`, only a message that names the person alone ends that
+  browser session.
+- A message also refuses the sign-ins under way that it names, so a sign-in cannot complete after
+  the provider ended its session. The person signs in again.
+- A message that names only the person can also end a newer session if it arrives late or twice.
+
+With your own provider, set this on the Web client, and on no other client:
+
+- the back-channel logout address: the web origin plus the `providerSignOut` path in the
+  [host authentication paths](../deployment/host-auth-routes.json);
+- in Keycloak, **Backchannel logout session required**, so that each message names its session.
+
+The provider must reach that address over HTTPS and trust its certificate. In Keycloak, add a private
+CA with `--truststore-paths`. If a proxy stands in front of ClaimGrind, let it admit only the
+provider to this path: many messages at once can keep out a genuine one.
+
+ClaimGrind follows OpenID Connect Back-Channel Logout 1.0 and requires of each message:
+
+- a form POST with one `logout_token`, at most 16 KB in all;
+- the header type `logout+jwt`, which the standard only recommends;
+- a signature with one of the provider's published keys and an algorithm that is accepted for ID tokens;
+- `iss` as configured, and the Web client's ID as the only `aud`;
+- `iat` at most 5 minutes old, and an `exp` that has not passed; clocks may differ by a minute;
+- the `events` member for back-channel logout, a `jti` and no `nonce`;
+- `sid`, `sub` or both.
+
+It answers 200 also when no session matched, and never says why it refused a message; the
+[security events](#continuous-verification) do.
+
+### What the provider records
+
+ClaimGrind records no sign-in: who signed in, from where and with which factor is known only to the
+provider. The evaluation stack has Keycloak keep these events for 90 days in the identity database:
+
+- successful sign-ins and sign-outs;
+- a password, authenticator app or passkey that was added, changed or removed;
+- a temporary lockout after repeated wrong passwords;
+- every change that an operator makes through Keycloak's administration interface, without the
+  values.
+
+To list them, oldest first and in UTC, run this from the source checkout with the stack running:
+
+```bash
+node deployment/list-identity-events.mjs CONFIG --user NAME --since 2026-12-01
+```
+
+Leave out `--user` for everyone. `--until` sets an end. The newest 200 matching events are listed,
+or up to 10,000 with `--limit`, and the command says when older ones were left out. It also says
+when the provider's recording is off, which is not the same as finding nothing. It reads the
+identity database in a session that PostgreSQL keeps from writing. The provider does not record that
+someone read the events. The command knows the tables of the Keycloak release in this checkout and
+refuses others.
+
+What to know before you rely on them:
+
+- **Personal data.** An event holds the user name, the person's number at the provider, a network
+  address, the session, the factor and the label the person gave a passkey. Deleting an account at
+  the provider does not delete its events. Backups of the identity database keep them for as long as
+  the backup exists. Whoever administers the provider or its database can read them.
+- **The address** is the one that Keycloak sees. With Docker on a desktop, or behind a proxy that
+  Keycloak is not set up for, that is a gateway's address for everyone.
+- **They prove nothing against the operator**, who can delete events or switch the recording off.
+- **Failed sign-ins are not kept.** They need no account, so anyone could fill the database with
+  them. Keycloak writes each to its log, which holds 50 MB before it drops the oldest lines. Trying
+  one password against many accounts locks none of them, so only the log shows it. To notice that,
+  forward the log.
+- **Size.** An event takes about 1 KB. Someone who has an account can add events without limit by
+  signing in again and again, about 86 MB a day at one sign-in a second; the events name them.
+  Someone without an account can cause at most one lockout a minute for each account whose name they
+  know, about 130 MB in 90 days.
+
+With your own provider, decide what it records and for how long. In Keycloak, sign-in events and
+operator (admin) events are switched on separately under **Realm settings**, **Events**, and each
+has an expiry of its own. Leave `LOGIN_ERROR` out of the saved types unless you limit who can reach
+the provider.
+
+### Token profile and clock
 
 This build admits the Keycloak token profile. Set the API audience on CLI and service access tokens.
 Set the signed access-token claim `claimgrind_principal` to `human` on the CLI client and to `service`
 on each allowed machine client. Use a provider-owned constant mapper. Access tokens carry
 `typ=Bearer`, `azp`, and integer Unix-second `iat`. If present, `client_id` must match `azp`.
 The human CLI token additionally carries integer `auth_time` and immutable `sub`. The Web ID token
-carries `typ=ID`, `sub`, `iat` and `auth_time`. Enable failed-login throttling or temporary lockout
+carries `typ=ID`, `sub`, `iat` and `auth_time`, and should carry `sid`, by which a
+[sign-out at the provider](#sign-outs-at-the-provider) finds the browser session. Enable failed-login throttling or temporary lockout
 at the identity provider. Restrict client scope and role mappings to those ClaimGrind needs; do not
-allow full scope. Prefer MFA for accounts holding Owner or Data steward. See the
-[evaluation realm example](../deployment/configure-local.sh).
+allow full scope. See the [evaluation realm](../deployment/identity-realm.mjs).
 
 Synchronize the issuer, ClaimGrind hosts, register database and witness before serving protected
 traffic or admitting a restore. The [freshness comparison](../src/ClaimGrind.Application/RuntimeContracts.fs)
@@ -613,10 +868,32 @@ Hosts sharing the database, key ring and application identity can share sessions
 across hosts, though previously admitted work may finish. Session deadlines survive restart. Storage
 or key failures close authentication; inspect sanitized diagnostics.
 
-A browser session ends after 30 minutes without a request, and 8 hours after `auth_time` at the latest.
-The identity provider does not tell ClaimGrind when it ends a session or disables an account, so
-ClaimGrind browser sessions stay usable until those limits. To cut them off at once, use the
-session-ending actions below.
+A browser session ends 30 minutes after the person last did something in it, and 8 hours after `auth_time`
+at the latest. A key, a click, a touch or a turn of the mouse wheel counts, in any tab that uses the session,
+and so does an approval completed in its own window. What the page does by itself does not, nor does moving the
+pointer alone. Each request states in `ClaimGrind-Activity` how many milliseconds ago the person did something, and
+a request that states nothing, or nothing valid, does not extend the session. While a page is in front, the writer
+hears of input within about 12 seconds; input just before a page is hidden can go unreported. Before either end the
+page [says so](web-ui.md#when-a-session-ends).
+
+A proxy of your own in front must pass `ClaimGrind-Activity`, and `ClaimGrind-Session-End` in the answer. Without the
+first, every session ends 30 minutes after its sign-in; without the second, no page can say so before.
+
+To change the limits, set `CLAIMGRIND_WEB_SESSION_IDLE_MINUTES` for the writer to 2 to 30 minutes and
+`CLAIMGRIND_WEB_SESSION_ABSOLUTE_MINUTES` to at most 480, and no less than the idle limit.
+
+The idle limit protects a screen that its person has left. **It does not stop a client that lies**: the writer
+takes the stated time as it comes, so an altered page, or someone with a stolen session cookie, can keep the
+session until the 8-hour limit.
+
+A [sign-out at the identity provider](#sign-outs-at-the-provider) can end it sooner. Disabling an account
+there does not, so its ClaimGrind browser sessions stay usable until those limits. To cut them off at
+once, use the session-ending actions below.
+
+One person can have 20 browser sessions at a time. The next sign-in ends the one that was used
+longest ago; other people's sessions are not affected. Sessions that can do nothing yet, because the
+person has no role or signed in without an accepted second factor, count separately: there can be 20 of
+those too, and one kind never ends the other.
 
 The database keeps only a SHA-256 digest of each browser's session key, and each stored ticket is
 sealed to its own row: its key digest, person, credential and deadlines. A ticket copied to another
@@ -694,6 +971,17 @@ selected account without searching its display label again. Follow the continuat
 further pages. Open a row’s details or use `--details` in the CLI to see complete identifiers.
 Each authorized page read adds a trail-read event.
 
+A person needs an [approval](#approvals) to read the trail. **Whoever holds the secret of a service
+account with the Auditor role can read the whole trail without one**, because a second factor cannot
+protect a secret. Give that role to a service account only if you need it, and protect and
+[rotate](#credential-exposure-and-replacement) its secret.
+
+One approval covers one choice of filters for 30 minutes from its sign-in. The time does not grow with
+use, and a restart of the writer does not end it. A new sign-in of the same person may use it until its
+end; a session that ended, or a person who lost the role, reads nothing with it. With `--all`, the CLI
+stops with the cursor when the time ends part-way; what it wrote stays valid, and the same command with
+`--cursor` goes on after a new approval.
+
 The trail covers case details and work, lists and searches, people reads, operation receipts,
 attachments, exports, and attributable refusals. Refused selectors leave no case or attachment
 identifier. Export events record the query, safe selection information, and the returned data
@@ -759,8 +1047,8 @@ Startup reports missing required settings.
 
 `CLAIMGRIND_DIGEST_LANGUAGE` is an offered message language and defaults to `en`. For an authenticated
 relay, set `CLAIMGRIND_DIGEST_SMTP_CREDENTIALS_FILE` to a private UTF-8 file with the username on the first
-line and password on the second. Set `CLAIMGRIND_DIGEST_SMTP_CA_CERT_FILE` to a private PEM file
-when the relay uses a private trust root. The relay hostname is verified in both TLS modes.
+line and password on the second. Set `CLAIMGRIND_DIGEST_SMTP_CA_CERT_FILE` to a PEM file that
+only its owner can change when the relay uses a private trust root. The relay hostname is verified in both TLS modes.
 See [Private configuration](#private-configuration) for file admission. A digest worker consumes
 one additional connection pool slot.
 
@@ -785,6 +1073,24 @@ authorization and sending, nothing is sent and the attempt fails before acceptan
 occurrence uses the current address. A change made while SMTP is under way comes too late. A later
 worker records expired incomplete authorizations as unknown. ClaimGrind never
 automatically resends an authorized attempt.
+
+A send that the relay did not accept also writes a `digest_send_failure` log line. It holds the
+`stage` (`composition`, `greeting`, `authentication` or `submission`), a `cause` and, for some causes,
+a `detail`:
+
+| Cause | Meaning and detail |
+| --- | --- |
+| `SOCKET` | The relay could not be reached. The detail is the socket error, such as `ConnectionRefused`. |
+| `TLS` | The TLS handshake failed. The detail says what was wrong with the certificate, such as `RemoteCertificateNameMismatch` or `UntrustedRoot`. |
+| `TLS_UNAVAILABLE` | The relay does not offer the required TLS upgrade. |
+| `CREDENTIALS_REFUSED` | The relay refused the user name or password. |
+| `REJECTED` | The relay refused the sender, the recipient or the message. The detail is its SMTP status code. |
+| `DISCONNECTED` | The relay closed the connection or broke the protocol. |
+| `TIMED_OUT_OR_STOPPED` | The send ran out of time, or the server was stopping. |
+| `INVALID_ADDRESS` | The recipient's address cannot be used in a message. |
+| `OTHER` | None of these. |
+
+The line never holds an address, the message, credentials or the relay's reply text.
 
 Monitor `digest_runs` log summaries for durable outcome counts, in-flight attempts and expired
 authorizations. The `claimgrind_digest_total` counter reports process observations by outcome. These
@@ -1002,7 +1308,8 @@ The host validates its declared configuration before opening the databases or st
 On a configuration failure, it exits 78 and writes one `STARTUP_FAILURE` JSON record to stderr.
 Each element of `problems` contains a `code` and a `setting`, which is null when no setting applies.
 For example, `SETTING_REQUIRED` names a missing setting, `OIDC_IDENTIFIERS_OVERLAP` names an OIDC
-setting that shares an identifier, `ASSETS_MISSING` calls for installing the complete published
+setting that shares an identifier, `OIDC_METHOD_INSUFFICIENT` names an accepted sign-in method that
+proves no [second factor](#second-factors), `ASSETS_MISSING` calls for installing the complete published
 distribution, `PRIVILEGED_PROCESS` means `serve` or `serve-writer` was started as root, and
 `SOCKET_DIRECTORY_UNSAFE` means the writer socket's directory is not a directory owned by the writer
 that no one else can write, or a directory sits at the socket path, and `HEALTH_DIRECTORY_UNSAFE`
@@ -1063,6 +1370,26 @@ The `gate` field names the request check that refused the request, such as `HOST
 `FETCH_METADATA_REJECTED` or `BEARER_INVALID`; `hostCode` remains the wire refusal code, which several checks share.
 A reply that failed because a stored record did not pass its integrity checks records `outcome: INTEGRITY_FAILED`.
 Static files and browser workspace documents are outside that request log.
+
+The number of lines a minute is limited, so that a flood of requests cannot push everything else out of
+the log. The limit depends on the server's endpoints and result codes, never on what a client sends. In
+each process and minute:
+
+| Lines | Written in full | The rest |
+|---|---|---|
+| Requests refused before anyone was authenticated | The first for each endpoint and reason | Counted |
+| Other requests without a sign-in; the front counts every relayed reply here | 60 for each endpoint and result, 300 in all | Counted |
+| Signed-in requests at the writer | For each person 20 for each endpoint and result and 60 in all; 600 for everyone together | Counted, with the people named |
+| Storage failures and unexpected exceptions | 60 for each kind, 300 in all | Counted |
+
+What is counted appears when the minute ends, or when the process stops, as one line for each kind with
+its `count`: `repeatedRequest` with `endpoint`, `outcome`, `hostCode` and `gate`, `repeatedStorageFailure`
+or `repeatedException`. For signed-in requests, `principals` lists the ten `principalTag` values with the
+most counted requests, each with its own `count`, and `otherPrincipals` states how many more there were.
+A process tells at most 5,000 combinations of a person and an endpoint and result apart in a minute;
+`unattributed` counts requests beyond that. A counted request leaves no `correlation` or `actorId`;
+accepted changes and disclosures are recorded in the ledger and the disclosure trail regardless. Metrics
+count every request.
 
 Each component has one in-flight observation and six-second success freshness. An observation may
 take two seconds, or five for the witness, whose own budgets decide first. HTTP probes read the snapshots only. Expired work retains its slot through
@@ -1137,6 +1464,43 @@ page still checks authorization and compares its prepared rows with a fresh obse
 before release. A generation change can require another selection-wide scan. Frequent
 writes can increase export costs even when they leave the selected cases unchanged.
 
+### Open pages
+
+While a page is visible, the Web asks the server again every 12 seconds. Each time, a case list reads
+its rows, looks for changes in the whole list and counts its views. The counts in the navigation
+belong to every page. All but the rows visit every case or reminder the person may see, so the cost
+grows with the register. It adds up over everyone who has a page open, whether they work in it or not.
+
+This is the database time of one open page with 200,000 cases and 79,000 pending reminders, and how
+many such pages keep one processor core fully busy:
+
+| Open page | Database time every 12 seconds | Pages per core |
+| --- | --- | --- |
+| Case list, person who sees all cases | 0.84 s | 14 |
+| Reminder list, person who sees all cases | 0.49 s | 25 |
+| Any other page, person who sees all cases | 0.35 s | 34 |
+| Case list, person who sees 1,500 cases | 0.24 s | 51 |
+| Case list, person who sees 40 cases | 0.28 s | 43 |
+
+The figures add up the medians of the single statements, measured one at a time on a development
+host with all data in memory. They leave out the server's own time, the record of each read and
+everything else the database does, so plan for at most half as many pages. For 20,200 cases, the
+largest size the scale stage measures, the same calculation gives about 140 open case lists of
+people who see all cases, if the cost falls in proportion. That has not been measured.
+
+An open review, comparison or receipt adds one to three reads of a single case or operation to its page
+every 12 seconds, so it counts as the page it is on. Each of these reads is recorded too.
+
+A person who sees few cases still costs a noticeable amount, because some of these reads go through
+the whole register. A hidden page asks for nothing.
+
+Every one of these reads is also recorded in the [disclosure trail](#disclosure-trail). An open case list
+with full pages of 50 cases adds three events every 12 seconds: 900 an hour, or 7,200 in a working day of
+eight hours. They take about 0.8 MB an hour and 6.4 MB a day with their indexes, more than half of it for
+the list itself, because its event names every case shown. Kept for 24 months, a list that is open on 250
+working days a year comes to about 3.2 GB. The size of the events was measured; the totals are calculated
+from it. Shorter lists take less.
+
 ### Process memory, crash dumps and swap
 
 The server processes hold case data in plaintext in memory: full verification decrypts the whole
@@ -1204,14 +1568,15 @@ sensitive when preparing support reports.
 
 ### Container log rotation
 
-Rotate the logs of every container, or they can fill the host's disk. The front, the writer, the
-identity provider and the streaming edge also log requests they refuse, so log size follows the
-requests that reach them and not the number of accounts. The evaluation Compose stack keeps at
-most five files of 10 MB for each service. The production and streaming Compose files set no logging
-driver, so that yours applies. Docker's default, `json-file`, does not rotate: set `max-size` and
-`max-file` in the daemon's `log-opts`, or use a driver that rotates or forwards. Containers keep the
-settings they were created with, so recreate them after a change. Rotation drops the oldest lines,
-and at a high request rate a small limit can keep only seconds. Forward the logs you must keep, such
+Rotate the logs of every container, or they can fill the host's disk. The front and the writer
+[limit their lines](#startup-and-health) for each minute. The identity provider and the streaming edge
+do not: they also log requests they refuse, so their log size follows the requests that reach them and
+not the number of accounts. The evaluation Compose stack keeps at most five files of 10 MB for each
+service. The production and streaming Compose files set no logging driver, so that yours applies.
+Docker's default, `json-file`, does not rotate: set `max-size` and `max-file` in the daemon's
+`log-opts`, or use a driver that rotates or forwards. Containers keep the settings they were created
+with, so recreate them after a change. Rotation drops the oldest lines, and at a high request rate a
+small limit can keep only seconds of the provider's and the edge's. Forward the logs you must keep, such
 as the writer's [security events](#continuous-verification), to another system.
 
 ## Erasure limits
@@ -1273,7 +1638,8 @@ Keep the issuer, audience, client and TLS restrictions in the
 ## Private configuration
 
 Use absolute paths to bounded, nonempty regular files. Mode 0600 is sufficient; group read is allowed,
-while other-user access and group write/execute refuse. Symlinks follow their final targets. Windows
+while other-user access and group write/execute refuse. A trusted CA certificate is public, so others may
+read it, but it refuses if they may change it. Symlinks follow their final targets. Windows
 private-file admission refuses. Protect containing directories, ownership, ACLs and filesystem administrators;
 the reader cannot freeze a file against a directory writer.
 
@@ -1283,7 +1649,7 @@ See [CLI use](integrating.md#cli-use) for settings and overrides.
 
 ### Credential exposure and replacement
 
-If the primary runtime, auditor or witness runtime database credential or confidential Web OIDC client secret may
+If the primary runtime, auditor or witness runtime database credential or a confidential Web OIDC client secret may
 have been exposed, isolate every affected writer and let admitted work drain. Keep the
 database, witness, key ring and recovery evidence intact. Replacing a mounted file alone does not
 revoke the credential held by its database or identity provider.
@@ -1292,7 +1658,8 @@ revoke the credential held by its database or identity provider.
    credential. Coordinate every writer that uses it. Keep secret values out of command lines,
    logs and incident reports.
 2. Replace the corresponding private file named by `CLAIMGRIND_CONNECTION_FILE`,
-   `CLAIMGRIND_AUDITOR_CONNECTION_FILE`, `CLAIMGRIND_WITNESS_CONNECTION_FILE` or `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` on every affected
+   `CLAIMGRIND_AUDITOR_CONNECTION_FILE`, `CLAIMGRIND_WITNESS_CONNECTION_FILE`,
+   `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` or `CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_SECRET_FILE` on every affected
    host. Admit its permissions as in [Private configuration](#private-configuration), then restart
    the writer with the provider and file changes in agreement.
 3. After replacing a primary runtime credential, run `claimgrind-server verify --checkpoint FILE`
@@ -1330,7 +1697,8 @@ files. Set `CLAIMGRIND_PROXY_TLS_DIR` to a private directory containing only the
 `nginx` user (UID and GID 101) with no capabilities and a read-only root: give that directory and
 its files to UID 101 with modes 0700 and 0600. Its TLS 1.2 suites are limited to forward-secret AEAD,
 as on the server. nginx logs that its `user` directive is ignored; that is expected.
-Set `CLAIMGRIND_PROXY_TLS_NAME` to the host name of the public origin, which the ClaimGrind
+The edge reaches the front on port `CLAIMGRIND_FRONT_PORT`, which an evaluation's `compose.env` sets
+and which is 5443 otherwise. Set `CLAIMGRIND_PROXY_TLS_NAME` to the host name of the public origin, which the ClaimGrind
 server certificate names; the front answers no other TLS server name. The edge listens
 on `CLAIMGRIND_HOST_PORT` and preserves the configured public Host through verified upstream TLS.
 Set the production port and bind address explicitly.
@@ -1341,6 +1709,11 @@ and `headers.conf` to UID 101, and neither can read the credential otherwise. Se
 both correlation headers. The front checks the shared credential before logging the edge-generated
 identifier. Match `edgeRequestId` in front and edge logs, including gateway failures that already
 reached the front, then the front's `correlation` to the writer's `frontCorrelation`. A connection failure before the host receives the request has only an edge record.
+The credential is no access control: the front serves a request without a valid one in the same way and
+logs its `edgeRequestId` as `null`. Two kinds of requests come without: the front's own health checks
+and, in the evaluation stack, the identity provider's [sign-out messages](#sign-outs-at-the-provider),
+which reach the front on their own network, past the edge. The front's limits apply to both. In production
+the provider uses the public origin, and so the edge.
 Rotate by generating a new directory and restarting both services with the same credential.
 
 The edge streams request and response bodies with buffering, compression, redirects and automatic
@@ -1367,15 +1740,43 @@ on its own interval. The started and finished counters describe admission events
 samples during a collector outage. Alert when `claimgrind.witness.available` is 0; see
 [witness distance and outages](#witness-distance-and-outages).
 
+`claimgrind.sessions.ended` counts browser sessions by why they ended:
+
+| `reason` | Why |
+| --- | --- |
+| `logout` | The person signed out |
+| `expired` | The idle limit or the 8 hours were over |
+| `person-limit` | The person signed in a 21st time |
+| `provider-sign-out` | The identity provider reported a sign-out |
+| `accepted-methods-changed` | `CLAIMGRIND_OIDC_ACCEPTED_AMR` was changed |
+| `invalid` | The account was disabled, changed or restored since, or the stored session no longer opens |
+
+An ended session is counted when the writer next meets it: at a request, a sign-in or the regular
+cleanup. Sessions that someone ends in ClaimGrind for themselves or for another account are not
+counted here.
+
 ## Request admission
 
-Each writer admits at most 256 requests at once, and each front relays at most 256. One client address
-can hold 32 of them, counting each IPv4 address and each IPv6 /64 as one client; its further requests
-are refused at once as busy. Clients behind one address, such as a proxy, a NAT or Docker port
-publishing on a desktop, share those 32. Each authenticated principal can hold 16
-in-flight requests. The host checks that limit before reading a body and holds the slot through
-response completion. Unauthenticated API requests do not read a body. The 64 KiB JSON cap bounds
-concurrent retained JSON payloads to 16 MiB. Uploads have separate transfer budgets.
+Each writer admits at most 256 requests at once, and each front relays at most 256. One client
+address can hold 32 of them, counting each IPv4 address and each IPv6 /64 as one client; its further
+requests are refused at once as busy. Clients behind one address, such as a proxy, a NAT or Docker
+port publishing on a desktop, share those 32. Each authenticated principal can hold 16 in-flight
+requests. The host checks that limit before reading a body and holds the slot through response
+completion. The writer does not read the body of an unauthenticated API request. The 64 KiB JSON cap
+bounds concurrent retained JSON payloads to 16 MiB. Uploads have separate transfer budgets.
+
+When the writer refuses a request over HTTP/2 before its body has arrived, the front sends the
+refusal and then receives and discards the body for up to two seconds. Without this, Safari's engine
+can report a network failure instead of the reason. At most 32 such requests, and four from one
+client address, are received at once. Any further one, and any request the front itself refuses,
+such as one refused as busy, is cut off at once. A large upload from Safari can then end without a
+shown reason. The change was not made, but the page may list it as unconfirmed; checking it there
+settles it.
+
+When the writer refuses an attachment upload part-way, it gives back the transfer place at once and
+receives and discards the rest, until the transfer's 180-second deadline or one more maximum upload.
+Such a request keeps its ingress and principal slots. At most 32 of them, and four from one
+principal, are received at once; any further one ends as Kestrel ends an unread body.
 
 One principal can run two reads and queue another eight reads in arrival order. The process read
 queue holds up to 256 requests in arrival order. A read can wait up to five seconds across both
@@ -1403,15 +1804,17 @@ behind one proxy, NAT or Docker Desktop's port publishing share one budget.
 
 The Web workspace and CLI retry work requests once on `RATE_LIMITED` with phase `NOT_STARTED`.
 They wait for `Retry-After` when it is at most five seconds; a longer or unreadable delay leaves
-the refusal standing without a retry. The host normally sends `Retry-After: 1`; an exhausted
+the refusal standing without a retry. The Web workspace adds up to half a second at random, so that
+several windows of one person that were refused together do not come back together. The host normally sends `Retry-After: 1`; an exhausted
 [change budget](#change-budgets) or [upload budget](#attachment-transfer-budgets) names the delay it
 needs, which for a change is at most four seconds.
 If the retry is refused before execution, the CLI reports that the request was not sent and exits 3.
 
 Set CLAIMGRIND_WEB_CORE_PERMITS and CLAIMGRIND_WEB_CORE_QUEUE within the bounds declared by
 [AdmissionPolicy](../src/ClaimGrind.Server/Admission.fs). The private runtime connection string must
-enable pooling and reserve `2 * CORE_PERMITS + 7` connections, or 15 with the default permits.
-That covers both actor workloads, four session operations, one primary observation, one
+enable pooling and reserve `2 * CORE_PERMITS + 8` connections, or 16 with the default permits.
+That covers both actor workloads, four session operations, one sign-out that the
+provider reports, one primary observation, one
 housekeeping worker and the ledger anchor. Add one slot when digest dispatch is enabled. The witness
 pool needs four protected-work slots, a separate observation slot and a ledger-anchor slot. Other processes and owner tools need
 separate capacity planning. `POOL_CAPACITY_INSUFFICIENT` identifies inadequate capacity.
@@ -1517,10 +1920,38 @@ principal can cause all three at once:
 | Together | 4.2 | 8.3 | |
 
 The figures for changes multiply the largest growth measured for one change, on cases filled with
-random text, by the budget. Those for uploads do the same with 25 MiB files. Every read records a
-disclosure event, kept for 24 months. The reads were measured at about 310 a second: one principal
-repeating the smallest request, `context`, without pause, against the in-process test server on a
-development host, without the front or TLS. Your host may serve more or fewer.
+random text, by the budget. Those for uploads do the same with 25 MiB files.
+
+Every read that is answered adds one event to the [disclosure trail](#disclosure-trail), kept for 24
+months. The figures for reads take the fastest rate measured, about 310 reads a second. That was one
+principal repeating the smallest request, `context`, against the in-process test server. Through the
+evaluation stack with the streaming edge, the same principal got at most 152 a second, or 88 pages of 50
+cases a second; on a busier host with more cases it was about 90 and 35. Your host may serve more or fewer.
+
+There is no budget for reads, because it would hardly slow a disk filling up. To recognise an account
+that reads far more than people do, compare its events in the trail with these:
+
+| Who reads | Events an hour | |
+| --- | --- | --- |
+| Settings page, open and untouched | 600 | Measured |
+| List of cases or reminders, open and untouched | 900 | Measured |
+| Accounts and access, open and untouched | 1,200 | Measured |
+| Case page, open and untouched | 1,500 | Measured |
+| Person who does something every 15 seconds | about 1,600 | Measured |
+| Person who does something every 5 seconds | about 2,500 | Measured |
+| One principal reading without pause | up to 547,000 | Measured |
+
+| `claimgrind case list --all` | Events | Time | |
+| --- | --- | --- | --- |
+| 2,000 cases | 40 | 2 to 3 seconds | Measured |
+| 8,179 cases | 164 | 4 to 7 seconds | Measured |
+| 200,000 cases | 4,000 | about half an hour | Calculated |
+
+They were measured on 27 December 2026 on an Apple M4 Mac with Docker Desktop, over 15 seconds to two
+minutes, and scaled to an hour. The time for 200,000 cases adds up the times of single statements. An
+event takes about 560 bytes with its indexes for the smallest read and 1,400 for a page of 50 cases.
+With `--format csv` one event more is recorded. Each change in a CLI batch adds one for the check of the
+account.
 
 The budgets slow a disk filling up; they do not prevent it. Several principals add up, and nothing
 expires soon enough to help. PostgreSQL reuses old write-ahead log files, but where archiving is on
@@ -1656,7 +2087,25 @@ discovery or signing keys the writer had trusted are refused; its `details` give
 `METADATA_INVALID`, `KEYS_REFUSED`, `KEYS_INVALID` or `TLS_REFUSED`; trust established again resets
 it. `PERSON_DIVERGED` is written once per person while the writer runs when a request finds that
 person's stored sign-in, enabled state, credential boundary or roles differ from accepted history;
-its `details` give the `actor` ID, and that person's requests are refused. Alert on
+its `details` give the `actor` ID, and that person's requests are refused. `SECOND_FACTOR_MISSING`
+counts browser sign-ins and CLI requests that proved no
+[second factor](#second-factors); it names nobody. A few are normal while people set one up. Many after
+a change at the provider mean that it no longer states the methods. `APPROVAL_USED` counts the
+[approvals](#approvals) with which a change was recorded or the disclosure trail was opened, and
+`APPROVAL_REFUSED` those that did not count for the request they came with; a request without one is not
+counted. A page read later under the same approval is not counted either, nor is a proof that has ended,
+but one that fails its check is, as `UNVERIFIED`. Their `details` give the
+`operation` of a change or the `approval` ID of a read, the `actor` ID, the `command` or read and, when
+refused, the `cause`: `UNVERIFIED`,
+`SECOND_FACTOR_MISSING`, `EXPIRED`, `OTHER_PERSON` or `OTHER_REQUEST`. A held line names at most 100
+refused ones and counts them all. `PROVIDER_SIGN_OUT` counts the messages about a sign-out at the
+identity provider that ended browser sessions here; its `details` give the number of `sessions` and
+the `actors`, the IDs of their accounts, if they had any. `PROVIDER_SIGN_OUT_REFUSED` counts the
+messages that proved to be no such thing and ended nothing, with each distinct `cause`: `UNREADABLE`,
+`TYPE_REJECTED`, `ALGORITHM_REJECTED`, `KEY_UNKNOWN`, `SIGNATURE_INVALID`, `ISSUER_REJECTED`,
+`AUDIENCE_REJECTED`, `TIME_REJECTED`, `EVENT_MISSING`, `NONCE_PRESENT`, `IDENTIFIER_MISSING` or
+`NOBODY_NAMED`. Anyone can send such a message, so refused ones alone are no alarm; after a change at
+the provider they show what it now does differently. Alert on
 `ACCESS_REQUEST_UNVERIFIED`, `WITNESS_UNAVAILABLE`, `IDENTITY_TRUST_LOST`, `PERSON_DIVERGED` and
 `PEER_SHARES_WRITER_USER`; treat `ISSUER_CHANGED` as a possible compromise or misconfiguration, not an
 outage; confirm each

@@ -265,6 +265,7 @@ export const reportPath = ({ groupBy, ...filters }: CaseSummarySelection): strin
 
 export const listRequest = (query: WorklistQuery, cursor: string | null): CaseListRequest => ({
   ...query,
+  traversal: "KEEP_POSITION",
   limit: 50,
   ...(cursor === null ? {} : { cursor }),
 });

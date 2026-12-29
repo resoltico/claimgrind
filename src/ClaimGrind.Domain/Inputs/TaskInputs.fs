@@ -41,7 +41,7 @@ type TaskInputId =
     | ReminderDue
     | ReminderKindFilter
     | DeadlineOutcomeFilter
-    | ConsistentSnapshot
+    | Traversal
     | IncludeInactive
     | SettleOnly
     | ConfirmRetirement
@@ -62,7 +62,7 @@ module TaskInputId =
         | TaskInputId.DeadlineOutcomeFilter -> "deadlineOutcome"
         | TaskInputId.ReminderKindFilter -> "reminderKind"
         | TaskInputId.ReminderDue -> "reminderDue"
-        | TaskInputId.ConsistentSnapshot -> "consistentSnapshot"
+        | TaskInputId.Traversal -> "traversal"
         | TaskInputId.IncludeInactive -> "includeInactive"
         | TaskInputId.SettleOnly -> "settleOnly"
         | TaskInputId.ConfirmRetirement -> "confirmRetirement"
@@ -126,7 +126,7 @@ module TaskInputId =
             TaskInputId.ReminderDue
             TaskInputId.ReminderKindFilter
             TaskInputId.DeadlineOutcomeFilter
-            TaskInputId.ConsistentSnapshot
+            TaskInputId.Traversal
             TaskInputId.IncludeInactive
             TaskInputId.SettleOnly
             TaskInputId.ConfirmRetirement

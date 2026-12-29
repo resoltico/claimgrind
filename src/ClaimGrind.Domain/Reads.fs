@@ -86,6 +86,15 @@ module CaseListOrder =
 
     let token = Vocabulary.token vocabulary
 
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module ListTraversal =
+    let vocabulary =
+        Vocabulary.ofUnion<ListTraversal> "listTraversal" TokenCasing.ScreamingSnake None
+
+    let token = Vocabulary.token vocabulary
+
+    let effective = Option.defaultValue ListTraversal.EndOnChange
+
 [<Struct>]
 type CaseSearchText = private CaseSearchText of string
 

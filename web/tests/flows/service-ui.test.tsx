@@ -95,7 +95,15 @@ const sessionReply = (authenticated: boolean, antiforgeryToken: string) => {
     throw new Error("Session fixture required");
   }
   return endpointResponse("session", {
-    outcome: { ...reply.outcome, data: { ...reply.outcome.data, authenticated, antiforgeryToken } },
+    outcome: {
+      ...reply.outcome,
+      data: {
+        ...reply.outcome.data,
+        authenticated,
+        antiforgeryToken,
+        sessionName: authenticated ? "a".repeat(64) : null,
+      },
+    },
   });
 };
 const acceptsOperation = async (): Promise<void> => {
@@ -150,6 +158,7 @@ const acceptsOperation = async (): Promise<void> => {
     <OperationEditor
       definition={definition}
       current={current}
+      observedCase={current}
       initialAct="case.close"
       onClose={vi.fn()}
       onCommitted={committed}

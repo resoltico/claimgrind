@@ -6,6 +6,7 @@ open ClaimGrind.Application.Execution
 open ClaimGrind.Application.Storage
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes
+open System.Threading.Tasks
 
 module internal AttachmentReads =
     let disclosure (tx: ReadTx) caseId =
@@ -26,6 +27,15 @@ module internal AttachmentReads =
                 |> DatabaseSession.admitted Sequence.create
         }
 
+    /// Every refusal after the request itself was valid has one of these reasons. Only the person's own
+    /// status and a file without a preview are told apart.
+    let private refused actor barrier =
+        match barrier with
+        | AttachmentBarrier.NoPreview -> Outcome.Rejected Refusal.AttachmentPreviewUnavailable
+        | AttachmentBarrier.CaseUnreadable
+        | AttachmentBarrier.CaseErased
+        | AttachmentBarrier.NotHeld -> QueryResults.unavailableFor actor
+
     let private withReadable (services: ServiceContext) finalize reject target token capture read =
         task {
             match CaseRecords.validateSelector target with
@@ -43,20 +53,27 @@ module internal AttachmentReads =
 
                                         let! outcome =
                                             match view.Case with
-                                            | Some parent when
-                                                AttachmentAccess.read
-                                                    services.Principal
-                                                    view.Actor
-                                                    parent.Snapshot
-                                                |> Result.isOk
-                                                ->
-                                                read tx view parent
-                                            | _ ->
-                                                System.Threading.Tasks.Task.FromResult(
-                                                    QueryResults.unavailableFor view.Actor
+                                            | None ->
+                                                Task.FromResult(
+                                                    Error AttachmentBarrier.CaseUnreadable
                                                 )
+                                            | Some parent ->
+                                                match
+                                                    AttachmentAccess.read
+                                                        services.Principal
+                                                        view.Actor
+                                                        parent.Snapshot
+                                                with
+                                                | Error barrier -> Task.FromResult(Error barrier)
+                                                | Ok() -> read tx view parent
 
-                                        return capture view outcome
+                                        return
+                                            outcome
+                                            |> function
+                                                | Error barrier -> refused view.Actor barrier
+                                                | Ok(Ok value) -> Outcome.Succeeded value
+                                                | Ok(Error fault) -> Outcome.Failed fault
+                                            |> capture view
                                     }
                         }
 
@@ -137,7 +154,7 @@ module internal AttachmentReads =
                                 Items = rows
                                 CanAdd = canEdit
                             })
-                        |> Outcome.ofResult
+                        |> Ok
                 })
 
     let private descriptor
@@ -188,7 +205,7 @@ module internal AttachmentReads =
                     (fun tx view parent ->
                         task {
                             match! descriptor services tx view parent request.AttachmentId with
-                            | Error refusal -> return Outcome.Rejected refusal
+                            | Error barrier -> return Error barrier
                             | Ok descriptor ->
                                 let! bytes = AttachmentStorage.read tx parent.CaseId descriptor
 
@@ -201,33 +218,35 @@ module internal AttachmentReads =
                                         None
 
                                 if preview && medium.IsNone then
-                                    return Outcome.Rejected Refusal.AttachmentPreviewUnavailable
+                                    return Error AttachmentBarrier.NoPreview
                                 else
                                     return
-                                        Outcome.Succeeded(
-                                            parent.CaseId,
-                                            view.Actor.Actor |> Option.map _.ActorId,
-                                            descriptor,
-                                            {
-                                                CaseId = parent.CaseId
-                                                AttachmentId = request.AttachmentId
-                                                Bytes = bytes
-                                                Preview = medium
-                                            }
-                                        )
+                                        match view.Actor.Actor with
+                                        | None -> Ok(Error CoreFault.StoreIntegrityError)
+                                        | Some actor ->
+                                            (descriptor,
+                                             {
+                                                 AuthorizedFor = actor.ActorId
+                                                 CaseId = parent.CaseId
+                                                 AttachmentId = request.AttachmentId
+                                                 Bytes = bytes
+                                                 Preview = medium
+                                             })
+                                            |> Ok
+                                            |> Ok
                         })
 
             match prepared with
             | Outcome.Failed fault -> return DisclosureReads.safeOutcome (Outcome.Failed fault)
             | Outcome.Rejected refusal ->
                 return DisclosureReads.safeOutcome (Outcome.Rejected refusal)
-            | Outcome.Succeeded(caseId, requester, expected, content) ->
+            | Outcome.Succeeded(expected, content) ->
                 return!
                     withReadable
                         services
                         DisclosureReads.complete
                         RequestRefusals.protectedRead
-                        (CaseSelector.Id caseId)
+                        (CaseSelector.Id content.CaseId)
                         token
                         capture
                         (fun tx view parent ->
@@ -235,10 +254,11 @@ module internal AttachmentReads =
                                 match! descriptor services tx view parent request.AttachmentId with
                                 | Ok current when
                                     current = expected
-                                    && requester.IsSome
-                                    && requester = (view.Actor.Actor |> Option.map _.ActorId)
+                                    && Some content.AuthorizedFor =
+                                        (view.Actor.Actor |> Option.map _.ActorId)
                                     ->
-                                    return Outcome.Succeeded content
-                                | _ -> return QueryResults.unavailable
+                                    return Ok(Ok content)
+                                | Ok _ -> return Error AttachmentBarrier.NotHeld
+                                | Error barrier -> return Error barrier
                             })
         }

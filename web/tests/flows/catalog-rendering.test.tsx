@@ -1,3 +1,4 @@
+import { expectReviewedRequest } from "../support/approved-request";
 import { withReviewContext } from "../support/review-context.fixtures";
 import { allActions } from "../../src/operation/affordances";
 import { prefixedInputs } from "../support/submission-inputs";
@@ -371,6 +372,7 @@ it("uses the same Latvian term when opening and changing a payment decision", as
         <OperationEditor
           definition={productMetadata}
           current={currentFor(task)}
+          observedCase={currentFor(task)}
           initialAct={task}
           onClose={vi.fn()}
           onCommitted={vi.fn()}
@@ -394,6 +396,7 @@ it.each(examples)(
       <OperationEditor
         definition={productMetadata}
         current={act.kind === "case.open" ? null : currentFor(act.kind)}
+        observedCase={act.kind === "case.open" ? null : currentFor(act.kind)}
         initialAct={act.kind}
         {...(act.kind === "case.removePayment"
           ? {
@@ -453,7 +456,7 @@ it.each(examples)(
       "/api/operation.preview",
       "/api/operation.execute",
     ]);
-    expect(calls[1]!.bytes).toBe(calls[0]!.bytes);
+    expectReviewedRequest(calls[1]!.bytes, calls[0]!.bytes);
     expect(calls[1]!.input.task).toBe(act.kind);
     const { binding } = calls[1]!.input;
     if (binding.kind === "PAYMENT") {

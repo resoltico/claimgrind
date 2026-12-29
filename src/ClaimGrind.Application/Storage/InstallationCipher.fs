@@ -145,8 +145,11 @@ type internal InstallationCipher
     let attachmentKey = derive "attachment-digest" Array.empty
     let saltKey = derive "compartment-salt-fingerprint" Array.empty
     let exportCursorKey = derive "export-cursor" (active.ToByteArray(true))
+    let approvedReadKey = derive "approved-read" (active.ToByteArray(true))
     // Survives encryption rotation so one principal keeps one tag for the installation's life.
     let principalTagKey = derive "principal-tag" Array.empty
+    // The table then does not tell which of the provider's sessions a stored one belongs to.
+    let providerSessionKey = derive "provider-session" Array.empty
     let accessRequestKey = derive "access-request-row" Array.empty
     // Digests the resident read model in process; it never leaves the process.
     let readModelKey = derive "read-model-digest" Array.empty
@@ -353,6 +356,9 @@ type internal InstallationCipher
     member _.ExportCursorCommitment(payload: byte array) =
         HMACSHA256.HashData(exportCursorKey, payload)
 
+    member _.ApprovedReadCommitment(payload: byte array) =
+        HMACSHA256.HashData(approvedReadKey, payload)
+
     member _.SaltFingerprint(salt: byte array) = HMACSHA256.HashData(saltKey, salt)
 
     /// Encrypts a web key-ring element at rest under the installation data key.
@@ -371,6 +377,15 @@ type internal InstallationCipher
         let mac = HMACSHA256.HashData(principalTagKey, natural)
 
         Convert.ToBase64String(mac, 0, 16).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+
+    /// The keyed tag under which sessions keep the provider's name for its own session.
+    member _.ProviderSessionTag(issuer: Uri, name: string) =
+        // An address holds no line break, so the two parts cannot run into each other.
+        HMACSHA256.HashData(
+            providerSessionKey,
+            Encoding.UTF8.GetBytes(issuer.AbsoluteUri + "\n" + name)
+        )
+        |> Convert.ToHexStringLower
 
     /// HMAC-SHA-256 of an access-request row's canonical encoding, under a key only holders of
     /// the installation data key derive.
@@ -422,6 +437,7 @@ type internal InstallationCipher
             CryptographicOperations.ZeroMemory attachmentKey
             CryptographicOperations.ZeroMemory saltKey
             CryptographicOperations.ZeroMemory exportCursorKey
+            CryptographicOperations.ZeroMemory approvedReadKey
             CryptographicOperations.ZeroMemory principalTagKey
             CryptographicOperations.ZeroMemory keyRingKey
 

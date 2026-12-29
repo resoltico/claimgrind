@@ -6,7 +6,7 @@ import { moneyText, render, screen } from "../../../support/presentation-test-su
 import { workBasis } from "../../../support/inputs";
 import { current as bindingDocument } from "../../../support/operation-form.fixtures";
 import type { CurrentCase } from "../../../../src/protocol/types";
-import { CasePayments } from "../../../../src/features/case/CasePayments";
+import { PaymentsOnPage } from "../../../support/case-payments.fixtures";
 import { MoneyMeter } from "../../../../src/ui/regions/MoneyMeter";
 import type { Region } from "@contracts/client";
 const first = "10000000-0000-7000-8000-000000000003";
@@ -85,7 +85,7 @@ const withoutRowActions = (): Region => {
 };
 it("renders supplied payment facts and binds reordered row removal by entry identity", async () => {
   const onAct = vi.fn();
-  render(<CasePayments region={supplied} current={current} onAct={onAct} onChanged={vi.fn()} />);
+  render(<PaymentsOnPage region={supplied} current={current} onAct={onAct} onChanged={vi.fn()} />);
   expect(screen.getByText(moneyText("77.00 USD"))).toBeVisible();
   expect(screen.queryByText(moneyText("30.00 EUR"))).toBeNull();
   expect(screen.queryByRole("button", { name: "Change decision" })).toBeNull();
@@ -104,7 +104,7 @@ it("renders supplied payment facts and binds reordered row removal by entry iden
 });
 it("offers no removal when Core withdraws its row controls", () => {
   render(
-    <CasePayments
+    <PaymentsOnPage
       region={withoutRowActions()}
       current={{
         ...current,
@@ -161,7 +161,7 @@ it("shows both empty payment messages in the card's plain secondary style", () =
     throw new Error("Table fixture required");
   }
   render(
-    <CasePayments
+    <PaymentsOnPage
       region={{
         ...supplied,
         emptyId: "label.noPayments",

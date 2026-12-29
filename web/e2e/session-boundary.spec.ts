@@ -4,6 +4,7 @@ import type { APIResponse } from "@playwright/test";
 import { operationId } from "../src/operation/operationId";
 
 import { consumerContractIdentity, type ResponseFor } from "@contracts/client";
+import { openCase } from "./case-workflow";
 import { recoveryRecords } from "./recovery-storage";
 import { selectedActor, syntheticPrincipals } from "./people-setup";
 import {
@@ -754,3 +755,76 @@ test("owner termination ends the selected person's existing ticket and preserves
     await other.close();
   }
 });
+
+/** The tab is in the background and back again, as its page sees it. */
+const setBackground = (page: Page, background: boolean) =>
+  page.evaluate((hidden) => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => (hidden ? "hidden" : "visible"),
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    if (!hidden) {
+      window.dispatchEvent(new Event("focus"));
+    }
+  }, background);
+
+const pageContents = (page: Page) =>
+  page.evaluate(() =>
+    [
+      document.documentElement.outerHTML,
+      ...Array.from(document.querySelectorAll("textarea"), (field) => field.value),
+    ].join("\n"),
+  );
+
+for (const [who, username] of [
+  ["another person", "synthetic-steward"],
+  ["the same person", undefined],
+] as const) {
+  test(`a tab whose session ${who} replaced in another tab gives its text only to its writer @engine`, async ({
+    page,
+  }) => {
+    test.setTimeout(freshLoginWorkflowTimeout * 3);
+    const draft = "Typed before another sign-in";
+    await page.goto("/", { waitUntil: "commit" });
+    await login(page);
+    await openCase(page, `REPLACED-${operationId().slice(-8)}`);
+    const note = page.getByRole("textbox", { name: "Note", exact: true });
+    await note.fill(draft);
+    await setBackground(page, true);
+
+    const other = await page.context().newPage();
+    await other.goto("/", { waitUntil: "commit" });
+    await login(other);
+    await logout(other);
+    await awaitLoginAdmission(other, "Sign in again", new URL(other.url()).origin);
+    await login(other, null, "Sign in", username);
+    // The background tab asked nothing meanwhile, so it still shows the first session.
+    await expect(note).toHaveValue(draft);
+
+    await page.bringToFront();
+    await setBackground(page, false);
+    if (username === undefined) {
+      await expect(page.getByRole("heading", { name: "Your session ended" })).toHaveCount(0);
+      await expect(note).toHaveValue(draft);
+      await expect(note).toBeEditable();
+      // The tab works in the new session.
+      await page.getByRole("button", { name: "Add note", exact: true }).click();
+      await expect(note).toHaveValue("");
+      await expect(page.locator(".note-list > li").filter({ hasText: draft })).toHaveCount(1);
+    } else {
+      await expect.poll(() => pageContents(page)).not.toContain(draft);
+      // The tab works in the new session, which does not reach the first person's case.
+      await expect(page.locator(".workspace-shell")).toBeVisible();
+      await expect(
+        page.getByText("Your session could not be verified. Reload the page."),
+      ).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Cases", exact: true }).first()).toBeVisible();
+      // Longer than the page waits before it shows text that no form took back.
+      for (let second = 0; second < 5; second += 1) {
+        expect(await pageContents(page)).not.toContain(draft);
+        await page.waitForTimeout(1_000);
+      }
+    }
+  });
+}

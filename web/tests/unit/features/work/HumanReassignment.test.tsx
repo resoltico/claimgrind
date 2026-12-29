@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useOpenings } from "../../../../src/hooks/EndpointProvider";
 import { withReviewContext } from "../../../support/review-context.fixtures";
 import { prefixedInputs } from "../../../support/submission-inputs";
 import { operationAffordance } from "../../../support/affordances.fixtures";
@@ -6,7 +8,10 @@ import { requestAddress, requestText } from "../../../support/transport-response
 import { afterEach, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "../../../support/presentation-test-support";
-import { CaseReassignment } from "../../../../src/features/work/worklist/CaseReassignment";
+import {
+  CaseReassignment,
+  type ReassignmentSelection,
+} from "../../../../src/features/work/worklist/CaseReassignment";
 const caseId = "00000000-0000-4000-8000-000000000001";
 const replacementActorId = "00000000-0000-4000-8000-000000000003";
 const actorId = "00000000-0000-4000-8000-000000000002";
@@ -300,23 +305,35 @@ it("keeps the selected revision until explicit rebase and retains the new basis 
     ),
   );
   const recorded = vi.fn();
-  render(
-    <CaseReassignment
-      selection={{
-        row: operationAffordance(
+  const Selected = () => {
+    const openings = useOpenings();
+    const [selection, setSelection] = useState<ReassignmentSelection | null>(() => ({
+      caseId,
+      task: "work.update" as const,
+      opening: openings.seal({
+        current: null,
+        affordance: operationAffordance(
           "work.update",
           { kind: "WORK", target: { kind: "ID", caseId }, expectedRevision: 3 },
           { "field:responsibleActor": actorId },
         ),
-        readId: "selection",
-      }}
-      disclosureAvailable
-      close={vi.fn()}
-      recorded={recorded}
-      onLockChange={vi.fn()}
-      refused={vi.fn()}
-    />,
-  );
+        prefill: { "field:responsibleActor": actorId },
+      }),
+      readId: "selection",
+    }));
+    return selection === null ? null : (
+      <CaseReassignment
+        selection={selection}
+        disclosureAvailable
+        close={() => {
+          setSelection(null);
+        }}
+        recorded={recorded}
+        onLockChange={vi.fn()}
+      />
+    );
+  };
+  render(<Selected />);
   expect(await screen.findByText("Core assignee Ω")).toBeVisible();
   expect(screen.getByRole("combobox")).toHaveAttribute("value", actorId);
   await userEvent.click(screen.getByRole("combobox"));

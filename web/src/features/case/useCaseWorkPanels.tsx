@@ -10,69 +10,149 @@ import { useInlineNoteDraft, type NoteIntent } from "./InlineNoteDraft";
 import { RoutedReminder } from "../work/SelectedReminder";
 import type { MutationLockChange } from "../../hooks/useWorkspaceMutationLock";
 import { useMemo, useRef, useState, useEffect } from "react";
-import type { Affordance, TaskId, OperationBinding } from "@contracts/client";
+import type { Affordance, TaskId } from "@contracts/client";
 import type { CurrentCase } from "../../protocol/types";
 import type { ReminderActHandler } from "../work/reminderActions";
 
 import type { FormValues } from "../../protocol/forms";
 import { CaseNextReminders } from "./CaseNextReminders";
-import { WorkOperation } from "../work/WorkOperation";
+import { OpenedWorkOperation } from "../work/WorkOperation";
+import type { OperationOpening } from "../../operation/opening";
+import { useOpenings } from "../../hooks/EndpointProvider";
 import { CaseAttachments } from "./CaseAttachments";
 import { CaseNotes } from "./CaseNotes";
 import { CaseWork } from "./CaseWork";
 
+/** What a control opens. Its private facts go into the sealed opening. */
+type Request = Omit<Editor, "opening"> & {
+  action: OperationAffordance;
+  prefill: FormValues;
+  upload?: File;
+};
 type Editor = {
   noteIntent?: NoteIntent;
   implicit?: boolean;
-  upload?: File;
-  action: OperationAffordance;
+  opening: OperationOpening;
   subject: "WORK" | "REMINDER" | "NOTE" | "LINK" | "ATTACHMENT";
   kind: string;
   identity: string;
-  prefill: FormValues;
-  binding?: OperationBinding;
   tasks?: ReadonlyArray<TaskId>;
   anchor?: string;
   origin?: string;
 };
-const editorOrigin = (next: Editor) =>
+const editorOrigin = (next: Request) =>
   next.origin ?? (document.activeElement instanceof HTMLElement ? document.activeElement.id : null);
+const focusOrigin = (origin: string | null) => {
+  const target = origin === null ? null : document.getElementById(origin);
+  (target ?? document.getElementById("case-detail-title"))?.focus();
+};
+/** The first unblocked control of each kind that the page places itself. */
+const caseOffers = (offered: ReadonlyArray<Affordance>) => {
+  const workAction = offered.find(
+    (action): action is BoundOperationAffordance<"WORK"> =>
+      isOperationAffordance(action) &&
+      action.task === clientCompositions.assignment &&
+      action.binding.kind === "WORK" &&
+      action.blocked === null,
+  );
+  const reminderCreate = offered.find(
+    (action): action is BoundOperationAffordance<"REMINDER"> =>
+      isOperationAffordance(action) &&
+      action.task === clientCompositions.reminderCreation &&
+      action.binding.kind === "REMINDER" &&
+      !("reminderId" in action.binding) &&
+      action.blocked === null,
+  );
+  const noteAdd = offered.find(
+    (action): action is BoundOperationAffordance<"NOTE"> =>
+      isOperationAffordance(action) &&
+      isNarrativeCreationId(action.task) &&
+      action.task === clientCompositions.noteEntry &&
+      action.binding.kind === "NOTE" &&
+      !("noteId" in action.binding) &&
+      action.blocked === null,
+  );
+  return { workAction, reminderCreate, noteAdd };
+};
+const OfferedCaseWork = ({
+  current,
+  workAction,
+  open,
+}: {
+  current: CurrentCase;
+  workAction: BoundOperationAffordance<"WORK"> | undefined;
+  /** Null while another editor is open. */
+  open: ((request: Request) => void) | null;
+}) => {
+  const region = current.screen.regions.find(({ role }) => role === "WORK");
+  const edits = (
+    input: "field:responsibleActor" | "field:handlingSummary",
+  ): ((origin: string) => void) | null =>
+    open === null || workAction === undefined
+      ? null
+      : (origin) => {
+          open({
+            subject: "WORK",
+            action: workAction,
+            kind: workAction.task,
+            identity: "work",
+            origin,
+            prefill: { [input]: workAction.seeds[input] ?? "" },
+          });
+        };
+  const onAssign = edits("field:responsibleActor");
+  const onSummary = edits("field:handlingSummary");
+  const editable = (id: string) => workAction?.editable.some((input) => input === id) === true;
+  return (
+    <CaseWork
+      canAssign={editable("field:responsibleActor")}
+      canUpdateSummary={editable("field:handlingSummary")}
+      timeZone={current.basis.observation.timeZone}
+      {...(region === undefined ? {} : { region })}
+      {...(onAssign === null ? {} : { onAssign })}
+      {...(onSummary === null ? {} : { onSummary })}
+    />
+  );
+};
 export const useCaseWorkPanels = ({
+  caseId,
   current,
   onChanged,
   onLockChange,
   disclosureAvailable,
-  authoringAvailable = disclosureAvailable,
-  attachmentAuthoringAvailable,
+  authoringAvailable,
+  noteAuthoringAvailable,
 }: {
-  current: CurrentCase;
+  caseId: string;
+  current: CurrentCase | null;
   disclosureAvailable: boolean;
-  authoringAvailable?: boolean;
-  attachmentAuthoringAvailable: boolean;
+  authoringAvailable: boolean;
+  noteAuthoringAvailable: boolean;
   onChanged: () => void;
   onLockChange: MutationLockChange;
 }) => {
   const noteDraft = useInlineNoteDraft();
+  const openings = useOpenings();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [refresh, setRefresh] = useState(0);
   const returnFocus = useRef<string | null>(null);
   const focusPending = useRef(false);
   useEffect(() => {
     if (editor === null && focusPending.current) {
-      const target =
-        returnFocus.current === null ? null : document.getElementById(returnFocus.current);
-      (target ?? document.getElementById("case-detail-title"))?.focus();
+      focusOrigin(returnFocus.current);
       focusPending.current = false;
     }
   }, [editor]);
-  const target = useMemo(
-    () => ({ kind: "ID" as const, caseId: current.subject.caseId }),
-    [current.subject.caseId],
-  );
-  const open = (next: Editor, { anchorToTrigger = true } = {}) => {
-    returnFocus.current = editorOrigin(next);
+  const target = useMemo(() => ({ kind: "ID" as const, caseId }), [caseId]);
+  const open = (request: Request, { anchorToTrigger = true } = {}) => {
+    const { action, prefill, upload, ...next } = request;
+    if (current === null) {
+      return;
+    }
+    returnFocus.current = editorOrigin(request);
     setEditor({
       ...next,
+      opening: openings.seal({ current, affordance: action, prefill, upload }),
       ...(anchorToTrigger && returnFocus.current !== null ? { anchor: returnFocus.current } : {}),
     });
   };
@@ -91,76 +171,22 @@ export const useCaseWorkPanels = ({
     refreshRecorded(noteIntent);
     close();
   };
-  const workAction = current.actions.find(
-    (action): action is BoundOperationAffordance<"WORK"> =>
-      isOperationAffordance(action) &&
-      action.task === clientCompositions.assignment &&
-      action.binding.kind === "WORK" &&
-      action.blocked === null,
-  );
-  const reminderCreate = current.actions.find(
-    (action): action is BoundOperationAffordance<"REMINDER"> =>
-      isOperationAffordance(action) &&
-      action.task === clientCompositions.reminderCreation &&
-      action.binding.kind === "REMINDER" &&
-      !("reminderId" in action.binding) &&
-      action.blocked === null,
-  );
-  const noteAdd = current.actions.find(
-    (action): action is BoundOperationAffordance<"NOTE"> =>
-      isOperationAffordance(action) &&
-      isNarrativeCreationId(action.task) &&
-      action.task === clientCompositions.noteEntry &&
-      action.binding.kind === "NOTE" &&
-      !("noteId" in action.binding) &&
-      action.blocked === null,
-  );
-  const work = disclosureAvailable ? (
-    <CaseWork
-      canAssign={workAction?.editable.some((input) => input === "field:responsibleActor") === true}
-      canUpdateSummary={
-        workAction?.editable.some((input) => input === "field:handlingSummary") === true
-      }
-      timeZone={current.basis.observation.timeZone}
-      {...(current.screen.regions.find((region) => region.role === "WORK") === undefined
-        ? {}
-        : { region: current.screen.regions.find((region) => region.role === "WORK")! })}
-      {...(editor === null && workAction !== undefined
-        ? {
-            onAssign: (origin: string) => {
-              open(
-                {
-                  subject: "WORK",
-                  action: workAction,
-                  kind: workAction.task,
-                  identity: "work",
-                  origin,
-                  prefill: {
-                    "field:responsibleActor": workAction.seeds["field:responsibleActor"] ?? "",
-                  },
-                },
-                { anchorToTrigger: false },
-              );
-            },
-            onSummary: (origin: string) => {
-              open(
-                {
-                  subject: "WORK",
-                  action: workAction,
-                  kind: workAction.task,
-                  identity: "work",
-                  origin,
-                  prefill: {
-                    "field:handlingSummary": workAction.seeds["field:handlingSummary"] ?? "",
-                  },
-                },
-                { anchorToTrigger: false },
-              );
-            },
-          }
-        : {})}
-    />
-  ) : null;
+  const { workAction, reminderCreate, noteAdd } = caseOffers(current?.actions ?? []);
+  const readable = disclosureAvailable ? current : null;
+  const work =
+    readable === null ? null : (
+      <OfferedCaseWork
+        current={readable}
+        workAction={workAction}
+        open={
+          editor === null
+            ? (request) => {
+                open(request, { anchorToTrigger: false });
+              }
+            : null
+        }
+      />
+    );
   const onReminder: ReminderActHandler = (action, originId, implicit = false) => {
     const { binding } = action;
     const identity =
@@ -170,7 +196,6 @@ export const useCaseWorkPanels = ({
       kind: action.task,
       identity,
       action,
-      binding,
       prefill: {},
       implicit,
       ...(originId === undefined ? {} : { origin: originId }),
@@ -182,14 +207,14 @@ export const useCaseWorkPanels = ({
       <RoutedReminder
         enabled={disclosureAvailable}
         target={target}
-        observation={current.basis.observation.observedAt}
+        {...(current === null ? {} : { observation: current.basis.observation.observedAt })}
         refresh={refresh}
         onAct={onReminder}
         onDisclosureRefused={onChanged}
       />
-      {disclosureAvailable ? (
+      {readable === null ? null : (
         <CaseNextReminders
-          current={current}
+          current={readable}
           canCreate={editor === null && reminderCreate !== undefined}
           onCreate={() => {
             if (reminderCreate !== undefined) {
@@ -204,25 +229,21 @@ export const useCaseWorkPanels = ({
           }}
           onReminder={onReminder}
         />
-      ) : null}
+      )}
     </>
   );
   const operation =
     editor === null ? null : (
-      <WorkOperation
+      <OpenedWorkOperation
         key={`${editor.subject}:${editor.kind}:${editor.identity}`}
-        current={current}
-        observedCase={disclosureAvailable ? current : null}
+        opening={editor.opening}
+        observedCase={readable}
         noteIntent={editor.noteIntent}
         implicit={editor.implicit}
-        upload={editor.upload}
         subject={editor.subject}
         kind={editor.kind}
         targetIdentity={editor.identity}
         completionAnchor={editor.anchor}
-        prefill={editor.prefill}
-        affordance={editor.action}
-        binding={editor.binding}
         tasks={editor.tasks}
         onClose={close}
         onRecorded={() => {
@@ -232,16 +253,16 @@ export const useCaseWorkPanels = ({
           refreshRecorded(editor.noteIntent);
         }}
         onLockChange={onLockChange}
-        onDisclosureRefused={onChanged}
         disclosureAvailable={disclosureAvailable}
       />
     );
   const notes = (
     <CaseNotes
       refresh={refresh}
+      caseId={caseId}
       current={current}
       disclosureAvailable={disclosureAvailable}
-      authoringAvailable={authoringAvailable}
+      authoringAvailable={noteAuthoringAvailable}
       editing={editor !== null}
       onAdd={(intent) => {
         const input =
@@ -265,7 +286,6 @@ export const useCaseWorkPanels = ({
           kind: action.task,
           identity: action.task,
           action,
-          binding: action.binding,
           prefill: {},
         });
       }}
@@ -274,10 +294,11 @@ export const useCaseWorkPanels = ({
   );
   const attachments = (
     <CaseAttachments
-      key={current.subject.caseId}
+      key={caseId}
+      caseId={caseId}
       current={current}
       disclosureAvailable={disclosureAvailable}
-      authoringAvailable={attachmentAuthoringAvailable}
+      authoringAvailable={authoringAvailable}
       editing={editor !== null}
       onAdd={(action, captured) => {
         open(
@@ -286,7 +307,6 @@ export const useCaseWorkPanels = ({
             kind: action.task,
             identity: "add",
             action,
-            binding: action.binding,
             upload: captured.file,
             prefill: {
               "input:attachmentName": captured.file.name,
@@ -303,7 +323,6 @@ export const useCaseWorkPanels = ({
           kind: action.task,
           identity: action.task,
           action,
-          binding: action.binding,
           prefill: {},
         });
       }}
@@ -319,7 +338,6 @@ export const useCaseWorkPanels = ({
       kind: action.task,
       identity: "linkId" in action.binding ? action.binding.linkId : action.task,
       action,
-      binding: action.binding,
       prefill: {},
       ...(originId === undefined ? {} : { origin: originId }),
     });

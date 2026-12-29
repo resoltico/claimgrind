@@ -29,6 +29,7 @@ type internal IRuntime =
             Task<Result<'Value, ActorAdmissionFailure>>
 
     abstract PrincipalTag: PrincipalKey -> string
+    abstract ProviderSessionTag: issuer: Uri * name: string -> string
     abstract SealKeyRing: byte array -> byte array
     abstract OpenKeyRing: byte array -> byte array
 
@@ -70,10 +71,16 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
     let calendar = storage.Calendar
     let capacity = AdmissionLease.limiter AdmissionPolicy.sessions 0
 
+    let signOuts =
+        AdmissionLease.limiter
+            AdmissionPolicy.providerSignOuts
+            AdmissionPolicy.queuedProviderSignOuts
+
     let gate =
         RuntimeLeases(fun () ->
             try
                 (capacity :> IDisposable).Dispose()
+                (signOuts :> IDisposable).Dispose()
             finally
                 storage.Dispose())
 
@@ -96,6 +103,37 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
                     return! action storage.Sessions
         }
 
+    /// The provider does not repeat a message, so a proven one waits for its turn, apart from sign-ins
+    /// and requests.
+    let signOutAction (token: CancellationToken) action =
+        task {
+            match gate.Acquire() with
+            | None -> return raise (RuntimeStoppingException())
+            | Some lease ->
+                use _lease = lease
+
+                let! admitted =
+                    task {
+                        use _wait = AdmissionLease.observeWait AdmissionGate.ProviderSignOut
+                        use waiting = CancellationTokenSource.CreateLinkedTokenSource token
+                        waiting.CancelAfter AdmissionPolicy.providerSignOutWait
+
+                        try
+                            return! signOuts.AcquireAsync(1, waiting.Token)
+                        with :? OperationCanceledException when not token.IsCancellationRequested ->
+                            return raise (AdmissionRejectedException())
+                    }
+
+                use admission = admitted
+
+                if not admission.IsAcquired then
+                    return raise (AdmissionRejectedException())
+                else
+                    use _active = AdmissionLease.observeWork AdmissionGate.ProviderSignOut
+                    use _dependency = ClaimGrind.Application.Runtime.sessionDiagnostics ()
+                    return! action storage.Sessions
+        }
+
     let sessions =
         { new ClaimGrind.Application.ISessionStore with
             member _.StartFlow token =
@@ -105,8 +143,8 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
                 sessionAction (fun store ->
                     store.Create(principal, login, protect, expiry, idle, absolute, token))
 
-            member _.Retrieve(key, token) =
-                sessionAction (fun store -> store.Retrieve(key, token))
+            member _.Retrieve(key, idleFor, token) =
+                sessionAction (fun store -> store.Retrieve(key, idleFor, token))
 
             member _.Renew(key, principal, payload, validateExisting, token) =
                 sessionAction (fun store ->
@@ -114,6 +152,9 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
 
             member _.Remove(key, reason, token) =
                 sessionAction (fun store -> store.Remove(key, reason, token))
+
+            member _.EndFromProvider(signOut, token) =
+                signOutAction token (fun store -> store.EndFromProvider(signOut, token))
         }
 
     member _.Storage = storage
@@ -171,6 +212,10 @@ type private RuntimeResource(storage: ClaimGrind.Application.IRuntime) =
         member _.Sessions = sessions
 
         member _.PrincipalTag principal = storage.PrincipalTag principal
+
+        member _.ProviderSessionTag(issuer, name) =
+            storage.ProviderSessionTag(issuer, name)
+
         member _.SealKeyRing plain = storage.SealKeyRing plain
         member _.OpenKeyRing envelope = storage.OpenKeyRing envelope
 

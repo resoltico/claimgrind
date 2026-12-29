@@ -8,9 +8,13 @@ import { operationAffordance } from "../support/affordances.fixtures";
 import { humanReadReply } from "../support/human-read-reply.fixtures";
 import { act, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { AccessRequests } from "../../src/features/people/AccessRequests";
+import { useEndpointCache } from "../../src/hooks/EndpointProvider";
+import { SessionContext } from "../../src/session/SessionContext";
+import type { SessionState } from "../../src/session/useSession";
+import { leaseClock } from "../support/lease-clock";
 import { mockEndpoint } from "../support/endpoint-mocks";
 import { render, screen, waitFor, TestSession } from "../support/presentation-test-support";
 import { workBasis } from "../support/inputs";
@@ -168,30 +172,17 @@ it("pages with the actual cursor and binds admission to the exact principal and 
   expect(screen.getByText("Name hint", { selector: "dt" })).toBeVisible();
   expect(onAdmit).not.toHaveBeenCalled();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Load more" }));
+  await user.click(screen.getByRole("button", { name: "Next page" }));
   await waitFor(() => {
-    expect(screen.getAllByText("Unverified hint")).toHaveLength(2);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
   });
+  expect(screen.getAllByText("Unverified hint")).toHaveLength(1);
   expect(read.mock.calls.map((call) => call[1])).toEqual([
-    { limit: 50 },
-    { limit: 50, cursor: "next-request-page" },
+    { traversal: "KEEP_POSITION", limit: 50 },
+    { traversal: "KEEP_POSITION", limit: 50, cursor: "next-request-page" },
   ]);
-  await user.click(screen.getAllByRole("button", { name: "Add from access request" })[0]!);
-  expect(onAdmit).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({
-      task: "people.admit",
-      binding: { kind: "PEOPLE", expectedRevision: 0 },
-      seeds: {
-        "input:principal.kind": "SERVICE",
-        "input:principal.issuer": request.principal.issuer,
-        "input:principal.subject": request.principal.subject,
-        "input:profile.displayName": "Unverified hint",
-        "input:profile.contact": "hint@example.test",
-      },
-    }),
-  );
-  onAdmit.mockClear();
-  await user.click(screen.getAllByRole("button", { name: "Add from access request" })[1]!);
+  await user.click(screen.getByRole("button", { name: "Add from access request" }));
   expect(onAdmit).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       task: "people.admit",
@@ -205,7 +196,7 @@ it("pages with the actual cursor and binds admission to the exact principal and 
     }),
   );
 });
-it("restarts access requests at page one when a refresh changes ordering", async () => {
+it("starts at the first page when the place in the list is refused", async () => {
   const read = mockEndpoint("people.requests");
   read.mockResolvedValueOnce(succeeded([request], "old-page"));
   read.mockResolvedValueOnce({
@@ -229,15 +220,14 @@ it("restarts access requests at page one when a refresh changes ordering", async
   setup();
   const user = userEvent.setup();
 
-  await user.click(await screen.findByRole("button", { name: "Load more" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Start again from the first page");
-  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Try again" }));
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
+  expect(await screen.findByText(/no longer valid. This is the first page/u)).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
   await waitFor(() => {
     expect(read.mock.calls.map((call) => call[1])).toEqual([
-      { limit: 50 },
-      { limit: 50, cursor: "old-page" },
-      { limit: 50 },
+      { traversal: "KEEP_POSITION", limit: 50 },
+      { traversal: "KEEP_POSITION", limit: 50, cursor: "old-page" },
+      { traversal: "KEEP_POSITION", limit: 50 },
     ]);
   });
   expect(screen.queryByText("Unverified hint")).toBeNull();
@@ -428,7 +418,7 @@ it("clears an open dismissal dialog on a paging disclosure refusal before a pare
   );
   const { onDisclosureRefused } = setup();
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Load more" }));
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
   await user.click(screen.getByRole("button", { name: "Dismiss access request" }));
   expect(screen.getByRole("dialog")).toBeVisible();
   await act(async () => {
@@ -449,9 +439,12 @@ it("clears an open dismissal dialog on a paging disclosure refusal before a pare
 it("reviews and dismisses the selected page-local request without reusing an earlier caption or principal", async () => {
   const later: RequestFixture = {
     ...request,
+    // The key names the account, so another account never has the same one.
+    key: "1",
     principal: { ...request.principal, kind: "HUMAN" },
     row: {
       ...request.row,
+      key: "1",
       values: [{ kind: "TEXT", value: "LATER_REQUEST_CAPTION" }, ...request.row.values.slice(1)],
     },
   };
@@ -485,9 +478,9 @@ it("reviews and dismisses the selected page-local request without reusing an ear
   });
   setup();
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Load more" }));
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
   await screen.findByText("LATER_REQUEST_CAPTION");
-  await user.click(screen.getAllByRole("button", { name: "Dismiss access request" })[1]!);
+  await user.click(screen.getByRole("button", { name: "Dismiss access request" }));
   const dialog = screen.getByRole("dialog");
   expect(dialog).toHaveTextContent("LATER_REQUEST_CAPTION");
   expect(dialog).not.toHaveTextContent("Unverified hint");
@@ -499,5 +492,232 @@ it("reviews and dismisses the selected page-local request without reusing an ear
     "input:principal.kind": later.principal.kind,
     "input:principal.issuer": later.principal.issuer,
     "input:principal.subject": later.principal.subject,
+  });
+});
+
+describe("the request chosen for dismissal", () => {
+  const sessionRejected: ApiResult<ServiceResponse<"people.requests">> = {
+    kind: "hostFailure",
+    status: 401,
+    failure: { code: "SESSION_REJECTED", phase: "NOT_STARTED" },
+  };
+  const other = (key: string): RequestFixture => ({
+    ...request,
+    key,
+    principal: { ...request.principal, subject: `subject-${key}` },
+    row: {
+      ...request.row,
+      key,
+      values: [{ kind: "TEXT", value: `Request ${key}` }, ...request.row.values.slice(1)],
+    },
+  });
+  /** Serves the listed pages, each by its cursor. A test may change them between two reads. */
+  const servePages = (pages: RequestFixture[][]) =>
+    mockEndpoint("people.requests").mockImplementation((_credential, { cursor }) => {
+      const index = cursor === undefined || cursor === null ? 0 : Number(cursor);
+      return Promise.resolve(
+        succeeded(pages[index] ?? [], index + 1 < pages.length ? `${index + 1}` : null),
+      );
+    });
+  const choose = async (
+    read = mockEndpoint("people.requests").mockResolvedValue(succeeded([request])),
+    pages = 1,
+  ) => {
+    let cache!: NonNullable<ReturnType<typeof useEndpointCache>>;
+    const Cache = () => {
+      cache = useEndpointCache()!;
+      return null;
+    };
+    const page = (session: SessionState, available = true) => (
+      <SessionContext
+        value={{
+          state: session,
+          logout: () => Promise.resolve(),
+          refresh: () => Promise.resolve(),
+          refreshAfterTermination: vi.fn(),
+        }}
+      >
+        <Cache />
+        <AccessRequests
+          available={available}
+          busy={false}
+          onAdmit={vi.fn()}
+          onDisclosureRefused={vi.fn()}
+        />
+      </SessionContext>
+    );
+    const first: SessionState = { kind: "authenticated", token: "first", epoch: 0 };
+    const { rerender } = render(page(first));
+    for (let shown = 1; shown < pages; shown += 1) {
+      await userEvent.click(await screen.findByRole("button", { name: "Next page" }));
+    }
+    await screen.findByText("Unverified hint");
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Dismiss access request" }).at(-1)!,
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("Unverified hint");
+    return {
+      read,
+      first,
+      mask: () => {
+        act(() => {
+          cache.maskDisplay();
+        });
+        expect(document.body).not.toHaveTextContent("Unverified hint");
+      },
+      show: (session: SessionState, available = true) => {
+        rerender(page(session, available));
+      },
+    };
+  };
+  const listed = () => screen.findByText("Unverified hint", { selector: "main *, section *" });
+
+  it("is still chosen once a masked list is granted again", async () => {
+    const { mask } = await choose();
+    mask();
+    await waitFor(() => {
+      expect(screen.getByRole("dialog")).toHaveTextContent("Unverified hint");
+    });
+  });
+
+  it("is found again on the second page after a mask", async () => {
+    const pages = [[other("1")], [request], [other("2")]];
+    const { mask } = await choose(servePages(pages), 2);
+    mask();
+    await waitFor(() => {
+      expect(screen.getByRole("dialog")).toHaveTextContent("Unverified hint");
+    });
+    expect(screen.queryByText("This record has changed", { exact: false })).toBeNull();
+  });
+
+  it("counts as gone once its own page was read again without it, and not before", async () => {
+    const pages = [[other("1")], [request], [other("2")]];
+    const { read, mask } = await choose(servePages(pages), 2);
+    pages[1] = [other("5")];
+    read.mockClear();
+    mask();
+    expect(screen.queryByText("This record has changed", { exact: false })).toBeNull();
+    await screen.findByText("This record has changed", { exact: false });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(read.mock.calls.map(([, { cursor }]) => cursor ?? null)).toEqual(["1"]);
+  });
+
+  it("is forgotten after a refusal, even if the list is granted later", async () => {
+    const { read, first, mask, show } = await choose();
+    read.mockResolvedValueOnce(sessionRejected);
+    const reads = read.mock.calls.length;
+    mask();
+    await waitFor(() => {
+      expect(read.mock.calls.length).toBeGreaterThan(reads);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    // The page takes the section away after a refusal and puts it back once access is confirmed.
+    show(first, false);
+    show(first);
+    await listed();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("is forgotten when another requester takes over", async () => {
+    const { show } = await choose();
+    show({ kind: "authenticated", token: "second", epoch: 1 });
+    await listed();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("is forgotten at sign-out", async () => {
+    const { first, show } = await choose();
+    show({ kind: "anonymous", token: null, message: null, epoch: 1 });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    show(first);
+    await listed();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("the reason for a refused dismissal", () => {
+  const registered = "This account is already registered.";
+  const refuse = async () => {
+    const read = mockEndpoint("people.requests").mockResolvedValue(succeeded([request]));
+    mockEndpoint("people.requests.dismiss").mockResolvedValue({
+      kind: "outcome",
+      status: 200,
+      value: {
+        representation: "HUMAN",
+        outcome: {
+          kind: "REJECTED",
+          rejection: {
+            kind: "REFUSED",
+            advice: {
+              message: { messageId: "diagnostic.ACTOR_ALREADY_REGISTERED", arguments: [] },
+              action: "REVIEW_LATEST",
+            },
+          },
+        },
+      },
+    });
+    let cache!: NonNullable<ReturnType<typeof useEndpointCache>>;
+    const Cache = () => {
+      cache = useEndpointCache()!;
+      return null;
+    };
+    render(
+      <>
+        <Cache />
+        <AccessRequests available busy={false} onAdmit={vi.fn()} onDisclosureRefused={vi.fn()} />
+      </>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Dismiss access request" }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Dismiss access request" }));
+    expect(await screen.findByText(registered)).toBeVisible();
+    return {
+      read,
+      mask: () => {
+        act(() => {
+          cache.maskDisplay();
+        });
+        expect(screen.queryByText(registered)).toBeNull();
+      },
+    };
+  };
+
+  it("stays while the list is renewed, past the deadline of the reply", async () => {
+    const clock = leaseClock();
+    const { read } = await refuse();
+    const renewed = async () => {
+      const reads = read.mock.calls.length;
+      clock.pass(12_500);
+      await waitFor(
+        () => {
+          expect(read.mock.calls.length).toBeGreaterThan(reads);
+        },
+        { timeout: 4_000 },
+      );
+    };
+    await renewed();
+    await renewed();
+    expect(screen.getByText(registered)).toBeVisible();
+  });
+
+  it("is hidden by a mask until the list is granted again", async () => {
+    const { mask } = await refuse();
+    mask();
+    expect(await screen.findByText(registered)).toBeVisible();
+  });
+
+  it("does not return after a refused read", async () => {
+    const { read, mask } = await refuse();
+    read.mockResolvedValueOnce({
+      kind: "hostFailure",
+      status: 401,
+      failure: { code: "SESSION_REJECTED", phase: "NOT_STARTED" },
+    });
+    mask();
+    await waitFor(() => {
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+    await act(() => Promise.resolve());
+    expect(screen.queryByText(registered)).toBeNull();
   });
 });

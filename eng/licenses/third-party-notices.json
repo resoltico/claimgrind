@@ -50,12 +50,12 @@
     {
       "file": "MailKit-MIT.txt",
       "sha256": "35b9fc9bfb7a201a6e0b9e3ce71b639a830a2347d4aea55a2b1affbc487a1fb3",
-      "source": "https://raw.githubusercontent.com/jstedfast/MailKit/967f36428aade6bd85eb47d4b6207353ffcc422f/LICENSE"
+      "source": "https://raw.githubusercontent.com/jstedfast/MailKit/a14f4ed0d77a29058215307977db6d9ea4476d1e/LICENSE"
     },
     {
       "file": "MimeKit-MIT.txt",
       "sha256": "c613af70a219d1cafd732f2cefd4fca9f1462ac5696f8461108a7d643513f3bf",
-      "source": "https://raw.githubusercontent.com/jstedfast/MimeKit/3512184d59fac3cd7d2f3514b7756de83b9a0fe6/LICENSE"
+      "source": "https://raw.githubusercontent.com/jstedfast/MimeKit/f716be0bf5685bc42f2a2ad1ab6e58db77238839/LICENSE"
     },
     {
       "file": "Acornima-BSD-3-Clause.txt",
@@ -290,7 +290,7 @@
     },
     {
       "id": "MailKit",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "repository": "https://github.com/jstedfast/MailKit",
       "texts": [
         "MailKit-MIT.txt"
@@ -298,12 +298,12 @@
       "assets": [
         "runtime:MailKit.dll"
       ],
-      "packageRevision": "967f36428aade6bd85eb47d4b6207353ffcc422f",
-      "licenseRevision": "967f36428aade6bd85eb47d4b6207353ffcc422f"
+      "packageRevision": "a14f4ed0d77a29058215307977db6d9ea4476d1e",
+      "licenseRevision": "a14f4ed0d77a29058215307977db6d9ea4476d1e"
     },
     {
       "id": "MimeKit.Core",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "repository": "https://github.com/jstedfast/MimeKit",
       "texts": [
         "MimeKit-MIT.txt"
@@ -311,8 +311,8 @@
       "assets": [
         "runtime:MimeKit.Core.dll"
       ],
-      "packageRevision": "3512184d59fac3cd7d2f3514b7756de83b9a0fe6",
-      "licenseRevision": "3512184d59fac3cd7d2f3514b7756de83b9a0fe6"
+      "packageRevision": "f716be0bf5685bc42f2a2ad1ab6e58db77238839",
+      "licenseRevision": "f716be0bf5685bc42f2a2ad1ab6e58db77238839"
     },
     {
       "id": "Acornima",

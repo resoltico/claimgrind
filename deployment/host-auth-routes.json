@@ -1,5 +1,7 @@
 {
   "login": "/auth/login",
   "signInCallback": "/signin-oidc",
-  "signOutCallback": "/signout-callback-oidc"
+  "approvalCallback": "/signin-approval",
+  "signOutCallback": "/signout-callback-oidc",
+  "providerSignOut": "/signout-backchannel"
 }

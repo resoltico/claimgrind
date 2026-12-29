@@ -394,6 +394,41 @@
     "source": "58c173e2e27e",
     "machineMade": true
   },
+  "ui.approval.waiting": {
+    "text": "请在打开的窗口中，使用您在此处使用的账户重新登录。之后将记录更改。",
+    "source": "353c582aca94",
+    "machineMade": true
+  },
+  "ui.approval.waitingToRead": {
+    "text": "请在打开的窗口中，用您在此处使用的账户重新登录。之后将显示这些条目。",
+    "source": "5f9d508da12e",
+    "machineMade": true
+  },
+  "ui.approval.open": {
+    "text": "打开登录窗口",
+    "source": "090a43ed06ff",
+    "machineMade": true
+  },
+  "ui.approval.show": {
+    "text": "批准并显示",
+    "source": "c58e7c92e728",
+    "machineMade": true
+  },
+  "ui.approval.missed": {
+    "text": "5 分钟内未收到批准，因此未发送此请求。",
+    "source": "8ffef5506cd6",
+    "machineMade": true
+  },
+  "ui.approval.ended": {
+    "text": "请关闭此窗口并返回 ClaimGrind。",
+    "source": "68aafc7ccf94",
+    "machineMade": true
+  },
+  "ui.approval.unmatched": {
+    "text": "此次登录不对应任何等待中的请求。请返回 ClaimGrind 重试。",
+    "source": "b124d2f9593d",
+    "machineMade": true
+  },
   "ui.lookingUp": {
     "text": "正在查询…",
     "source": "a84f1079ee0e",
@@ -784,11 +819,6 @@
     "source": "732bb0a64015",
     "machineMade": true
   },
-  "ui.moreNotes": {
-    "text": "更多备注",
-    "source": "290e950a5d5c",
-    "machineMade": true
-  },
   "ui.notePlaceholder": {
     "text": "撰写备注…",
     "source": "14d759598e8e",
@@ -814,11 +844,6 @@
     "source": "d43925e74ff6",
     "machineMade": true
   },
-  "ui.morePayments": {
-    "text": "更多付款",
-    "source": "a5bbc385d875",
-    "machineMade": true
-  },
   "ui.showAllPayments": {
     "text": "显示所有付款",
     "source": "e1c9ee7b6ef7",
@@ -827,11 +852,6 @@
   "ui.resourceUnavailable": {
     "text": "此项目不可用。",
     "source": "46275555e5f4",
-    "machineMade": true
-  },
-  "ui.moreRoles": {
-    "text": "更多角色",
-    "source": "729c5362a7b7",
     "machineMade": true
   },
   "ui.reloadRoles": {
@@ -887,6 +907,26 @@
   "ui.previousPage": {
     "text": "上一页",
     "source": "1208ec01f223",
+    "machineMade": true
+  },
+  "ui.pages": {
+    "text": "页面",
+    "source": "9046da16aea9",
+    "machineMade": true
+  },
+  "ui.pageNumber": {
+    "text": "第 {page} 页",
+    "source": "7b2478a95138",
+    "machineMade": true
+  },
+  "ui.firstPage": {
+    "text": "第一页",
+    "source": "0bdbb750609c",
+    "machineMade": true
+  },
+  "ui.listRestarted": {
+    "text": "您在此列表中的位置已失效。这是第一页。",
+    "source": "8e2cf80ce0a2",
     "machineMade": true
   },
   "ui.documentPage.zero": {
@@ -992,11 +1032,6 @@
   "ui.moreViews": {
     "text": "更多视图",
     "source": "76c7269afa9f",
-    "machineMade": true
-  },
-  "ui.loadMore": {
-    "text": "加载更多",
-    "source": "ac8991ef0101",
     "machineMade": true
   },
   "ui.updatedAt": {
@@ -1139,6 +1174,41 @@
     "source": "6fb3e676d764",
     "machineMade": true
   },
+  "ui.sessionEnd.idle": {
+    "text": "由于此处已有一段时间无人操作，您将在 {time} 退出登录。",
+    "source": "a34ec95ba115",
+    "machineMade": true
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "您将在 30 秒内退出登录。",
+    "source": "562c9240ccb2",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "您的会话将在 {time} 结束。之后您必须重新登录。您输入的文本会保留在此标签页中。",
+    "source": "c2e0b0630ae7",
+    "machineMade": true
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "您的会话将在 30 秒内结束。之后您必须重新登录。您输入的文本会保留在此标签页中。",
+    "source": "0b4f3d8909a9",
+    "machineMade": true
+  },
+  "ui.sessionEnd.stay": {
+    "text": "保持登录",
+    "source": "b0a1ca803387",
+    "machineMade": true
+  },
+  "ui.retainedDraftHidden": {
+    "text": "您输入的文本保留在此标签页中。使用同一账户登录后会再次显示。",
+    "source": "847b4820d7f3",
+    "machineMade": true
+  },
+  "ui.discardRetainedDraft": {
+    "text": "丢弃此文本",
+    "source": "0808beec72e3",
+    "machineMade": true
+  },
   "ui.disclosureCaseSelector": {
     "text": "案件参考编号或 ID",
     "source": "b07e40c617f1",
@@ -1162,6 +1232,11 @@
   "ui.attachmentPreviewFailed": {
     "text": "浏览器无法打开附件预览。",
     "source": "976d890bc3b8",
+    "machineMade": true
+  },
+  "ui.attachmentPreviewEnded": {
+    "text": "附件已更改，因此预览已关闭。",
+    "source": "57cdbb439f5f",
     "machineMade": true
   },
   "ui.sessionTerminationUnconfirmed": {

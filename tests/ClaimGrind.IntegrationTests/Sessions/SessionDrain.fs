@@ -69,7 +69,7 @@ let private closedAdmission (runtime: ClaimGrind.Server.Composition.IRuntime) ke
         let mutable rejected = false
 
         try
-            let! _ = (runtime.Sessions.Retrieve(key, token) |> SessionResults.payload)
+            let! _ = (runtime.Sessions.Retrieve(key, None, token) |> SessionResults.payload)
             ()
         with :? RuntimeStoppingException ->
             rejected <- true
@@ -108,9 +108,14 @@ let run (database: PostgresFixture.Database) =
                 [| box first |]
                 token
 
-        let locked = (runtime.Sessions.Retrieve(first, token) |> SessionResults.payload)
+        let locked =
+            (runtime.Sessions.Retrieve(first, None, token) |> SessionResults.payload)
+
         do! waitForRow database application
-        let queued = (runtime.Sessions.Retrieve(second, token) |> SessionResults.payload)
+
+        let queued =
+            (runtime.Sessions.Retrieve(second, None, token) |> SessionResults.payload)
+
         Expect.isFalse queued.IsCompleted "A second leased session waits for the pool"
         let! bound = runtime.Shutdown(TimeSpan.Zero)
 

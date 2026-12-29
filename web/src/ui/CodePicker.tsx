@@ -48,6 +48,9 @@ const CodeDescription = ({ field, value, error, sharedErrorId }: TypedFieldProps
 };
 export const CodePicker = (props: TypedFieldProps) => {
   const { field, value, inputName, disabled, error, sharedErrorId, onChange, optional } = props;
+  const describedBy = [error === undefined ? undefined : sharedErrorId, props.readOnlyReason]
+    .filter((id) => id !== undefined)
+    .join(" ");
   const p = usePresentation();
   const currency = field.scalar.kind === "CURRENCY";
   const locale = p.language === "en-XA" ? "en" : p.language;
@@ -64,9 +67,8 @@ export const CodePicker = (props: TypedFieldProps) => {
         inputValue={value}
         onInputChange={onChange}
         isDisabled={disabled}
-        {...(error === undefined || sharedErrorId === undefined
-          ? {}
-          : { "aria-describedby": sharedErrorId })}
+        isReadOnly={props.readOnlyReason !== undefined}
+        {...(describedBy === "" ? {} : { "aria-describedby": describedBy })}
         isInvalid={error !== undefined}
         validationBehavior="aria"
         menuTrigger="focus"

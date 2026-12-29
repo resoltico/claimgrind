@@ -94,7 +94,7 @@ let private controls (database: PostgresFixture.Database) =
         let requestCanary = "STORAGE-REFERENCE-CANARY"
 
         let execute number =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)

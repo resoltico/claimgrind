@@ -43,6 +43,7 @@ const EditorWorkspace = (overrides: Partial<ComponentProps<typeof OperationEdito
         <OperationEditor
           definition={definition}
           current={current}
+          observedCase={overrides.current === undefined ? current : overrides.current}
           initialAct="case.close"
           onClose={vi.fn()}
           onCommitted={vi.fn()}

@@ -1,9 +1,18 @@
 import { changeConsequence } from "../protocol/delivery";
 import { waitUntil } from "../utils/waitUntil";
 import { service } from "../api/service";
+import type { Asked } from "../hooks/endpointCache";
 import type { RecoveryRecord, RecoveryScope } from "../protocol/recoveryJournal";
 
 export type RecoveryReply = Awaited<ReturnType<typeof service.operationGet>>;
+/**
+ * A check waits before it is sent, may be sent again, and may serve several subscribers. So a reply
+ * comes with the moment of the very request that brought it.
+ */
+export type RecoveryAnswer = Readonly<{ reply: RecoveryReply; asked: Asked }>;
+/** What became of a check that brought no reply of the server. */
+type Unanswered = Readonly<{ reply: RecoveryReply; asked: null }>;
+export type LookupResult = RecoveryAnswer | Unanswered;
 
 type Schedule = {
   next: number;
@@ -13,24 +22,24 @@ type Schedule = {
     epoch: number;
     users: number;
     request: AbortController;
-    reply: Promise<RecoveryReply>;
+    result: Promise<LookupResult>;
   } | null;
 };
 
 const schedules = new Map<string, Schedule>();
-const cancelled = {
-  kind: "deliveryFailure",
-  notice: { kind: "local", reason: "cancelled" },
-} as const satisfies RecoveryReply;
-
-const coordinationUnavailable = {
-  kind: "deliveryFailure",
-  notice: { kind: "local", reason: "recoveryCoordinationUnavailable" },
-} as const satisfies RecoveryReply;
+const cancelled: Unanswered = {
+  reply: { kind: "deliveryFailure", notice: { kind: "local", reason: "cancelled" } },
+  asked: null,
+};
 
 /** The scoped coordination state already presents storage failures to the workspace. */
-export const lookupHasFeedback = (reply: RecoveryReply): boolean =>
-  reply !== cancelled && reply !== coordinationUnavailable;
+const coordinationUnavailable: Unanswered = {
+  reply: {
+    kind: "deliveryFailure",
+    notice: { kind: "local", reason: "recoveryCoordinationUnavailable" },
+  },
+  asked: null,
+};
 
 const nextDelay = (reply: RecoveryReply, failures: number, now: number): number => {
   const delay = Math.min(30_000, 1000 * 2 ** Math.min(failures, 5));
@@ -290,8 +299,8 @@ export const leadRecovery = (
   tick();
 };
 
-type ReadResult = RecoveryReply | typeof storageFault;
-type ReadLoss = typeof cancelled | typeof storageFault;
+type ReadResult = LookupResult | typeof storageFault;
+type ReadLoss = Unanswered | typeof storageFault;
 
 const lookupWithPermit = async (
   locks: LockManager,
@@ -299,7 +308,7 @@ const lookupWithPermit = async (
   key: string,
   owner: string,
   current: () => boolean,
-  transport: (signal: AbortSignal) => Promise<RecoveryReply>,
+  transport: (signal: AbortSignal) => Promise<LookupResult>,
   settle: (cell: ReadCell, reply: RecoveryReply) => void,
 ): Promise<ReadResult> => {
   const name = cellName(key);
@@ -342,7 +351,7 @@ const lookupWithPermit = async (
   };
 
   const timer = setInterval(renew, heartbeatMilliseconds);
-  const reply = await Promise.race([transport(abortTransport.signal), abandoned])
+  const result = await Promise.race([transport(abortTransport.signal), abandoned])
     .catch(() => cancelled)
     .finally(() => {
       clearInterval(timer);
@@ -350,24 +359,29 @@ const lookupWithPermit = async (
   if (pending.renewal !== null) {
     await pending.renewal;
   }
-  const outcome = pending.loss ?? reply;
+  const outcome = pending.loss ?? result;
   if (outcome === storageFault) {
     // A failed fence expires on its own. A stale read may still be on the wire.
     return storageFault;
   }
 
   const finished = await fenced((cell) => {
-    if (outcome === cancelled || !current()) {
+    if (outcome.asked === null || !current()) {
       writeCell(name, { ...cell, owner: "", until: 0 });
       return cancelled;
     }
-    settle(cell, outcome);
+    settle(cell, outcome.reply);
     return outcome;
   });
   return finished ?? cancelled;
 };
 
-type LookupOptions = { admitted?: () => boolean; automatic?: boolean };
+type LookupOptions = {
+  /** Read as each request is sent. */
+  asking: () => Asked;
+  admitted?: () => boolean;
+  automatic?: boolean;
+};
 
 const readyTurns = new Map<string, Promise<unknown>>();
 
@@ -411,20 +425,22 @@ const start = (
   record: RecoveryRecord,
   credential: string,
   epoch: number,
-  admitted: () => boolean,
-  automatic: boolean,
+  { asking, admitted, automatic }: Required<LookupOptions>,
 ) => {
   const request = new AbortController();
   const current = () => !request.signal.aborted && admitted();
   const name = cellName(key);
   const { locks } = navigator;
-  const transport = (signal: AbortSignal) =>
-    service.operationGet(
+  const transport = async (signal: AbortSignal): Promise<RecoveryAnswer> => {
+    const asked = asking();
+    const reply = await service.operationGet(
       record.operationId,
       credential,
       record.installationId,
       AbortSignal.any([request.signal, signal]),
     );
+    return { reply, asked };
+  };
   const backoff = (reply: RecoveryReply, previousFailures: number) => {
     const { settlesRecovery } = changeConsequence(reply);
     const now = Date.now();
@@ -436,14 +452,14 @@ const start = (
         };
   };
   const localRead = async () => {
-    const reply = await transport(request.signal);
+    const answer = await transport(request.signal);
     if (!current()) {
       return cancelled;
     }
-    Object.assign(schedule, backoff(reply, schedule.failures));
-    return reply;
+    Object.assign(schedule, backoff(answer.reply, schedule.failures));
+    return answer;
   };
-  const read = async (): Promise<RecoveryReply | null> => {
+  const read = async (): Promise<LookupResult | null> => {
     if (!current()) {
       return cancelled;
     }
@@ -502,7 +518,7 @@ const start = (
     }
     return result;
   };
-  const ready = async (): Promise<RecoveryReply> => {
+  const ready = async (): Promise<LookupResult> => {
     while (current()) {
       // oxlint-disable-next-line no-await-in-loop -- Backoff is per identity and holds no lookup lock.
       await waitUntil(schedule.next, request.signal);
@@ -510,18 +526,18 @@ const start = (
         break;
       }
       // oxlint-disable-next-line no-await-in-loop -- A peer may have moved the shared deadline while this request queued.
-      const reply = await inReadyOrder(scope, request.signal, read);
-      if (reply !== null) {
-        return reply;
+      const result = await inReadyOrder(scope, request.signal, read);
+      if (result !== null) {
+        return result;
       }
       schedule.next = Math.max(schedule.next, Date.now() + 100);
     }
     return cancelled;
   };
-  const reply = ready();
-  const active = { credential, epoch, request, users: 0, reply: reply.catch(() => cancelled) };
+  const result = ready().catch(() => cancelled);
+  const active = { credential, epoch, request, users: 0, result };
   schedule.active = active;
-  void active.reply.then(() => {
+  void result.then(() => {
     if (schedule.active === active) {
       schedule.active = null;
       if (schedule.failures === 0 || request.signal.aborted) {
@@ -536,11 +552,11 @@ const subscribe = (
   schedule: Schedule,
   active: NonNullable<Schedule["active"]>,
   signal: AbortSignal,
-): Promise<RecoveryReply> => {
+): Promise<LookupResult> => {
   active.users += 1;
-  return new Promise<RecoveryReply>((resolve) => {
+  return new Promise<LookupResult>((resolve) => {
     let settled = false;
-    function finish(reply: RecoveryReply) {
+    function finish(result: LookupResult) {
       if (settled) {
         return;
       }
@@ -550,7 +566,7 @@ const subscribe = (
       if (active.users === 0 && schedule.active === active && signal.aborted) {
         active.request.abort();
       }
-      resolve(reply);
+      resolve(result);
     }
     function abort() {
       finish(cancelled);
@@ -559,7 +575,7 @@ const subscribe = (
     if (signal.aborted) {
       abort();
     } else {
-      void active.reply.then(finish);
+      void active.result.then(finish);
     }
   });
 };
@@ -570,8 +586,8 @@ export const recoveryLookup = (
   credential: string,
   epoch: number,
   signal: AbortSignal,
-  { admitted = () => true, automatic = false }: LookupOptions = {},
-): Promise<RecoveryReply> => {
+  { asking, admitted = () => true, automatic = false }: LookupOptions,
+): Promise<LookupResult> => {
   if (signal.aborted || !admitted()) {
     return Promise.resolve(cancelled);
   }
@@ -586,7 +602,7 @@ export const recoveryLookup = (
   }
   const selected =
     active === null || active.request.signal.aborted
-      ? start(scope, key, schedule, record, credential, epoch, admitted, automatic)
+      ? start(scope, key, schedule, record, credential, epoch, { asking, admitted, automatic })
       : active;
   return subscribe(schedule, selected, signal);
 };

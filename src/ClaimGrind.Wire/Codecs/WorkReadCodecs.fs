@@ -23,12 +23,13 @@ module WorkReadCodecs =
         |> named "ReminderRead"
 
     let reminders =
-        (record (fun basis items counts next ->
+        (record (fun basis items counts next changed ->
             {
                 ReminderPage.Basis = basis
                 Items = items
                 ViewCounts = counts
                 NextCursor = next
+                ListChanged = changed
             })
         : Fields<ReminderPage, _>)
         |> field "basis" _.Basis ResponseScalars.workDateBasis
@@ -41,6 +42,7 @@ module WorkReadCodecs =
             "nextCursor"
             _.NextCursor
             (nullable (boundedText 1 Paging.MaximumCaseCursorCharacters))
+        |> field "listChanged" _.ListChanged boolean
         |> build
         |> named "ReminderPage"
 

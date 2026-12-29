@@ -73,7 +73,7 @@ let private execute actor (database: PostgresFixture.Database) number taskName b
         let submission =
             Submissions.create taskName (id database.Fixture number) binding inputs
 
-        let! reply = Service.executeSubmission actor submission token
+        let! reply = ApprovedService.executeSubmission actor submission token
 
         match reply.Outcome with
         | ExecuteResult.Accepted _ -> ()
@@ -501,7 +501,7 @@ let private erasureInPlace (database: PostgresFixture.Database) =
 
         for number, reference in [ 7001, "erase-a"; 7002, "erase-b" ] do
             let! reply =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (request
                         database.Fixture
@@ -528,7 +528,7 @@ let private erasureInPlace (database: PostgresFixture.Database) =
         acceptedPeople permission
 
         let! erased =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (request database.Fixture 7004 "erase-a" 1L "case.erase" Map.empty)
                 token

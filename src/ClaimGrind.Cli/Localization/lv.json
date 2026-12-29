@@ -44,6 +44,21 @@
     "source": "dfb0a6878428",
     "machineMade": true
   },
+  "cli.approvalSignIn": {
+    "text": "Šīm izmaiņām ir vajadzīgs jūsu apstiprinājums. Pierakstieties pārlūkprogrammā vēlreiz, lai apstiprinātu tieši šo pieprasījumu: {request}",
+    "source": "0dacd8bb4874",
+    "machineMade": true
+  },
+  "cli.readApprovalSignIn": {
+    "text": "Lai to lasītu, ir vajadzīgs jūsu apstiprinājums. Pierakstieties pārlūkprogrammā vēlreiz, lai apstiprinātu tieši šo pieprasījumu: {request}",
+    "source": "c0e4c3ea0983",
+    "machineMade": true
+  },
+  "cli.approvalOutsideBatch": {
+    "text": "Šim pieprasījumam ir vajadzīgs jūsu apstiprinājums, ko pakete nevar lūgt. Nosūtiet to atsevišķi: {command}",
+    "source": "5ae2c82ecf00",
+    "machineMade": true
+  },
   "cli.callbackAccepted": {
     "text": "Pierakstīšanās pabeigta. Varat aizvērt šo cilni un atgriezties terminālī.",
     "source": "1fccb6eb38a8",
@@ -107,6 +122,16 @@
   "cli.configuration.privateInputRefused": {
     "text": "ClaimGrind nevarēja nolasīt {setting} norādīto failu kā privātu ievades failu.",
     "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind nevarēja nolasīt CA sertifikāta failu, ko norāda {setting}.",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "CA sertifikāta failā, ko norāda {setting}, var rakstīt arī citi. Noņemiet rakstīšanas tiesības faila grupai un visiem pārējiem.",
+    "source": "f63f364de90b",
     "machineMade": true
   },
   "cli.configuration.trustRootInvalid": {
@@ -365,8 +390,8 @@
     "machineMade": true
   },
   "cli.help.liveTraversal": {
-    "text": "Lasot teksta un JSON lapas, piekļuve tiek pārbaudīta atkārtoti, tāpēc var būt jāsāk no pirmās lapas. Izmantojiet --consistent-snapshot, ja šī opcija ir pieejama, lai pieprasītu nemainīgu reģistra stāvokli.\nCSV pārbauda savu turpinājuma kursoru, un to nevar apvienot ar --consistent-snapshot. Ja ar --all --format csv tiek atteikta kāda nākamā lapa, stdout jau ierakstītie baiti paliek un komanda beidzas ar paziņojumu par nepabeigtu eksportu.",
-    "source": "446bd2885523",
+    "text": "Lasot teksta un JSON lapas, piekļuve tiek pārbaudīta atkārtoti. Ja saraksts kopš pirmās lapas ir mainījies, tas tur beidzas, un jāsāk no sākuma. Ar --traversal KEEP_POSITION, ja šī opcija ir pieejama, tas turpinās tajā pašā vietā un paziņo, ka ir mainījies.\nCSV pārbauda savu turpinājuma kursoru, un to nevar apvienot ar --traversal. Ja ar --all --format csv tiek atteikta kāda nākamā lapa, stdout jau ierakstītie baiti paliek un komanda beidzas ar paziņojumu par nepabeigtu eksportu.",
+    "source": "d8bc50120168",
     "machineMade": true
   },
   "cli.help.recovery": {

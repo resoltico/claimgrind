@@ -1,4 +1,4 @@
-import { replyKinds, unwitnessedRetryAfterSeconds } from "@contracts/client";
+import { recommendedActions, replyKinds, unwitnessedRetryAfterSeconds } from "@contracts/client";
 import { recoveryLookup, type RecoveryReply } from "../recovery/recoveryLookup";
 import {
   apiEndpoints,
@@ -10,8 +10,18 @@ import {
   type ServiceResponse,
 } from "../api/service";
 import { isDisclosureRefused } from "../api/outcomes";
-import type { OperationAction, OperationEffect } from "./operationTypes";
-import { changeConsequence } from "../protocol/delivery";
+import { reportChange } from "../session/sessionLoss";
+import type { Asked } from "../hooks/endpointCache";
+import type { OwnSend } from "../recovery/ownSends";
+import type {
+  DirectAction,
+  OperationAction,
+  EffectIdentity,
+  LocalSource,
+  OperationEffect,
+  Renewal,
+} from "./operationTypes";
+import { changeConsequence, changeFate } from "../protocol/delivery";
 import {
   journalBeforeSend,
   recoveryRecordFormat,
@@ -22,6 +32,7 @@ import {
 } from "../protocol/recoveryJournal";
 import { readConflict } from "./readConflict";
 import { operationTask } from "../protocol/taskCatalog";
+import { obtainApproval } from "./approval";
 
 type Reply = ApiResult<
   | ServiceResponse<typeof apiEndpoints.operationExecute>
@@ -43,7 +54,7 @@ const completion = (
   result: Reply,
   consequence = changeConsequence(result),
   canResend = true,
-): OperationAction => {
+): Extract<DirectAction, { type: "RECORD" | "REVIEW" | "REFUSE" }> => {
   if (result.kind === "outcome") {
     const { outcome } = result.value;
     if (consequence.settlement === "RECORDED") {
@@ -80,7 +91,7 @@ const completion = (
 const lookupAction = (
   identity: OperationEffect["identity"],
   result: RecoveryReply,
-): OperationAction => {
+): DirectAction => {
   if (result.kind === "outcome") {
     if (result.value.outcome.kind === replyKinds.ACCEPTED && !result.value.outcome.byRequester) {
       return {
@@ -138,18 +149,20 @@ const settleAttempt = async (
   attempts: Map<string, RecoveryRecord>,
   owned: RecoveryRecord,
   terminalHandoff = false,
-): Promise<void> => {
+): Promise<boolean> => {
   try {
     await (terminalHandoff
       ? (journal.confirm?.(owned) ?? journal.remove(owned))
       : journal.remove(owned));
   } catch {
-    return;
+    return false;
   }
   if (attempts.get(owned.operationId) === owned) {
     attempts.delete(owned.operationId);
   }
+  return true;
 };
+type AnsweredEffect = Pick<Extract<OperationAction, { type: "ANSWERED" }>, "answer" | "credential">;
 const checkOwnedStatus = async (
   effect: Extract<
     OperationEffect,
@@ -162,20 +175,21 @@ const checkOwnedStatus = async (
   journal: RecoveryJournal,
   current: () => boolean,
   reads: Map<string, AbortController>,
-): Promise<OperationAction> => {
+  asking: () => Asked,
+): Promise<AnsweredEffect> => {
   const owned = attempts.get(effect.source.prepared.input.operationId);
   const stillCurrent = () => current() && owned !== undefined && sameRecoveryScope(scope, owned);
   if (owned === undefined || !stillCurrent()) {
     return {
-      type: "REFUSE",
-      identity: effect.identity,
-      notice: {
-        kind: "local",
-        reason: "recoveryUnavailable",
+      credential: asking(),
+      answer: {
+        type: "REFUSE",
+        identity: effect.identity,
+        notice: { kind: "local", reason: "recoveryUnavailable" },
+        target: null,
+        uncertain: true,
+        disclosure: false,
       },
-      target: null,
-      uncertain: true,
-      disclosure: false,
     };
   }
   // A passive read uses the existing attempt; it never publishes another journal write.
@@ -184,15 +198,15 @@ const checkOwnedStatus = async (
     throw new Error("Operation recovery requires an owned identity");
   }
   const { sessionEpoch } = identity.owner;
-  const reply =
-    effect.reply ??
+  const { reply, asked } =
+    effect.answered ??
     (await ownedNetworkRead(identity, reads, (signal) =>
-      recoveryLookup(owned, identity.credential, sessionEpoch, signal),
+      recoveryLookup(owned, identity.credential, sessionEpoch, signal, { asking }),
     ));
   if (stillCurrent() && changeConsequence(reply).settlesRecovery) {
     await settleAttempt(journal, attempts, owned, true);
   }
-  return lookupAction(identity, reply);
+  return { answer: lookupAction(identity, reply), credential: asked ?? asking() };
 };
 const readCaseDisclosure = async (
   effect: Extract<
@@ -202,7 +216,7 @@ const readCaseDisclosure = async (
     }
   >,
   reads: Map<string, AbortController>,
-): Promise<OperationAction> => {
+): Promise<DirectAction> => {
   const controller = new AbortController();
   reads.set(effect.identity.id, controller);
   try {
@@ -267,7 +281,25 @@ type DisclosureEffect = Extract<
 const isDisclosureEffect = (effect: OperationEffect): effect is DisclosureEffect =>
   effect.kind === "READ_CASE" || effect.kind === "READ_CONFLICT";
 const readDisclosure = (effect: DisclosureEffect, reads: Map<string, AbortController>) =>
-  effect.kind === "READ_CONFLICT" ? readConflict(effect, reads) : readCaseDisclosure(effect, reads);
+  effect.kind === "READ_CONFLICT"
+    ? ownedNetworkRead(
+        effect.identity,
+        reads,
+        async (signal) => (await readConflict(effect, signal)).answer,
+      )
+    : readCaseDisclosure(effect, reads);
+/** Asks for the review on screen again, under the same operation ID. */
+export const previewAgain = async (
+  source: LocalSource,
+  identity: EffectIdentity,
+  signal: AbortSignal,
+): Promise<Renewal> => {
+  const reply = await service.preview(source.prepared, identity.credential, signal);
+  const answer = completion({ kind: "PREVIEW", identity, source }, reply);
+  const unanswered =
+    answer.type === "REFUSE" && answer.rejection === undefined && !answer.disclosure;
+  return { answer, failure: unanswered ? reply : null };
+};
 type ExecuteEffect = Extract<
   OperationEffect,
   {
@@ -280,42 +312,18 @@ type AttemptContext = {
   attempts: Map<string, RecoveryRecord>;
   current: () => boolean;
   handoff: () => void;
+  beginSend: (attemptId: string) => OwnSend;
   upload: File | undefined;
   transfers: Map<string, AbortController>;
 };
-const executeOwnedAttempt = async (
+const sendOwnedAttempt = async (
   effect: ExecuteEffect,
   context: AttemptContext,
-): Promise<OperationAction> => {
+  owned: RecoveryRecord,
+  sending: OwnSend,
+): Promise<DirectAction> => {
   const { journal, scope, current } = context;
-  const { operationId } = effect.source.prepared.input;
   const executing = effect;
-  if (!current()) {
-    return {
-      type: "REFUSE",
-      identity: effect.identity,
-      notice: {
-        kind: "local",
-        reason: "cancelled",
-      },
-      target: null,
-      uncertain: false,
-      disclosure: false,
-    };
-  }
-  let record = context.attempts.get(operationId);
-  if (record === undefined) {
-    record = {
-      ...scope,
-      format: recoveryRecordFormat,
-      attemptId: effect.identity.id,
-      operationId,
-      subject: operationTask(executing.source.prepared.input.task).subject,
-      act: executing.source.prepared.input.task,
-    };
-    context.attempts.set(operationId, record);
-  }
-  const owned = record;
   const stillCurrent = () => current() && sameRecoveryScope(scope, owned);
   const { upload } = context;
   const signal =
@@ -325,12 +333,11 @@ const executeOwnedAttempt = async (
     owned,
     () => stillCurrent() && signal?.aborted !== true,
     async (publication) => {
-      const firstWrite = publication === "inserted";
       context.handoff();
       if (upload !== undefined && signal === undefined) {
         throw new Error("Attachment upload requires an owned cancellation signal.");
       }
-      const send = (first: boolean) =>
+      const deliver = () =>
         upload !== undefined && signal !== undefined
           ? service.uploadAttachment(
               executing.source.prepared,
@@ -338,16 +345,24 @@ const executeOwnedAttempt = async (
               effect.identity.credential,
               scope.installationId,
               signal,
-              first,
             )
           : service.execute(
               executing.source.prepared,
               effect.identity.credential,
               scope.installationId,
-              first,
             );
+      const { operationId } = executing.source.prepared.input;
+      const send = async (order: "first" | "repeated") => {
+        reportChange(operationId, "SENT");
+        const reply = await deliver();
+        const fate = changeFate(reply, order);
+        if (fate !== null) {
+          reportChange(operationId, fate);
+        }
+        return reply;
+      };
       const active = () => stillCurrent() && signal?.aborted !== true;
-      let reply = await send(firstWrite);
+      let reply = await send(publication === "inserted" ? "first" : "repeated");
       // The same request confirms a change the recovery witness has not yet anchored.
       if (changeConsequence(reply).settlement === "UNWITNESSED" && active()) {
         await new Promise<void>((resolve) => {
@@ -356,7 +371,7 @@ const executeOwnedAttempt = async (
         if (active()) {
           // A resend that does not settle the operation, such as a refusal before writing,
           // must not replace the reply that says the change was recorded.
-          const resent = await send(false);
+          const resent = await send("repeated");
           if (changeConsequence(resent).settlesRecovery) {
             reply = resent;
           }
@@ -388,45 +403,145 @@ const executeOwnedAttempt = async (
     prepared.publication === "inserted"
       ? consequence.keepFreshRecovery
       : consequence.keepPriorRecovery;
-  if (!keep) {
-    await settleAttempt(journal, context.attempts, owned);
+  // A page that left shows nothing. The entry that it leaves has recovery report the result.
+  if (!keep && (await settleAttempt(journal, context.attempts, owned, !sending.held()))) {
+    sending.settle();
   }
   return action;
+};
+const executeOwnedAttempt = async (
+  effect: ExecuteEffect,
+  context: AttemptContext,
+): Promise<DirectAction> => {
+  const { operationId, task } = effect.source.prepared.input;
+  if (!context.current()) {
+    return {
+      type: "REFUSE",
+      identity: effect.identity,
+      notice: {
+        kind: "local",
+        reason: "cancelled",
+      },
+      target: null,
+      uncertain: false,
+      disclosure: false,
+    };
+  }
+  let record = context.attempts.get(operationId);
+  if (record === undefined) {
+    record = {
+      ...context.scope,
+      format: recoveryRecordFormat,
+      attemptId: effect.identity.id,
+      operationId,
+      subject: operationTask(task).subject,
+      act: task,
+    };
+    context.attempts.set(operationId, record);
+  }
+  const sending = context.beginSend(record.attemptId);
+  try {
+    await sending.claimed;
+    return await sendOwnedAttempt(effect, context, record, sending);
+  } finally {
+    sending.handOver();
+  }
 };
 type NetworkEffect = Exclude<OperationEffect, { kind: "RECORDED" | "DISCLOSURE_REFUSED" }>;
 type EffectContext = Omit<AttemptContext, "journal" | "scope"> & {
   journal: RecoveryJournal | undefined;
   scope: RecoveryScope | undefined;
   reads: Map<string, AbortController>;
+  asking: () => Asked;
+  /** The person can approve the request in another window from now on. */
+  approving: (location: string) => void;
 };
 
-export const runOperationEffect = (
-  effect: NetworkEffect,
+const withoutRecovery = ({ identity }: NetworkEffect): DirectAction => ({
+  type: "REFUSE",
+  identity,
+  notice: { kind: "local", reason: "recoveryUnavailable" },
+  target: null,
+  uncertain: false,
+  disclosure: false,
+});
+
+/** Whether the server would record the request if the person approved it. */
+const requiresApproval = (answer: DirectAction): boolean =>
+  answer.type === "REFUSE" &&
+  answer.rejection !== undefined &&
+  recommendedActions[answer.rejection.advice.action].requestsApproval;
+
+const sendEffect = async (
+  effect: Exclude<NetworkEffect, { kind: "CHECK_OPERATION" }>,
   context: EffectContext,
-): Promise<OperationAction> => {
-  const { journal, scope, attempts, current, reads } = context;
+): Promise<AnsweredEffect> => {
+  const { journal, scope, reads, approving, asking } = context;
+  const credential = asking();
   if (isDisclosureEffect(effect)) {
-    return readDisclosure(effect, reads);
+    return { answer: await readDisclosure(effect, reads), credential };
   }
   if (effect.kind === "PREVIEW") {
-    return ownedNetworkRead(effect.identity, reads, async (signal) =>
+    const answer = await ownedNetworkRead(effect.identity, reads, async (signal) =>
       completion(
         effect,
         await service.preview(effect.source.prepared, effect.identity.credential, signal),
       ),
     );
+    return { answer, credential };
   }
   if (scope === undefined || journal === undefined) {
-    return Promise.resolve({
-      type: "REFUSE",
-      identity: effect.identity,
-      notice: { kind: "local", reason: "recoveryUnavailable" },
-      target: null,
-      uncertain: false,
-      disclosure: false,
-    });
+    return { answer: withoutRecovery(effect), credential };
   }
-  return effect.kind === "CHECK_OPERATION"
-    ? checkOwnedStatus(effect, scope, attempts, journal, current, reads)
-    : executeOwnedAttempt(effect, { ...context, scope, journal });
+  const send = async (): Promise<AnsweredEffect> => {
+    // An approval can take longer than an answer may be shown.
+    const sending = asking();
+    const answer = await executeOwnedAttempt(effect, { ...context, scope, journal });
+    return { answer, credential: sending };
+  };
+  if (effect.sentBefore) {
+    // It may be recorded, or its ID too old by now. Neither needs the person to sign in.
+    const answered = await send();
+    if (!requiresApproval(answered.answer)) {
+      return answered;
+    }
+  } else if (!operationTask(effect.source.prepared.input.task).requiresApproval) {
+    return send();
+  }
+  const { identity, source } = effect;
+  const missed = await ownedNetworkRead(identity, reads, (signal) =>
+    obtainApproval(
+      { kind: "CHANGE", submission: source.prepared.input },
+      identity.credential,
+      signal,
+      approving,
+    ),
+  );
+  return missed === null
+    ? send()
+    : {
+        answer: {
+          type: "REFUSE",
+          identity,
+          notice: missed,
+          target: null,
+          uncertain: false,
+          disclosure: false,
+        },
+        credential,
+      };
+};
+
+/** The answer, and the moment its facts count from. */
+export const runOperationEffect = (
+  effect: NetworkEffect,
+  context: EffectContext,
+): Promise<AnsweredEffect> => {
+  if (effect.kind !== "CHECK_OPERATION") {
+    return sendEffect(effect, context);
+  }
+  const { journal, scope, attempts, current, reads, asking } = context;
+  return scope === undefined || journal === undefined
+    ? Promise.resolve({ answer: withoutRecovery(effect), credential: asking() })
+    : checkOwnedStatus(effect, scope, attempts, journal, current, reads, asking);
 };

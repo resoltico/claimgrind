@@ -1,3 +1,4 @@
+import { expectReviewedRequest } from "../support/approved-request";
 import { withReviewContext } from "../support/review-context.fixtures";
 import { operationAffordance } from "../support/affordances.fixtures";
 import { taskDefinitions, type HumanDocument, type RequestByEndpoint } from "@contracts/client";
@@ -64,6 +65,8 @@ const PeopleBinding = ({
       : { kind: "PEOPLE", expectedRevision: 1, actorId: "10000000-0000-4000-8000-000000000001" },
     prefill: { "input:principal.kind": "HUMAN" },
     current: null,
+    observedCase: null,
+    selectedPerson: { actorId: "10000000-0000-4000-8000-000000000001", observed: true },
     credential,
     onLockChange: () => undefined,
     onRecorded: setRecorded,
@@ -201,7 +204,7 @@ it.each(examples)(
     await user.click(reviewConfirm());
     await waitFor(() => {
       expect(calls).toHaveLength(2);
-      expect(calls[1]!.bytes).toBe(calls[0]!.bytes);
+      expectReviewedRequest(calls[1]!.bytes, calls[0]!.bytes);
     });
     await screen.findByText("People receipt accepted", {
       exact: true,

@@ -2,7 +2,7 @@ import { reminderSelectionDefaults } from "@contracts/client";
 import type { CaseSelector, ReminderListRequest } from "@contracts/client";
 import type { Terms } from "@contracts/messages";
 import { isTerm } from "../presentation/terms";
-export type ReminderQuery = Omit<ReminderListRequest, "cursor" | "limit" | "consistentSnapshot">;
+export type ReminderQuery = Omit<ReminderListRequest, "cursor" | "limit" | "traversal">;
 const invalidSelection = (): never => {
   throw new Error("Invalid reminder selection.");
 };

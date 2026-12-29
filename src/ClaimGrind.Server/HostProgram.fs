@@ -89,11 +89,13 @@ let private configureAntiforgery
     directory
     keyRing
     issuer
+    methods
     idle
     sessions
+    providerSessionTag
     (services: IServiceCollection)
     =
-    SessionKeys.configure directory keyRing issuer idle sessions services
+    SessionKeys.configure directory keyRing issuer methods idle sessions providerSessionTag services
 
     services.AddAntiforgery(fun options ->
         options.HeaderName <- RequestGate.antiforgeryHeader
@@ -144,6 +146,7 @@ let private openRuntime
 
 /// The writer's services; the caller chooses its listener.
 let internal configuredBuilder
+    (log: BoundedLog)
     (configuration: WriterConfiguration)
     (oidc: OidcConfiguration)
     (runtime: IRuntime)
@@ -151,14 +154,18 @@ let internal configuredBuilder
     let builder = WebApplication.CreateBuilder()
 
     builder.Logging.ClearProviders() |> ignore
-    builder.Logging.AddProvider(new FrameworkExceptionLog(Console.Error)) |> ignore
+
+    builder.Logging.AddProvider(new FrameworkExceptionLog(RequestLog.reportRequestException log))
+    |> ignore
 
     configureAntiforgery
         configuration.KeyRingDirectory
         (KeyRingSeal(runtime.SealKeyRing, runtime.OpenKeyRing))
         oidc.Issuer
+        oidc.AcceptedMethods
         configuration.SessionIdle
         runtime.Sessions
+        (fun name -> runtime.ProviderSessionTag(oidc.Issuer, name))
         builder.Services
 
     AuthMiddleware.configure oidc configuration.SessionAbsolute builder.Services
@@ -204,6 +211,7 @@ let private healthRoutes (application: WebApplication) readiness =
 
 /// The writer's pipeline: the front's ingress facts first, then every credential gate unchanged.
 let private configureWriterRoutes
+    (log: BoundedLog)
     (configuration: WriterConfiguration)
     (runtime: IRuntime)
     (application: WebApplication)
@@ -285,14 +293,16 @@ let private configureWriterRoutes
             RequestLog.middlewareWith
                 RequestLog.Upstream.Front
                 WriterTransport.forwardedRequestId
-                Console.Error
+                log
         )
     )
     |> ignore
 
     application.Use(
         Func<HttpContext, RequestDelegate, Task>(
-            RouteSupport.handleFailures Console.Error application.Lifetime.ApplicationStopping
+            RouteSupport.handleFailures
+                (RequestLog.reportRequestException log)
+                application.Lifetime.ApplicationStopping
         )
     )
     |> ignore
@@ -336,6 +346,25 @@ let private configureWriterRoutes
     application.Use(Func<HttpContext, RequestDelegate, Task>(ApiRoutes.ingress))
     |> ignore
 
+    // Ahead of authentication, whose places belong to people.
+    configuration.Oidc
+    |> Option.iter (fun oidc ->
+        let endpoint =
+            new ProviderSignOutEndpoint(
+                oidc,
+                issuer,
+                runtime.Sessions,
+                (fun name -> runtime.ProviderSessionTag(oidc.Issuer, name)),
+                TimeProvider.System
+            )
+
+        application.Lifetime.ApplicationStopped.Register(fun () ->
+            (endpoint :> IDisposable).Dispose())
+        |> ignore
+
+        application.Use(Func<HttpContext, RequestDelegate, Task>(endpoint.Handle))
+        |> ignore)
+
     RateLimits.authentication application
     application.UseRateLimiter() |> ignore
     application.UseAuthorization() |> ignore
@@ -357,8 +386,10 @@ let internal addFrontServices (files: PublicAssets.Inventory) (builder: WebAppli
     builder.Services.AddSingleton files |> ignore
     builder.Services.AddSingleton<DynamicIngress>() |> ignore
     builder.Services.AddSingleton<ClientRequests>() |> ignore
+    builder.Services.AddSingleton<RefusedBodies<string>>() |> ignore
 
 let internal configureFrontRoutes
+    (log: BoundedLog)
     (files: PublicAssets.Inventory)
     (configuration: FrontConfiguration)
     (writer: WriterTransport.Client)
@@ -376,14 +407,16 @@ let internal configureFrontRoutes
             RequestLog.middlewareWith
                 RequestLog.Upstream.Edge
                 (RequestLog.edgeRequestId configuration.EdgeCredential)
-                Console.Error
+                log
         )
     )
     |> ignore
 
     application.Use(
         Func<HttpContext, RequestDelegate, Task>(
-            RouteSupport.handleFailures Console.Error application.Lifetime.ApplicationStopping
+            RouteSupport.handleFailures
+                (RequestLog.reportRequestException log)
+                application.Lifetime.ApplicationStopping
         )
     )
     |> ignore
@@ -476,7 +509,7 @@ let internal withShutdown work shutdown reportShutdown =
 
 let private shutdownBudget = TimeSpan.FromSeconds 30.
 
-let private runWriterAsync (ct: CancellationToken) =
+let private runWriterAsync log (ct: CancellationToken) =
     task {
         let configuration, key, ledgerKey = Configuration.loadWriter ()
 
@@ -533,7 +566,7 @@ let private runWriterAsync (ct: CancellationToken) =
                         | Error reason ->
                             WebStartupDiagnostics.refuse (WebStartupProblem.RuntimeOpen reason)
 
-                    let builder = configuredBuilder configuration oidc runtime
+                    let builder = configuredBuilder log configuration oidc runtime
                     configureWriterKestrel configuration builder
 
                     let audit =
@@ -573,7 +606,7 @@ let private runWriterAsync (ct: CancellationToken) =
                     use _hostStop =
                         application.Lifetime.ApplicationStopping.Register(Action beginStop)
 
-                    configureWriterRoutes configuration runtime application
+                    configureWriterRoutes log configuration runtime application
                     do! application.StartAsync(ct)
                     // Group members may connect; the peer check then admits only the front's user.
                     File.SetUnixFileMode(
@@ -632,7 +665,7 @@ let private runWriterAsync (ct: CancellationToken) =
             return 3
     }
 
-let private runFrontAsync (ct: CancellationToken) =
+let private runFrontAsync log (ct: CancellationToken) =
     task {
         let configuration = Configuration.loadFront ()
         use _resources = Configuration.ownFrontResources configuration
@@ -644,7 +677,12 @@ let private runFrontAsync (ct: CancellationToken) =
             WebApplication.CreateBuilder(WebApplicationOptions(WebRootPath = assets))
 
         builder.Logging.ClearProviders() |> ignore
-        builder.Logging.AddProvider(new FrameworkExceptionLog(Console.Error)) |> ignore
+
+        builder.Logging.AddProvider(
+            new FrameworkExceptionLog(RequestLog.reportRequestException log)
+        )
+        |> ignore
+
         configureFrontKestrel configuration builder
         addFrontServices files builder
 
@@ -653,7 +691,7 @@ let private runFrontAsync (ct: CancellationToken) =
         |> ignore
 
         let application = builder.Build()
-        configureFrontRoutes files configuration writer application
+        configureFrontRoutes log files configuration writer application
 
         Console.WriteLine(
             "ClaimGrind Web login URL: "
@@ -684,14 +722,16 @@ let internal refusePrivileged privileged =
 /// `serve`: the internet-facing front. It holds no storage login, key or identity secret.
 let serve () =
     refusePrivileged Environment.IsPrivilegedProcess
-    hosted runFrontAsync
+    use log = new BoundedLog(TimeProvider.System, Console.Error)
+    hosted (runFrontAsync log)
 
 /// `serve-writer`: storage, keys, sessions and identity, reachable only through the front.
 let serveWriter () =
     refusePrivileged Environment.IsPrivilegedProcess
-    use _diagnostics = StorageFailureLog.attach Console.Error
+    use log = new BoundedLog(TimeProvider.System, Console.Error)
+    use _diagnostics = StorageFailureLog.attach log
     use _securityEvents = SecurityEventLog.attach TimeProvider.System Console.Error
-    hosted runWriterAsync
+    hosted (runWriterAsync log)
 
 let runCommand action =
     try

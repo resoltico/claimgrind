@@ -4,6 +4,7 @@ open System
 open System.IO
 open System.Net.Http
 open System.Threading
+open ClaimGrind.Application.Contracts
 open Duende.IdentityModel.OidcClient
 open System.Threading.Tasks
 
@@ -41,42 +42,23 @@ module InteractiveAuthorization =
         options.Policy.Discovery.AuthorityValidationStrategy <- exact
         options, exact
 
-    let private received
-        clock
-        (browser: LoopbackBrowser)
-        (transport: OidcBackchannel)
-        endpoint
-        (result: LoginResult)
-        =
-        if result.IsError then
-            Error(
-                browser.Failure
-                |> Option.defaultValue (
-                    if transport.Dispatch.IsSome then
-                        AccessFailure.OidcTokenUnavailable
-                    else
-                        AccessFailure.OidcCallbackInvalid
-                )
-            )
-        else
-            match transport.Dispatch with
-            | None -> Error AccessFailure.OidcTokenUnavailable
-            | Some dispatch ->
-                AuthorizationGrant.fromResponse
-                    {
-                        Clock = clock
-                        Utc = dispatch.Utc
-                        Timestamp = dispatch.Timestamp
-                    }
-                    endpoint
-                    None
-                    result.TokenResponse
+    let private failed (browser: LoopbackBrowser) (transport: OidcBackchannel) =
+        browser.Failure
+        |> Option.defaultValue (
+            if transport.Dispatch.IsSome then
+                AccessFailure.OidcTokenUnavailable
+            else
+                AccessFailure.OidcCallbackInvalid
+        )
 
-    let internal obtainWith
+    /// One sign-in in the browser, with the credentials asked for again whatever session it holds.
+    let private signIn
         interaction
         (handler: HttpMessageHandler)
         (issuer: Uri)
         clientId
+        parameters
+        (receive: Uri -> OidcBackchannel -> LoginResult -> Result<'granted, AccessFailure>)
         (cancelled: CancellationToken)
         =
         task {
@@ -103,12 +85,16 @@ module InteractiveAuthorization =
                         let request = LoginRequest()
                         request.FrontChannelExtraParameters.Add("prompt", "login")
                         request.FrontChannelExtraParameters.Add("max_age", "0")
+
+                        for name, value in parameters do
+                            request.FrontChannelExtraParameters.Add(name, value)
+
                         let! result = oidc.LoginAsync(request, cancelled)
 
                         try
                             match tokenEndpoint options () with
-                            | Some endpoint ->
-                                return received clock browser transport endpoint result
+                            | Some _ when result.IsError -> return Error(failed browser transport)
+                            | Some endpoint -> return receive endpoint transport result
                             | None -> return Error AccessFailure.OidcMetadataInvalid
                         finally
                             result.RefreshTokenHandler |> Option.ofObj |> Option.iter _.Dispose()
@@ -131,22 +117,63 @@ module InteractiveAuthorization =
                     result
         }
 
+    let private subject (result: LoginResult) =
+        result.User
+        |> Option.ofObj
+        |> Option.bind (fun user -> user.FindFirst "sub" |> Option.ofObj)
+        |> Option.map _.Value
+
+    let internal obtainWith interaction handler issuer clientId cancelled =
+        signIn
+            interaction
+            handler
+            issuer
+            clientId
+            []
+            (fun endpoint transport result ->
+                match transport.Dispatch with
+                | None -> Error AccessFailure.OidcTokenUnavailable
+                | Some dispatch ->
+                    AuthorizationGrant.fromResponse
+                        {
+                            Clock = interaction.Clock
+                            Utc = dispatch.Utc
+                            Timestamp = dispatch.Timestamp
+                        }
+                        endpoint
+                        (subject result)
+                        None
+                        result.TokenResponse)
+            cancelled
+
+    /// The sign-in's ID token repeats the fingerprint, so it approves that request and no other.
+    let internal approveWith interaction handler issuer clientId fingerprint cancelled =
+        signIn
+            interaction
+            handler
+            issuer
+            clientId
+            [ "nonce", ApprovalFingerprint.text fingerprint ]
+            (fun _ _ result -> ApprovalToken.Admit result.IdentityToken)
+            cancelled
+
     let internal manualSignIn (errors: TextWriter) language address =
         errors.WriteLine(
             MessageCatalogs.renderCli language (CliMessage.BrowserOpenManually address)
         )
 
-    let internal obtain handler issuer clientId cancelled =
+    let private console () =
         let language = CliLanguage.effective ()
 
-        obtainWith
-            {
-                Clock = TimeProvider.System
-                Launch = LoopbackTransport.launch
-                ShowAddress = manualSignIn Console.Error language
-                Language = language
-            }
-            handler
-            issuer
-            clientId
-            cancelled
+        {
+            Clock = TimeProvider.System
+            Launch = LoopbackTransport.launch
+            ShowAddress = manualSignIn Console.Error language
+            Language = language
+        }
+
+    let internal obtain handler issuer clientId cancelled =
+        obtainWith (console ()) handler issuer clientId cancelled
+
+    let internal approve handler issuer clientId fingerprint cancelled =
+        approveWith (console ()) handler issuer clientId fingerprint cancelled

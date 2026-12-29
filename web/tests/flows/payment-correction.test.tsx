@@ -152,6 +152,7 @@ const SelectedCorrection = ({
     <OperationEditor
       definition={productMetadata}
       current={current}
+      observedCase={current}
       initialAct="case.correctPayment"
       affordance={requireOperationAffordance(selected)}
       onClose={vi.fn()}

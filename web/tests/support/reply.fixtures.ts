@@ -134,6 +134,7 @@ const replies: Replies = {
       authenticated: true,
       contractIdentity: consumerContractIdentity,
       antiforgeryToken: "csrf",
+      sessionName: "a".repeat(64),
     }),
   "session.terminateOwn": () => ({
     representation: "HUMAN",
@@ -171,6 +172,7 @@ const replies: Replies = {
   }),
   "session.logout": () =>
     succeeded({ kind: "PROVIDER", location: "https://issuer.example.test/logout" }),
+  "approval.start": () => succeeded({ location: "https://issuer.example.test/authorize" }),
   context: () => ({
     representation: "HUMAN",
     outcome: {

@@ -102,6 +102,7 @@
     <Compile Include="Tasks/People/PeopleSetProfile.fs" />
     <Compile Include="Tasks/People/PeopleChangeSignInIdentity.fs" />
     <Compile Include="Tasks/People/PeopleRecoverOwner.fs" />
+    <Compile Include="Tasks/People/PeopleEndAccess.fs" />
     <Compile Include="Tasks/People/PeopleEraseProfile.fs" />
     <Compile Include="Tasks/CaseParsing.fs" />
     <Compile Include="Tasks/CaseRules.fs" />

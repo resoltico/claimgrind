@@ -11,6 +11,8 @@ export const lintProjects = [
       "oxlint.config.ts",
       "test-completion-lint.config.ts",
       "browser-transport-lint.config.ts",
+      "private-facts-lint.config.ts",
+      "private-facts/holders.mjs",
       "vite.config.ts",
       "playwright.config.ts",
     ],

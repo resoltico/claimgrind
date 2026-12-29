@@ -3,10 +3,12 @@ module ClaimGrind.Tests.Tasks.PeopleIdentityTests
 open Expecto
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates
+open ClaimGrind.Domain.Changes
 open ClaimGrind.Tests.TaskBuilders
 
 module Change = ClaimGrind.Domain.Tasks.People.ChangeSignInIdentity
 module Recover = ClaimGrind.Domain.Tasks.People.RecoverOwner
+module EndAccess = ClaimGrind.Domain.Tasks.People.EndAccess
 module Register = ClaimGrind.Domain.Tasks.People.Register
 
 let private identity subject =
@@ -170,6 +172,48 @@ let tests =
                         change.Stamp.Authority
                         Authority.Operator
                         "The operator records recovery")
+
+            testCase
+                "stating the identity again ends earlier access, and a grant or a new name does not"
+                (fun () ->
+                    let initial = personWith (identity "same-sub")
+
+                    let changed (change: ClaimGrind.Domain.Changes.PartChange) =
+                        (personApply initial [ change ]).CredentialBoundary
+                        <> initial.CredentialBoundary
+
+                    let stated =
+                        match EndAccess.task with
+                        | ClaimGrind.Domain.Tasks.Task.Person task ->
+                            task.Decide
+                                (context 3)
+                                (peopleEnvironment initial.Actor.Principal)
+                                (Some initial)
+                                (personBinding initial)
+                                (inputs [])
+                            |> accepted
+                            |> List.exactlyOne
+                        | _ -> failtest "Expected an operator account task."
+
+                    Expect.isTrue (changed stated) "The stated identity starts a new boundary"
+
+                    let unstated =
+                        match stated.Value with
+                        | PartValue.Person value ->
+                            { stated with
+                                Value = PartValue.Person { value with Principal = None }
+                            }
+                        | _ -> failtest "Expected a person change."
+
+                    Expect.isFalse (changed unstated) "The same change without it does not"
+
+                    Expect.isError
+                        (Person.apply
+                            (Some initial)
+                            { stated with
+                                NaturalKey = Some(PrincipalKey.naturalKey initial.Actor.Principal)
+                            })
+                        "The identity's key is reserved once")
 
             testCase
                 "owner recovery can enable an existing owner and repeated recovery changes nothing"

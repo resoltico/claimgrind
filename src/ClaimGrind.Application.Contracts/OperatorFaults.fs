@@ -32,6 +32,8 @@ type OperatorFault =
     | OwnerRecoveryRefused
     | OwnerRecoveryNameRequired
     | OwnerRecoveryIdentityReserved
+    | PersonNotFound
+    | AccessEndRefused
     | AlreadyInitialized
     | UnsupportedServer
     | UnsupportedDatabase

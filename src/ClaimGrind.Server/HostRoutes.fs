@@ -61,6 +61,10 @@ module HostRoutes =
                                         Authenticated = Result.isOk authenticated
                                         ContractIdentity = ContractIdentity.value
                                         AntiforgeryToken = token
+                                        SessionName =
+                                            authenticated
+                                            |> Result.toOption
+                                            |> Option.bind (fun _ -> BrowserTicket.name context)
                                     }
                             ))
                         |> fun reply -> RouteSupport.reply reply context
@@ -177,6 +181,93 @@ module HostRoutes =
                                         ))
                                     |> fun reply -> RouteSupport.reply reply context
                 | _ -> return RouteSupport.hostFailure context HostFailureReason.SessionRejected
+        }
+
+    /// Asks the provider for an approval of one request, in the browser that will send it. The handler
+    /// puts a secret for this one sign-in in that browser and accepts no answer without it.
+    let private startApproval configuration installationId (context: HttpContext) =
+        let language (requested: string option) =
+            requested
+            |> Option.filter (fun value -> List.contains value LocalizationPolicy.languages)
+
+        let locationOf person (start: ApprovalStart) =
+            task {
+                let id, fingerprint =
+                    match start.Request with
+                    | ApprovalRequest.Change submission ->
+                        submission.OperationId,
+                        if
+                            (TaskDeclarations.describe (TaskId.token submission.Task))
+                                .RequiresApproval
+                        then
+                            ApprovalFingerprint.ofSubmission installationId person submission
+                        else
+                            None
+                    | ApprovalRequest.DisclosureTrail(id, request) ->
+                        id, Some(ApprovalFingerprint.ofTrail installationId person id request)
+
+                match
+                    fingerprint,
+                    context.RequestServices.GetService<IssuerMetadata>() |> Option.ofObj
+                with
+                | None, _ -> return Error HostFailureReason.InputInvalid
+                | Some _, None -> return Error HostFailureReason.IdentityProviderUnavailable
+                | Some fingerprint, Some issuer ->
+                    match! issuer.Get context.RequestAborted with
+                    | Error failure -> return Error(identityFailure failure)
+                    | Ok _ ->
+                        let properties = BrowserApproval.request id fingerprint
+
+                        language start.Language
+                        |> Option.iter (fun value ->
+                            properties.Items[AuthMiddleware.LanguageProperty] <- value)
+
+                        do! context.ChallengeAsync(AuthMiddleware.BrowserApprovalScheme, properties)
+
+                        // The handler redirects. A page that keeps its reviewed form open opens the
+                        // address in a second window instead.
+                        let location = string context.Response.Headers.Location
+                        context.Response.Headers.Remove "Location" |> ignore
+                        context.Response.StatusCode <- StatusCodes.Status200OK
+                        return Ok { ApprovalHandoff.Location = location }
+            }
+
+        task {
+            HttpHeaders.noStore context
+
+            if not (ApiRoutes.handshake context) then
+                return RouteSupport.hostFailure context HostFailureReason.ContractMismatch
+            elif not (ApiRoutes.withoutRepresentation context) then
+                return RouteSupport.hostFailure context HostFailureReason.InputInvalid
+            elif RequestGate.credentialMode context <> CredentialMode.BrowserCookie then
+                return RouteSupport.hostFailure context HostFailureReason.SessionRejected
+            else
+                match! ApiRoutes.admit configuration context with
+                | Error reason -> return RouteSupport.gateFailure context reason
+                | Ok(SignedIn.Unproven _) ->
+                    return RouteSupport.hostFailure context HostFailureReason.SessionRejected
+                | Ok(SignedIn.Proven principal) ->
+                    match! HttpBody.readRequest Limits.MaximumRequestBytes context with
+                    | Error problem -> return RouteSupport.inputFailure context problem
+                    | Ok bytes ->
+                        match
+                            Codec.decode Limits.MaximumRequestBytes Api.startApproval.Input bytes
+                        with
+                        | Error _ ->
+                            return RouteSupport.hostFailure context HostFailureReason.InputInvalid
+                        | Ok start ->
+                            match! locationOf (AuthenticatedPrincipals.key principal) start with
+                            | Error reason -> return RouteSupport.hostFailure context reason
+                            | Ok handoff ->
+                                return
+                                    Endpoint.reply
+                                        Api.startApproval
+                                        (Outcome.Succeeded(
+                                            Presented.create
+                                                (fun _ -> ContextScreen.approvalView ())
+                                                handoff
+                                        ))
+                                    |> fun reply -> RouteSupport.reply reply context
         }
 
     let health
@@ -370,6 +461,8 @@ module HostRoutes =
                     match Api.identity endpoint with
                     | EndpointId.Host HostEndpoint.Session -> session configuration
                     | EndpointId.Host HostEndpoint.Logout -> logout configuration endSessionEndpoint
+                    | EndpointId.Host HostEndpoint.StartApproval ->
+                        startApproval configuration installationId
                     | EndpointId.Actor actor ->
                         fun context ->
                             ApiRoutes.handle
@@ -378,12 +471,20 @@ module HostRoutes =
                                 (attributed context)
                                 context
 
-            application.MapMethods(
-                path,
-                [| method.Method |],
-                Func<HttpContext, Task<IResult>>(handler)
-            )
-            |> ignore
+            let mapped =
+                application.MapMethods(
+                    path,
+                    [| method.Method |],
+                    Func<HttpContext, Task<IResult>>(handler)
+                )
+
+            // It starts a sign-in, so it counts as one.
+            match target with
+            | ApiRouting.Endpoint endpoint when
+                Api.identity endpoint = EndpointId.Host HostEndpoint.StartApproval
+                ->
+                mapped.RequireRateLimiting "login" |> ignore
+            | _ -> ()
 
         application
             .MapGet(
@@ -418,7 +519,7 @@ module HostRoutes =
                                 language.Count = 1
                                 && List.contains language[0] LocalizationPolicy.languages
                             then
-                                properties.Items["ui_locales"] <- language[0]
+                                properties.Items[AuthMiddleware.LanguageProperty] <- language[0]
 
                             do! context.ChallengeAsync("OpenIdConnect", properties)
                     })

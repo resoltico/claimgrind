@@ -44,6 +44,7 @@ it.each(["en", "lv", "ar"] as const)(
       task: operationEntry({ subject: "PEOPLE", kind: "people.register" }),
       values,
       current: null,
+      caseId: null,
       disabled: false,
       onChange: vi.fn(),
       onFieldsChange: vi.fn(),
@@ -92,6 +93,7 @@ it.each(["en", "lv", "ar"] as const)(
           }),
         )}
         current={null}
+        caseId={null}
         disabled={false}
         errors={{}}
         onChange={vi.fn()}

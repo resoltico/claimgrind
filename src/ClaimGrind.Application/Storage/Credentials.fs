@@ -54,6 +54,19 @@ module internal Credentials =
                 }
         }
 
+    /// The stored generation alone, for a session that is opened without looking the person up.
+    let recoveryGeneration connection token =
+        task {
+            let! rows =
+                DatabaseSession.rows
+                    connection
+                    "SELECT generation FROM claimgrind.recovery_generation"
+                    [||]
+                    token
+
+            return DatabaseSession.value<Guid> 0 (List.exactlyOne rows)
+        }
+
     /// The definer's MVCC snapshot only sees committed generations. Its clock sample is taken
     /// during execution, after the snapshot, and it never replaces a newer publication. Absent
     /// publication grants no provider authority.

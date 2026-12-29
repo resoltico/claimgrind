@@ -2,6 +2,94 @@
 
 ## [Unreleased]
 
+### Action required
+
+- Set up a fresh installation: 0.5.0 refuses a 0.4.0 register and imports nothing. Save what you need with 0.4.0 first ([details](docs/operating.md#install-a-fresh-register)).
+- Upgrade your own Keycloak to 26.8.4 or later: before it, a password alone can pass over an owed second factor ([details](docs/operating.md#access-review-and-sessions), CVE-2026-133221).
+- Have your own provider state the sign-in methods and give everyone a passkey or a second factor; without one, nobody gets in ([details](docs/operating.md#second-factors)).
+- Set `CLAIMGRIND_OIDC_ACCEPTED_AMR` to the methods that count as a second factor; the writer does not start without it ([details](docs/operating.md#second-factors)).
+- Create two clients for approvals at your own provider, one for the CLI and one for the Web app; the writer does not start without their settings ([details](docs/operating.md#approvals)).
+- Run `claimgrind configure --approval-client-id` with the CLI's one; without it the CLI refuses commands that need an approval ([details](docs/integrating.md#cli-configuration)).
+- Send an approval with each request that changes access or erases data, from your own client too; without one it is refused ([details](docs/integrating.md#approve-a-change)).
+- Sign in again to read the access and export log, open then for 30 minutes; your own client sends that approval too ([details](docs/integrating.md#read-the-disclosure-trail-with-an-approval)).
+- Give the primary's connection pool one more place, `2 * CORE_PERMITS + 8` or 16 by default; the writer does not start with fewer ([details](docs/operating.md#request-admission)).
+- Remove `consistentSnapshot` and `--consistent-snapshot` from case and reminder list requests, which now refuse them; `traversal` replaces them ([details](docs/integrating.md#read)).
+- If you set `CLAIMGRIND_WEB_SESSION_IDLE_MINUTES` to 1, set 2 or more; the writer refuses to start with less ([details](docs/operating.md#access-review-and-sessions)).
+
+### Changes
+
+- The front and the writer limit their log lines per minute and count further ones, naming the busiest people, so a flood cannot push out the rest ([details](docs/operating.md#startup-and-health)).
+- The evaluation stack's provider keeps sign-ins, factor changes, lockouts and operator changes for 90 days; a new command lists them ([details](docs/operating.md#what-the-provider-records)).
+- The evaluation stack signs people in with a passkey, or a password and an authenticator code, never a password alone ([details](docs/operating.md#second-factors)).
+- Web opens a second window when a change needs your approval and keeps the reviewed form behind it ([details](docs/web-ui.md#approvals)).
+- A sign-out at the identity provider ends the browser sessions of that sign-in; at your own provider, set the address for it ([details](docs/operating.md#sign-outs-at-the-provider)).
+- The evaluation stack opens at `https://claimgrind.localhost:PORT` instead of `https://localhost:PORT` ([details](docs/getting-started.md#sign-in-and-open-cases)).
+- One person can have 20 browser sessions; the next sign-in ends the one used longest ago, not other people's ([details](docs/operating.md#access-review-and-sessions)).
+- A script gives someone new, or someone who lost every factor, a first sign-in to the evaluation stack ([details](docs/operating.md#reset-a-persons-sign-in)).
+- A new host command, `end-access`, ends a person's sessions and tokens without changing their roles ([details](docs/operating.md#end-a-persons-access-from-the-host)).
+- The server logs the stage and cause of a digest mail that the relay did not accept, as `digest_send_failure` ([details](docs/operating.md#daily-reminder-digest)).
+- Long lists show one page with previous and next buttons instead of growing; a refresh or a change elsewhere keeps your page ([details](docs/web-ui.md#pages-of-a-list)).
+- With `traversal: KEEP_POSITION`, case, reminder and access-request lists continue at their place after a change and say so in `listChanged` ([details](docs/integrating.md#read)).
+- A visible page asks the server again every 12 seconds instead of 15, about a quarter more database work for each open page ([details](docs/operating.md#open-pages)).
+- In a comparison after a conflict, previous and next buttons replace "Load more", as in every list ([details](docs/web-ui.md#pages-of-a-list)).
+- Export and attachment replies name the authorized account ID in `ClaimGrind-Requester`; a client can compare it before saving ([details](docs/integrating.md#csv-downloads)).
+- Looking up a change that is still being recorded shows and announces a status instead of an error alert.
+- Web tells you before your session ends for inactivity, with a button to stay, or at the 8-hour limit ([details](docs/web-ui.md#when-a-session-ends)).
+- After a session ends, Web hides the text you typed until you sign in again with the same account ([details](docs/web-ui.md#when-a-session-ends)).
+- Over HTTP/1.1, send `Expect: 100-continue` with a large upload; a client still sending when it is refused can lose the reason ([details](docs/integrating.md#http-admission)).
+
+### Fixed
+
+- Closing a dialog opened from another within half a second returns keyboard focus to its button; opening a dialog now focuses its title, and opening a calendar the chosen day or today.
+- The CLI and the server accept a CA certificate file that others may read, such as the one the evaluation setup creates; one that others may change is refused, and the CLI says why.
+- The owner of an evaluation stack can open the provider's account page, and so register a passkey and see their sessions there.
+- A CLI query with `--all` whose first page is refused no longer says that it stopped at a cursor.
+- The CLI explains a refusal caused by a wrong device clock or an expired operation instead of failing while it prints the text.
+- Stopping the CLI while it prints the reply to a recorded change exits 3 and names the change, instead of 130 as if nothing was sent ([details](docs/integrating.md#cli-use)).
+- In a terminal, a CLI command whose action is blocked or not offered says so with the reason the service gives, instead of only "Not recorded.".
+- When an account stops offering an action while the page asks whether to start it, the page says so instead of only closing the question.
+- In the CLI shell, Backspace and the arrow keys no longer print a line longer than the window again and again, or wipe a question that asks for a confirmation.
+- On macOS, the CLI shell ends when its terminal closes with text on the line, instead of running on at full processor load where no hang-up signal reaches it.
+- The notice after a recorded change comes back into view when the window changes its width, not when only its height changes, as a phone's browser may do while you scroll.
+- The filter panel of the case and reminder lists stays open, with its choices, when it is opened before the list has finished loading.
+- A page whose loading ends late, such as with a slow image, keeps its facts instead of blanking and reading them all a second time.
+- Pages renew private facts before their 15 seconds end instead of blanking; a failed refresh keeps the rows until then and says so ([details](docs/web-ui.md#lifetime-of-private-views)).
+- A click no longer goes missing when the page checks access or renews what it shows between press and release ([details](docs/web-ui.md#lifetime-of-private-views)).
+- An open editor keeps its text, focus and step while access is checked ([details](docs/web-ui.md#lifetime-of-private-views)).
+- An open account, the details of an entry and the dialog that ends sessions also stay while access is checked, without their facts; a request to end sessions then finishes instead of being cancelled.
+- Someone who may not add notes to a case can still use the actions on its related cases that they are allowed.
+- The page that says a sign-in could not be completed shows its link to reload ClaimGrind in your language too.
+- Screen readers also say that the browser is offline while a dialog is open.
+- Opening Settings from an editor moves keyboard focus to its title instead of losing it.
+- An open review, comparison or receipt no longer leaves after 15 seconds; a review keeps the typed confirmation unless a fact in it changed.
+- Downloads, exports and uploads that take longer than a few seconds finish while the page checks access; one that ends without a file says so.
+- An open attachment preview stays while the case still offers it, and closes as soon as it does not ([details](docs/web-ui.md#lifetime-of-private-views)).
+- A page returns to where you had scrolled after its tab was hidden or the browser was offline ([details](docs/web-ui.md#lifetime-of-private-views)).
+- A PDF preview also finishes loading while it is scrolled out of view, instead of ending in an error after 20 seconds.
+- The attachment list of a case keeps your place and focus when someone adds or withdraws a file.
+- Why a check of an unconfirmed change failed shows with that change and stays until it is answered; before, an answer about another change removed it.
+- That a change was recorded, with its operation ID, stays on the page while access is checked; before, the message left with each check.
+- A change whose result the page already showed no longer turns up again under "Unconfirmed changes" about a second later.
+- A change that one tab is still sending no longer turns up under "Unconfirmed changes" in another tab.
+- Confirming a discard while the page checks access no longer opens a form that cannot go on; it waits for the check and keeps the chosen account and action.
+- When a person's own roles change, an open form keeps what was typed or closes with a reason; before, most forms closed without a word ([details](docs/web-ui.md#lifetime-of-private-views)).
+- "Continue current request" on the accounts list opens the unfinished form on its account's page, with the name, the entries and a working review.
+- The people search and role filter, and unfolded payments and notes of a case, stay when Web checks your access again.
+- After a new sign-in in another tab, an older tab goes on in the new session instead of asking for a reload, and keeps what you typed.
+- A large file refused because the session ended or the page is outdated now shows that reason instead of an unconfirmed result.
+- A file refused while it is still being sent over a slow connection shows the reason instead of an unconfirmed result ([details](docs/integrating.md#http-admission)).
+- `attachment add` in the CLI shows why the server refused a large file instead of an uncertain result.
+- A menu opened just as the notice of a recorded change appears stays open; the notice no longer takes the focus from it.
+- If the identity provider fails while the server renews its signing keys, the server goes on with those it read in the last 2 minutes.
+- The CLI shell ends instead of hanging at its prompt when the console fails during a confirmation.
+- A refused owner recovery or attachment repair no longer logs a `storageFailure` beside its answer; the log keeps those for real faults.
+
+### Security
+
+- The evaluation stack runs Keycloak 26.8.4, where a password alone no longer passes over a second factor that is still owed (CVE-2026-133221).
+- A page left alone ends its session after 30 minutes; before, its own refreshes kept it for up to 8 hours ([details](docs/operating.md#access-review-and-sessions)).
+- MailKit 5.2.0 and MimeKit.Core 5.2.0 bring the security fixes of their 5.1.1 and 5.2.0 releases to the digest mail that the server sends.
+
 ### Contributors
 
 - Send every change to `main` through a pull request; it merges once its Gate has passed ([details](docs/contributing.md#verification)).
@@ -14,7 +102,7 @@
 
 - Sign in to the CLI again at least every 8 hours; refreshing a token alone no longer extends a sign-in beyond that ([details](docs/operating.md#access-review-and-sessions)).
 - Have your provider ask for credentials at every Web and CLI sign-in, end sessions within 8 hours and deny offline tokens ([details](docs/operating.md#access-review-and-sessions), GHSA-4c6c-p584-69cf).
-- Run `deployment/require-fresh-sign-in.sh` on an evaluation stack from 0.3.0 to apply those settings; it signs everyone out ([details](docs/operating.md#existing-evaluation-stacks)).
+- Run `deployment/require-fresh-sign-in.sh` on an evaluation stack from 0.3.0 to apply those settings; it signs everyone out ([details](docs/operating.md#access-review-and-sessions)).
 - End a person's sessions at the identity provider before you disable and re-enable their account, or old tokens can work again ([details](docs/operating.md#ending-a-persons-access)).
 - Replace the evaluation owner's generated password if you never have; only new evaluation stacks ask for that at the first sign-in (GHSA-372h-7mw3-jfgm).
 - Let batches of small JSON changes slow to about 2.3 a second per principal after the first 1,024, and wait as `Retry-After` says ([details](docs/operating.md#change-budgets)).

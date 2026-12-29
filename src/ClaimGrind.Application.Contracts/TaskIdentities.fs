@@ -24,6 +24,12 @@ type QueryTaskId =
     | DisclosureTrail
     | Context
 
+/// What a read tells about. Who read which record is itself worth hiding from a stolen session.
+[<RequireQualifiedAccess>]
+type ReadSubject =
+    | Register
+    | Readers
+
 module QueryTaskId =
     let vocabulary =
         Vocabulary.ofEntries
@@ -53,6 +59,30 @@ module QueryTaskId =
     let all = Vocabulary.all vocabulary
     let key = Vocabulary.token vocabulary
 
+    let subject =
+        function
+        | QueryTaskId.CaseGet
+        | QueryTaskId.CaseAssignees
+        | QueryTaskId.CaseParties
+        | QueryTaskId.CaseList
+        | QueryTaskId.CaseSummary
+        | QueryTaskId.CaseTimeline
+        | QueryTaskId.CaseNotes
+        | QueryTaskId.CaseAttachments
+        | QueryTaskId.CasePayments
+        | QueryTaskId.ReminderList
+        | QueryTaskId.ReminderGet
+        | QueryTaskId.WorkViews
+        | QueryTaskId.OperationGet
+        | QueryTaskId.PeopleList
+        | QueryTaskId.PeopleGrants
+        | QueryTaskId.PeopleHistory
+        | QueryTaskId.PeopleRequests
+        | QueryTaskId.Context -> ReadSubject.Register
+        | QueryTaskId.DisclosureTrail -> ReadSubject.Readers
+
+    /// Whether a person must approve the read by signing in again.
+    let requiresApproval task = subject task = ReadSubject.Readers
 
 [<RequireQualifiedAccess>]
 type CommandTaskId =
@@ -76,6 +106,16 @@ module CommandTaskId =
     let all = Vocabulary.all vocabulary
     let key = Vocabulary.token vocabulary
     let parse = Vocabulary.tryParse vocabulary
+
+    /// Only the writer's operations check an approval, so a request with another effect belongs in
+    /// the task registry. Ending sessions takes no right away: the person can sign in again. It stays
+    /// free so that it works while nobody can sign in to approve anything.
+    let accessEffect =
+        function
+        | CommandTaskId.RequestAccess
+        | CommandTaskId.DismissAccessRequest
+        | CommandTaskId.TerminateOwnSessions
+        | CommandTaskId.TerminatePersonSessions -> AccessEffect.Unaffected
 
 /// Operational requests are complete at the control boundary; they have no ledger identity.
 [<RequireQualifiedAccess>]

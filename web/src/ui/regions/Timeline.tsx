@@ -1,5 +1,4 @@
 import { EmptyState } from "../EmptyState";
-import { useState } from "react";
 import type { RegionInteraction, RowLink } from "./interaction";
 import type { RegionContent, RegionTimelineEntry } from "@contracts/client";
 import { usePresentation } from "../../presentation/context";
@@ -9,7 +8,7 @@ import { renderCatalogKey } from "../../presentation/messages";
 import { followLink } from "../../routing/followLink";
 import { SuppliedMessage } from "../SuppliedMessage";
 import { Button } from "../Button";
-import { Dialog } from "../Dialog";
+import { detailsOrigin, ListDetails, useDetails } from "../Details";
 import { coreRowLink } from "./rowLink";
 import "./timeline.css";
 
@@ -41,18 +40,20 @@ const TimelineTarget = ({
   );
 };
 export const Timeline = ({
+  list,
   content,
   timeZone,
   linkNavigation,
   emptyId,
 }: RegionInteraction & {
+  /** Tells this history from other lists on the same page. */
+  list: string;
   content: Extract<RegionContent, { kind: "TIMELINE" }>;
   timeZone: string;
   emptyId?: string | undefined;
 }) => {
   const p = usePresentation();
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const selected = content.entries.find((entry) => entry.key === selectedKey) ?? null;
+  const { open } = useDetails();
   return (
     <>
       {content.entries.length === 0 && emptyId !== undefined ? (
@@ -83,8 +84,9 @@ export const Timeline = ({
                     className="timeline-details"
                     variant="quiet"
                     compact
+                    {...detailsOrigin(list, entry.key)}
                     onPress={() => {
-                      setSelectedKey(entry.key);
+                      open(list, entry.key, p.text("ui.viewDetails"));
                     }}
                   >
                     {p.text("ui.viewDetails")}
@@ -95,18 +97,8 @@ export const Timeline = ({
           </ol>
         </div>
       )}
-      <Dialog
-        title={p.text("ui.viewDetails")}
-        closeLabel={p.text("ui.close")}
-        isOpen={selected !== null}
-        isDismissable
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelectedKey(null);
-          }
-        }}
-      >
-        {selected === null ? null : (
+      <ListDetails list={list} items={content.entries}>
+        {(selected) => (
           <>
             {selected.target === undefined ? null : (
               <PresentedValue value={selected.target} timeZone={timeZone} />
@@ -132,7 +124,7 @@ export const Timeline = ({
             <SectionsView sections={selected.details} headingLevel={3} timeZone={timeZone} />
           </>
         )}
-      </Dialog>
+      </ListDetails>
     </>
   );
 };

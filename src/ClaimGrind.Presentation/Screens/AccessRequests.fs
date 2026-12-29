@@ -70,7 +70,9 @@ module AccessRequestsScreen =
     let view (reply: AccessRequestPage) =
         let screen = rows reply.Items
         let count = int64 reply.Items.Length
+
         Screen.withRegions (List.map (withCount "accessRequests" count) screen.Regions) screen
+        |> withListChange reply.ListChanged
 
     let dismissed () =
         Screen.create

@@ -127,7 +127,9 @@ export default function publicAssets() {
         { fileName: "react-aria-pressable.css" },
         { fileName: "styles.css" },
         { fileName: "brand.svg" },
-        ...["index.html", "auth-recovery.html", ...legalFiles].map((fileName) => ({ fileName })),
+        ...["index.html", "auth-recovery.html", "approval-ended.html", ...legalFiles].map(
+          (fileName) => ({ fileName }),
+        ),
         { fileName: "catalog-manifest.json" },
         ...catalogs,
       ];

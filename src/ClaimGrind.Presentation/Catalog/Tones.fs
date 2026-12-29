@@ -77,6 +77,7 @@ module Tones =
                 | RequesterKind.NoRoles -> Tone.Warning
                 | RequesterKind.Disabled -> Tone.Neutral
                 | RequesterKind.SignInRequired
+                | RequesterKind.SecondFactorRequired
                 | RequesterKind.FormerIdentity -> Tone.Warning
                 | RequesterKind.AccessPending
                 | RequesterKind.NotRegistered -> Tone.Info)

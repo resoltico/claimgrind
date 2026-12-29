@@ -28,7 +28,7 @@ let private reminderCount view (counts: WorkViews) =
     counts.ReminderViews |> List.find (fun row -> row.View = view) |> _.Count
 
 let private execute fixture core operation reference revision task values =
-    Service.executeSubmission
+    ApprovedService.executeSubmission
         core
         (((request fixture operation reference revision task values)))
         token
@@ -50,7 +50,7 @@ let private list core filter =
     Service.list
         core
         {
-            ConsistentSnapshot = None
+            Traversal = None
             Page = { AfterCursor = None; Limit = 50 }
             Filter = filter
         }
@@ -86,7 +86,7 @@ let internal assignmentAndDisclosure fixture =
                                 ClaimGrind.TestSupport.DomainInputs.actorProfile
                             ))
 
-                    return! Service.executeSubmission (owner) submission (token)
+                    return! ApprovedService.executeSubmission (owner) submission (token)
                 })
 
             acceptedPeople registered
@@ -226,7 +226,7 @@ let internal assignmentAndDisclosure fixture =
         Expect.isFalse (read readerCase).Mine "A scoped read grant is not responsibility"
 
         let! serviceNote =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 (core fixture automation)
                 (Submissions.createRaw
                     "note.add"
@@ -266,7 +266,7 @@ let internal assignmentAndDisclosure fixture =
                     }
                 ))
 
-        let! assigned = Service.executeSubmission owner ((update)) token
+        let! assigned = ApprovedService.executeSubmission owner ((update)) token
         let receipt = accepted assigned
 
         match receipt.Subject with
@@ -275,7 +275,7 @@ let internal assignmentAndDisclosure fixture =
         | _ -> failtest "Expected work receipt"
 
         let! planned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "reminder.create"
@@ -338,7 +338,7 @@ let internal assignmentAndDisclosure fixture =
 
         let scopedQueue: ReminderListRequest =
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 Target = Some(CaseSelector.Id caseId)
                 State = Some(ReminderStateSelection.State ReminderState.Pending)
                 Kind = None
@@ -426,7 +426,7 @@ let internal assignmentAndDisclosure fixture =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople registeredOwner
@@ -482,7 +482,7 @@ let internal assignmentAndDisclosure fixture =
                 false
 
         acceptedPeople revoked
-        let! refused = Service.executeSubmission owner pending token
+        let! refused = ApprovedService.executeSubmission owner pending token
 
         Expect.equal
             refused.Outcome
@@ -517,7 +517,7 @@ let internal assignmentAndDisclosure fixture =
                         Summary = WorkValue.Keep
                     })
 
-        let! invalidRetention = Service.executeSubmission owner resubmitted token
+        let! invalidRetention = ApprovedService.executeSubmission owner resubmitted token
 
         Expect.equal
             invalidRetention.Outcome
@@ -534,7 +534,7 @@ let internal assignmentAndDisclosure fixture =
             "Assignment cannot restore revoked access"
 
         let! stale =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.withOperationId (id fixture 33) (update)))
                 token
@@ -551,7 +551,7 @@ let internal assignmentAndDisclosure fixture =
 
         for principal in [ reader; automation ] do
             let! denied =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     (core fixture principal)
                     (Submissions.createRaw
                         "work.update"
@@ -581,7 +581,7 @@ let internal assignmentAndDisclosure fixture =
                         "people.disable"
                         (Map.empty)
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople disabled
@@ -593,7 +593,7 @@ let internal assignmentAndDisclosure fixture =
             "Disable changes no authored work revision"
 
         let! cleared =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (Submissions.createRaw
                     "work.update"
@@ -632,7 +632,7 @@ let internal dueFiltersAndOrder fixture =
             today.AddDays offset |> CalendarDate.ofDate |> CalendarDate.format
 
         let add operation reference text due =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "reminder.create"
@@ -682,7 +682,7 @@ let internal dueFiltersAndOrder fixture =
             accepted reply |> ignore
 
         let! assigned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "work.update"
@@ -722,7 +722,7 @@ let internal dueFiltersAndOrder fixture =
 
         let request: ReminderListRequest =
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 Target = None
                 State = Some(ReminderStateSelection.State ReminderState.Pending)
                 Kind = None
@@ -795,7 +795,7 @@ let internal dueFiltersAndOrder fixture =
             "The distinct union includes the available assignee’s due-today case"
 
         let! completed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "reminder.complete"
@@ -816,7 +816,7 @@ let internal dueFiltersAndOrder fixture =
             "Last completion accepts and creates monitored attention"
 
         let! invalid =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "reminder.completeAndPlanNext"
@@ -897,7 +897,7 @@ let internal reminderTiming fixture =
 
         for operation, offset in [ 701, -1; 702, 0; 703, 1; 704, 0; 705, 0 ] do
             let! created =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     ((ClaimGrind.TestSupport.Submissions.createRaw)
                         "reminder.create"
@@ -915,7 +915,7 @@ let internal reminderTiming fixture =
         for operation, taskName, selected in
             [ 706, "reminder.complete", 704; 707, "reminder.cancel", 705 ] do
             let! changed =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (Submissions.createRaw
                         taskName
@@ -928,7 +928,7 @@ let internal reminderTiming fixture =
 
         let request: ReminderListRequest =
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 Target = Some target
                 State = None
                 Kind = None
@@ -1257,7 +1257,7 @@ let internal lifecycleAndErasure fixture =
         let target = CaseSelector.Id caseId
 
         let! work =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "work.update"
@@ -1275,7 +1275,7 @@ let internal lifecycleAndErasure fixture =
         accepted work |> ignore
 
         let add operation text =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "reminder.create"
@@ -1296,7 +1296,7 @@ let internal lifecycleAndErasure fixture =
         for operation, taskName, selected in
             [ 25, "reminder.complete", 23; 26, "reminder.cancel", 24 ] do
             let! reply =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (Submissions.createRaw
                         taskName
@@ -1320,7 +1320,7 @@ let internal lifecycleAndErasure fixture =
         accepted closed |> ignore
 
         let! summary =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "work.update"
@@ -1374,7 +1374,7 @@ let internal lifecycleAndErasure fixture =
             "Reactivation retains exact date"
 
         let! compound =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "reminder.completeAndPlanNext"
@@ -1391,7 +1391,7 @@ let internal lifecycleAndErasure fixture =
         let compoundReceipt = accepted compound
 
         let! replayed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "reminder.completeAndPlanNext"
@@ -1429,7 +1429,7 @@ let internal lifecycleAndErasure fixture =
         accepted voided |> ignore
 
         let! blocked =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "reminder.complete"
@@ -1752,7 +1752,7 @@ let internal finiteDateRange fixture =
                 614, "DATE-MAX-B", "9999-12-31"
             ] do
             let! planned =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     ((ClaimGrind.TestSupport.Submissions.createRaw)
                         "reminder.create"
@@ -1770,7 +1770,7 @@ let internal finiteDateRange fixture =
 
         let request: ReminderListRequest =
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 Target = Some((caseTarget fixture "DATE-MIN"))
                 State = Some(ReminderStateSelection.State ReminderState.Pending)
                 Kind = None
@@ -1808,7 +1808,7 @@ let internal finiteDateRange fixture =
                 Service.list
                     owner
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         Page = { AfterCursor = caseCursor; Limit = 1 }
                         Filter =
                             { CaseListFilter.empty with
@@ -1856,7 +1856,7 @@ let internal pairedPage fixture =
         let featured = caseTarget fixture parents.Head
 
         let! updated =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "work.update"
@@ -1889,14 +1889,14 @@ let internal pairedPage fixture =
                     (OperationBinding.Reminder((featured), None))
                     (Submissions.reminderPlan action due)
 
-            let! created = Service.executeSubmission owner submission token
+            let! created = ApprovedService.executeSubmission owner submission token
 
             accepted created |> ignore
 
         for order in [ CaseListOrder.Reference; CaseListOrder.Received ] do
             let request =
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     CaseListRequest.Page = { AfterCursor = None; Limit = 2 }
                     Filter =
                         { CaseListFilter.empty with

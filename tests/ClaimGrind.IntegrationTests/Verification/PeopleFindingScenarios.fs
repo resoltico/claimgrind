@@ -40,13 +40,13 @@ let internal disabledExecutor (database: PostgresFixture.Database) =
                         "people.disable"
                         (Map.empty)
 
-                return! Service.executeSubmission (actor) submission ((token))
+                return! ApprovedService.executeSubmission (actor) submission ((token))
             }))
 
         acceptedPeople disabled
 
         let! opened =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -139,7 +139,7 @@ let internal lastOwner (database: PostgresFixture.Database) =
                                 Contact = None
                             })
 
-                return! Service.executeSubmission (actor) submission ((token))
+                return! ApprovedService.executeSubmission (actor) submission ((token))
             }))
 
         do!
@@ -159,7 +159,7 @@ let internal asOfCapabilityRequired (database: PostgresFixture.Database) =
         do! register database.Fixture actor 3 reader
 
         let! opened =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)

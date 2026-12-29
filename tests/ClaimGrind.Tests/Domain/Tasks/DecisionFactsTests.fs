@@ -210,6 +210,49 @@ let tests =
                         (DecisionFacts.apply (Some facts) forged)
                         (Error RecordViolation.InvalidPaymentState)
                         "The check detects an inconsistent paid delta rather than accepting a plausible result")
+            testCase "a command on a case cannot change a person" (fun () ->
+                let complete, _, _, _, facts = acquired ()
+
+                let changes =
+                    ClaimGrind.Domain.Tasks.Case.RemovePayment.decide
+                        (context 6)
+                        environment
+                        (Some facts)
+                        (Binding.CasePayment(target complete, operation 3))
+                        InputMap.empty
+                    |> accepted
+
+                Expect.isOk (DecisionFacts.apply (Some facts) changes) "The command's own changes"
+
+                let actor = ActorId.ofOperationId (context 6).Stamp.OperationId
+
+                let person =
+                    PartValue.Person
+                        {
+                            Principal = None
+                            Enabled = true
+                            Grants = []
+                            Profile = ProfileValue.Present None
+                        }
+
+                for name, forge in
+                    [
+                        "as a person's record",
+                        fun change ->
+                            { change with
+                                Aggregate = AggregateReference.Person actor
+                                PartId = ActorId.value actor
+                                Value = person
+                            }
+                        "inside the case's own record",
+                        fun change -> { change with Value = person }
+                    ] do
+                    let last = List.last changes
+
+                    Expect.equal
+                        (DecisionFacts.apply (Some facts) (changes @ [ forge last ]))
+                        (Error RecordViolation.InvalidSubjectState)
+                        name)
             testCase
                 "selected private values and currency totals cannot silently become omissions"
                 (fun () ->

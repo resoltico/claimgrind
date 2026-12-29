@@ -84,6 +84,7 @@ it("renders supplied note narrative and author captions and binds remove to the 
   const remove = vi.fn();
   render(
     <CaseNotes
+      caseId={current.subject.caseId}
       current={current}
       editing={false}
       onAdd={vi.fn()}

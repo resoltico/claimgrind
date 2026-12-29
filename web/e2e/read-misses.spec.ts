@@ -79,7 +79,9 @@ test("keeps absent cases private and unknown operation outcomes pending", async 
   }
   await (await showOperationLookup(page)).fill(mintOperationId());
   await page.getByRole("button", { name: "Look up recorded result" }).click();
-  await expect(page.getByRole("alert").first()).toBeVisible();
+  const lookup = page.locator('section[aria-labelledby="operation-lookup-title"]');
+  await expect(lookup.getByRole("status").locator("time")).toBeVisible();
+  await expect(lookup.getByRole("alert")).toHaveCount(0);
   await expect(page.getByText("Operation was not observed.", { exact: true })).toHaveCount(0);
   await expectAccessible(page);
 });
@@ -223,7 +225,11 @@ for (const language of ["ar", "en-XA"] as const) {
         ? ui("ar", "label.operationPending")
         : `⟦${pseudolocalizeLiteral(ui("en", "label.operationPending"))}⟧`;
     const notice = scope.locator('.region-notice[data-tone="INFO"]');
-    await expect(notice).toHaveAttribute("role", "status");
+    // The section's own status region announces it, so the notice must not be a second one.
+    await expect(scope.getByRole("status").locator('.region-notice[data-tone="INFO"]')).toHaveCount(
+      1,
+    );
+    await expect(notice).not.toHaveAttribute("role");
     await expect(notice).toContainText(meaning);
     const deadline = notice.locator("time");
     await expect(deadline).toHaveAttribute("datetime", finalAt);

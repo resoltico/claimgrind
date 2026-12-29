@@ -38,4 +38,9 @@ does not establish the erased topology. Independent text and externally held cop
 lifetimes.
 
 Web gives private endpoint displays a finite [authorization lifetime](web-ui.md#lifetime-of-private-views).
-Screenshots, captured text and completed downloads are outside browser masking.
+Screenshots, captured text and completed downloads are outside browser masking. It also removes what was
+typed [when a session ends](web-ui.md#when-a-session-ends).
+
+Each request from Web states how long ago the person last did something in the page, for the
+[idle limit](operating.md#access-review-and-sessions). The writer keeps only the latest such moment, with the
+stored session until that is deleted. It does not log the statement.

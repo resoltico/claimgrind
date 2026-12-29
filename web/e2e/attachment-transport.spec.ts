@@ -83,14 +83,25 @@ const wire = async (page: Page) => {
     transfer.pending.flushHeaders();
     return { ...transfer, admitted };
   };
-  const complete = async (path: string, type: string, body: Buffer, contract?: string) => {
+  const complete = async (
+    path: string,
+    type: string,
+    body: Buffer,
+    { contract, ask = false }: { readonly contract?: string; readonly ask?: boolean } = {},
+  ) => {
     const { pending, reply } = start(path, {
       "Content-Type": type,
       "Content-Length": body.byteLength,
       ...(contract === undefined ? {} : { "ClaimGrind-Contract": contract }),
+      ...(ask ? { Expect: "100-continue" } : {}),
     });
     try {
-      pending.end(body);
+      if (ask) {
+        pending.once("continue", () => pending.end(body));
+        pending.flushHeaders();
+      } else {
+        pending.end(body);
+      }
       const response = await reply;
       const chunks: Buffer[] = [];
       for await (const chunk of response as AsyncIterable<Buffer>) {
@@ -165,8 +176,8 @@ test("published HTTPS qualifies attachment admission, contract refusal and trans
   const hash = digest(bytes);
   const short = Buffer.from("abc");
   const empty = Buffer.alloc(0);
-  const upload = (body: Buffer, fingerprint?: string) =>
-    complete(uploadPath, multipart, body, fingerprint);
+  const upload = (body: Buffer, options?: Parameters<typeof complete>[3]) =>
+    complete(uploadPath, multipart, body, options);
   const selection = (attachmentId: string) => Buffer.from(JSON.stringify({ target, attachmentId }));
 
   const emptyId = operationId();
@@ -237,7 +248,8 @@ test("published HTTPS qualifies attachment admission, contract refusal and trans
   }
   const invalid = frame(caseId, operationId(), "truncated.bin", "3", digest(short), short);
   expect((await upload(invalid.subarray(0, invalid.length - 7))).status).toBe(400);
-  expect((await upload(Buffer.alloc(26_284_573))).status).toBe(413);
+  // The declared length alone refuses this one, so an HTTP/1.1 client must ask before it sends.
+  expect((await upload(Buffer.alloc(26_284_573), { ask: true })).status).toBe(413);
   const mismatchId = operationId();
   const mismatch = await upload(frame(caseId, mismatchId, "mismatch.bin", "3", hash, short));
   expect(mismatch.status).toBe(200);
@@ -246,7 +258,7 @@ test("published HTTPS qualifies attachment admission, contract refusal and trans
     (await workRequest(page, "operation.get", { operationId: mismatchId }, access)).outcome.kind,
   ).not.toBe("ACCEPTED");
 
-  const incompatible = await upload(invalid, previousContract);
+  const incompatible = await upload(invalid, { contract: previousContract });
   expect(incompatible.status).toBe(409);
   expect(JSON.parse(incompatible.bytes.toString())).toMatchObject({
     hostFailure: { code: "CONTRACT_MISMATCH", phase: "NOT_STARTED" },

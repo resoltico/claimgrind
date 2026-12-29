@@ -34,10 +34,15 @@ let tests =
                     member _.Create(principal, login, protect, expiry, idle, absolute, token) =
                         storage.Create(principal, login, protect, expiry, idle, absolute, token)
 
-                    member _.Retrieve(key, token) = storage.Retrieve(key, token)
+                    member _.Retrieve(key, idleFor, token) = storage.Retrieve(key, idleFor, token)
 
                     member _.Renew(key, principal, payload, validate, token) =
                         storage.Renew(key, principal, payload, validate, token)
+
+                    member _.EndFromProvider(signOut, token) =
+
+                        storage.EndFromProvider(signOut, token)
+
 
                     member _.Remove(key, reason, token) =
                         removals <- removals + 1

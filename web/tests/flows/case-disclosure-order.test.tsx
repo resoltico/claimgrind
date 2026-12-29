@@ -199,7 +199,7 @@ it("keeps authorized history pagination and discards a late page on session repl
   const view = render(detail());
   await user.click(
     await screen.findByRole("button", {
-      name: "Load more",
+      name: "Next page",
     }),
   );
   expect(document.querySelectorAll(".case-timeline-panel .region-timeline > li")).toHaveLength(1);
@@ -223,7 +223,7 @@ it("keeps authorized history pagination and discards a late page on session repl
   expect(document.querySelectorAll(".case-timeline-panel .region-timeline > li")).toHaveLength(0);
   expect(fetch).toHaveBeenCalledTimes(4);
 });
-it("appends an authorized next history page without dropping current advice", async () => {
+it("replaces the history page with an authorized next one without dropping current advice", async () => {
   const fetch = vi
     .fn<typeof globalThis.fetch>()
     .mockResolvedValueOnce(readable())
@@ -234,17 +234,14 @@ it("appends an authorized next history page without dropping current advice", as
   render(detail());
   await user.click(
     await screen.findByRole("button", {
-      name: "Load more",
+      name: "Next page",
     }),
   );
   await waitFor(() => {
-    expect(document.querySelectorAll(".case-timeline-panel .region-timeline > li")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled();
   });
+  expect(document.querySelectorAll(".case-timeline-panel .region-timeline > li")).toHaveLength(1);
   expect(screen.getAllByText(fields.registration.policyNumber!)[0]).toBeVisible();
-  expect(
-    screen.queryByRole("button", {
-      name: "Load more",
-    }),
-  ).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(3);
 });

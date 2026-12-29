@@ -193,7 +193,7 @@ let private lifecycle (database: PostgresFixture.Database) =
         let first = add fixture 21 firstName
         let second = add fixture 22 "duplicate-name.txt"
 
-        let! bypass = Service.executeSubmission owner first token
+        let! bypass = ApprovedService.executeSubmission owner first token
 
         match bypass.Outcome with
         | ExecuteResult.Rejected(Refusal.InvalidInput _) -> ()
@@ -289,7 +289,7 @@ let private lifecycle (database: PostgresFixture.Database) =
         let secondTarget = caseTarget fixture "synthetic-b"
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request
                     fixture
@@ -326,7 +326,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! registered = Service.executeSubmission owner registration token
+        let! registered = ApprovedService.executeSubmission owner registration token
         acceptedPeople registered
 
         let! granted =
@@ -376,7 +376,7 @@ let private lifecycle (database: PostgresFixture.Database) =
             ))
             "A roleless caller receives only their own status"
 
-        let! stale = Service.executeSubmission owner staleErase token
+        let! stale = ApprovedService.executeSubmission owner staleErase token
 
         Expect.equal
             stale.Outcome
@@ -395,7 +395,7 @@ let private lifecycle (database: PostgresFixture.Database) =
             |> Option.defaultWith (fun () -> failtest "Expected continuation")
 
         let withdrawal = withdraw fixture 24 current
-        let! withdrawn = Service.executeSubmission owner withdrawal token
+        let! withdrawn = ApprovedService.executeSubmission owner withdrawal token
 
         Expect.equal
             ((accepted withdrawn |> attachmentReceipt).Snapshot)
@@ -407,7 +407,8 @@ let private lifecycle (database: PostgresFixture.Database) =
         let! withdrawnPreview = preview owner current
         assertUnavailable withdrawnPreview
 
-        let! repeated = Service.executeSubmission owner (withdraw fixture 27 current) token
+        let! repeated =
+            ApprovedService.executeSubmission owner (withdraw fixture 27 current) token
 
         Expect.equal
             repeated.Outcome
@@ -547,7 +548,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                 (MaintenanceChange.Resume handle)
                 token
 
-        let! erasedReply = Service.executeSubmission owner eraseCommand token
+        let! erasedReply = ApprovedService.executeSubmission owner eraseCommand token
         accepted erasedReply |> ignore
 
         let! erased = download owner reattached.AttachmentId
@@ -629,7 +630,10 @@ let private corruptWithdrawn (database: PostgresFixture.Database) =
         let attachment = accepted added |> attachmentReceipt
 
         let! withdrawn =
-            Service.executeSubmission owner (withdraw fixture 22 attachment.AttachmentId) token
+            ApprovedService.executeSubmission
+                owner
+                (withdraw fixture 22 attachment.AttachmentId)
+                token
 
         accepted withdrawn |> ignore
         let! _ = verified database
@@ -699,14 +703,14 @@ let private corruptWithdrawn (database: PostgresFixture.Database) =
             ()
     }
 
+let private onePixel =
+    Convert.FromBase64String
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+
 let private previewEligibility (database: PostgresFixture.Database) =
     task {
         let! owner = setup database
         let fixture = database.Fixture
-
-        let png =
-            Convert.FromBase64String
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
 
         let overProfile =
             Convert.FromBase64String
@@ -718,7 +722,7 @@ let private previewEligibility (database: PostgresFixture.Database) =
 
         let cases =
             [
-                71, "red.jpg", png, true, Some AttachmentPreview.Png
+                71, "red.jpg", onePixel, true, Some AttachmentPreview.Png
                 72, "frame.JPEG", jpeg, true, Some AttachmentPreview.Jpeg
                 73,
                 "record.pdf",
@@ -813,7 +817,10 @@ let private previewEligibility (database: PostgresFixture.Database) =
             assertDownload payload downloaded
 
         let neutral = attachmentGuid fixture 77
-        let! withdrawn = Service.executeSubmission owner (withdraw fixture 78 neutral) token
+
+        let! withdrawn =
+            ApprovedService.executeSubmission owner (withdraw fixture 78 neutral) token
+
         accepted withdrawn |> ignore
 
         let data = Encoding.ASCII.GetBytes "%PDF-2.0\n"
@@ -860,6 +867,128 @@ let private previewEligibility (database: PostgresFixture.Database) =
             "Reading the tampered blob fails"
     }
 
+/// Web keeps an open preview while the list still offers it. So whatever ends the preview must also
+/// end the offer, for each reason that the preview can be refused for.
+let private previewEndsWithItsOffer (database: PostgresFixture.Database) =
+    task {
+        let! owner = setup database
+        let fixture = database.Fixture
+
+        let attach number name payload =
+            task {
+                let! reply =
+                    upload
+                        owner
+                        (draft
+                            fixture
+                            number
+                            name
+                            (Array.length payload |> string)
+                            (SHA256.HashData(payload: byte array) |> Convert.ToHexStringLower))
+                        payload
+
+                return (accepted reply |> attachmentReceipt).AttachmentId
+            }
+
+        let! held = attach 121 "held.png" onePixel
+
+        let! withdrawnLater =
+            attach 122 "withdrawn.pdf" (Encoding.ASCII.GetBytes "%PDF-2.0\n")
+
+        let! unknownContent = attach 123 "text.png" bytes
+
+        let service =
+            PrincipalKey.service "https://issuer.example/" "preview-reader"
+            |> Result.defaultWith (string >> invalidOp)
+
+        let! registration =
+            personSubmission
+                fixture.Store
+                (id fixture 124)
+                service
+                None
+                "people.register"
+                (Submissions.profile DomainInputs.actorProfile)
+
+        let! registered = ApprovedService.executeSubmission owner registration token
+        acceptedPeople registered
+        let! listed = list owner
+
+        let scope =
+            {
+                Role = Role.CaseReader
+                Scope = GrantTarget.caseId (read listed).CaseId
+            }
+
+        let! granted = grant owner (id fixture 125) service scope true
+        acceptedPeople granted
+        let reader = core fixture service
+
+        /// Whether the list offers the preview, and whether the preview is shown.
+        let agree services attachment expected reason =
+            task {
+                let! listed = list services
+
+                let offered =
+                    match listed with
+                    | Outcome.Succeeded page ->
+                        page.Items
+                        |> List.exists (fun item ->
+                            item.AttachmentId = attachment && item.CanPreview)
+                    | Outcome.Rejected _ -> false
+                    | Outcome.Failed fault -> failtestf "The list must answer: %A" fault
+
+                let! shown = preview services attachment
+
+                let previewed =
+                    match shown with
+                    | Outcome.Succeeded _ -> true
+                    | Outcome.Rejected _ -> false
+                    | Outcome.Failed fault -> failtestf "The preview must answer: %A" fault
+
+                Expect.equal (offered, previewed) (expected, expected) $"%A{reason}"
+            }
+
+        /// The compiler asks for a case here once the preview gains a reason to refuse.
+        let raise barrier =
+            task {
+                match barrier with
+                | AttachmentBarrier.NoPreview -> do! agree owner unknownContent false barrier
+                | AttachmentBarrier.NotHeld ->
+                    do! agree owner withdrawnLater true barrier
+
+                    let! withdrawn =
+                        ApprovedService.executeSubmission
+                            owner
+                            (withdraw fixture 126 withdrawnLater)
+                            token
+
+                    accepted withdrawn |> ignore
+                    do! agree owner withdrawnLater false barrier
+                | AttachmentBarrier.CaseUnreadable ->
+                    do! agree reader held true barrier
+                    let! revoked = grant owner (id fixture 127) service scope false
+                    acceptedPeople revoked
+                    do! agree reader held false barrier
+                | AttachmentBarrier.CaseErased ->
+                    do! agree owner held true barrier
+                    let! erased = ApprovedService.executeSubmission owner (erase fixture 128) token
+                    accepted erased |> ignore
+                    do! agree owner held false barrier
+            }
+
+        let barriers =
+            Microsoft.FSharp.Reflection.FSharpType.GetUnionCases typeof<AttachmentBarrier>
+            |> Array.map (fun case ->
+                Microsoft.FSharp.Reflection.FSharpValue.MakeUnion(case, [||])
+                |> nonNull
+                |> unbox<AttachmentBarrier>)
+            |> Array.sortBy (fun barrier -> barrier = AttachmentBarrier.CaseErased)
+
+        for barrier in barriers do
+            do! raise barrier
+    }
+
 let private expectCapacity (reply: ExecuteReply) =
     Expect.equal
         reply.Outcome
@@ -896,7 +1025,7 @@ let private slotCapacity (database: PostgresFixture.Database) =
             expectCapacity rejected
 
         let! withdrawn =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (withdraw fixture 201 (attachmentGuid fixture 100))
                 token
@@ -977,7 +1106,7 @@ let private byteCapacity (database: PostgresFixture.Database) =
         expectCapacity tooMuch
 
         let! withdrawn =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (withdraw fixture 113 (attachmentGuid fixture 111))
                 token
@@ -1104,7 +1233,7 @@ let private caseHandler fixture owner =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! reply = Service.executeSubmission owner registration token
+        let! reply = ApprovedService.executeSubmission owner registration token
         acceptedPeople reply
 
         for number, role in [ 82, Role.CaseReader; 83, Role.CaseHandler ] do
@@ -1154,7 +1283,7 @@ let private voidCase (database: PostgresFixture.Database) owner _ =
                 ]
 
         let! reply =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request database.Fixture 84 "synthetic-a" 1L "case.void" reason)
                 token
@@ -1164,7 +1293,9 @@ let private voidCase (database: PostgresFixture.Database) owner _ =
 
 let private eraseCase (database: PostgresFixture.Database) owner _ =
     task {
-        let! reply = Service.executeSubmission owner (erase database.Fixture 84) token
+        let! reply =
+            ApprovedService.executeSubmission owner (erase database.Fixture 84) token
+
         accepted reply |> ignore
     }
 
@@ -1265,7 +1396,10 @@ let private readAcrossWithdrawal (database: PostgresFixture.Database) =
             do! pinned.Task.WaitAsync(TimeSpan.FromSeconds 15.)
 
             let! withdrawn =
-                Service.executeSubmission owner (withdraw database.Fixture 81 attachment) token
+                ApprovedService.executeSubmission
+                    owner
+                    (withdraw database.Fixture 81 attachment)
+                    token
 
             accepted withdrawn |> ignore
             let! fresh = download owner attachment
@@ -1301,7 +1435,7 @@ let private encryptedRows (database: PostgresFixture.Database) =
             upload owner command bytes
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request
                     fixture
@@ -1461,6 +1595,9 @@ let tests =
             testCaseAsync
                 "preview availability uses names and verified bytes at their respective read boundaries"
                 (run previewEligibility)
+            testCaseAsync
+                "whatever ends a preview also ends its offer in the list"
+                (run previewEndsWithItsOffer)
             testCaseAsync
                 "withdrawn-only bytes remain authoritative for verify, rebuild and restore"
                 (run corruptWithdrawn)

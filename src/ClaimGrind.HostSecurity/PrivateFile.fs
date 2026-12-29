@@ -21,11 +21,12 @@ type PrivateFileFailure =
 
 /// Managed Unix admission, with permission and bounded positional reads from the opened handle.
 module PrivateFile =
+    let private changedByOthers = UnixFileMode.OtherWrite ||| UnixFileMode.GroupWrite
+
     let private forbidden =
-        UnixFileMode.OtherRead
-        ||| UnixFileMode.OtherWrite
+        changedByOthers
+        ||| UnixFileMode.OtherRead
         ||| UnixFileMode.OtherExecute
-        ||| UnixFileMode.GroupWrite
         ||| UnixFileMode.GroupExecute
 
     let internal readBytes read (buffer: byte array) =
@@ -52,7 +53,7 @@ module PrivateFile =
 
             offset <- offset + count
 
-    let internal readHandle maximumBytes expectedLength (handle: SafeFileHandle) =
+    let private readAdmitted forbidden maximumBytes expectedLength (handle: SafeFileHandle) =
         use owned = handle
 
         if File.GetUnixFileMode handle &&& forbidden <> UnixFileMode.None then
@@ -69,6 +70,9 @@ module PrivateFile =
             else
                 readBytes (readExactly handle) (Array.zeroCreate<byte>(int length))
 
+    let internal readHandle maximumBytes expectedLength handle =
+        readAdmitted forbidden maximumBytes expectedLength handle
+
     let private validPath (path: string) =
         not (path.Contains '\000')
         && (try
@@ -77,7 +81,7 @@ module PrivateFile =
             with :? EncoderFallbackException ->
                 false)
 
-    let private openRead maximumBytes path =
+    let private openRead forbidden maximumBytes path =
         let info =
             match File.ResolveLinkTarget(path, true) with
             | null -> FileInfo(path)
@@ -94,10 +98,9 @@ module PrivateFile =
             Error PrivateFileFailure.TooLarge
         else
             File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read)
-            |> readHandle maximumBytes info.Length
+            |> readAdmitted forbidden maximumBytes info.Length
 
-    /// The caller owns the returned bytes and clears them after use. Final link targets are followed.
-    let internal readOnPlatform supported maximumBytes (path: string) =
+    let private readUnless forbidden supported maximumBytes (path: string) =
         if not supported then
             Error PrivateFileFailure.UnsupportedPlatform
         elif maximumBytes < 1 then
@@ -108,7 +111,7 @@ module PrivateFile =
             Error PrivateFileFailure.InvalidPath
         else
             try
-                openRead maximumBytes path
+                openRead forbidden maximumBytes path
             with
             | :? FileNotFoundException
             | :? DirectoryNotFoundException -> Error PrivateFileFailure.Missing
@@ -116,5 +119,14 @@ module PrivateFile =
             | :? UnauthorizedAccessException
             | :? NotSupportedException -> Error PrivateFileFailure.Unreadable
 
+    let internal readOnPlatform supported maximumBytes path =
+        readUnless forbidden supported maximumBytes path
+
+    /// The caller owns the returned bytes and clears them after use. Final link targets are followed.
     let read maximumBytes path =
         readOnPlatform (not (OperatingSystem.IsWindows())) maximumBytes path
+
+    /// For a trusted certificate: everyone may know it, but whoever can change it decides whom this
+    /// process trusts.
+    let readPublic maximumBytes path =
+        readUnless changedByOthers (not (OperatingSystem.IsWindows())) maximumBytes path

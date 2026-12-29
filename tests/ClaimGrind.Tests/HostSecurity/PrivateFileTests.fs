@@ -195,6 +195,20 @@ let tests =
                             (PrivateFile.read 1 path)
                             (Error PrivateFileFailure.TooPermissive)
                             "Forbidden mask"))
+            testCase "everyone may read a public file, but only its owner may change it" (fun () ->
+                let readable = owner ||| UnixFileMode.GroupRead ||| UnixFileMode.OtherRead
+
+                for mode, expected in
+                    [
+                        owner, Ok [| 42uy |]
+                        readable, Ok [| 42uy |]
+                        readable ||| UnixFileMode.OtherWrite,
+                        Error PrivateFileFailure.TooPermissive
+                        readable ||| UnixFileMode.GroupWrite,
+                        Error PrivateFileFailure.TooPermissive
+                    ] do
+                    file mode [| 42uy |] (fun path ->
+                        Expect.equal (PrivateFile.readPublic 1 path) expected $"Mode {mode}"))
             testCase "symlinks follow final bytes and permissions" (fun () ->
                 file owner [| 42uy |] (fun path ->
                     let link = path + "-link"

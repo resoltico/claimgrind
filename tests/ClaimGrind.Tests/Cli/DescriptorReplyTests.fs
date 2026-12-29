@@ -233,6 +233,7 @@ let tests =
                                         (Outcome.Succeeded
                                             {
                                                 Basis = DomainInputs.workBasis
+                                                ListChanged = false
                                                 Items =
                                                     [
                                                         {
@@ -292,6 +293,7 @@ let hostReplyPresentation =
                         Session.Authenticated = true
                         ContractIdentity = String.replicate 64 "0"
                         AntiforgeryToken = Some "SECRET-ANTIFORGERY-VALUE"
+                        SessionName = None
                     }
 
                 let rendered =

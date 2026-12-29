@@ -16,6 +16,7 @@ export const ComboBox = ({
   onChange,
   onSelect,
   disabled,
+  readOnly = false,
   compact = false,
   fieldName,
   inputName,
@@ -31,6 +32,7 @@ export const ComboBox = ({
   onChange: (value: string) => void;
   onSelect: (value: string) => void;
   disabled?: boolean | undefined;
+  readOnly?: boolean;
   compact?: boolean;
   fieldName?: string | undefined;
   inputName?: string | undefined;
@@ -47,6 +49,7 @@ export const ComboBox = ({
     allowsCustomValue
     menuTrigger="focus"
     isDisabled={disabled ?? false}
+    isReadOnly={readOnly}
     isInvalid={invalid}
     onChange={(key) => {
       if (key !== null) {

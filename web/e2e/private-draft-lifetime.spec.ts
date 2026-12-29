@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { openCase, startAct } from "./case-workflow";
 import { expect, test } from "./fixtures";
+import { currentCase } from "./localization-correction-workflow";
+import { applyPeople } from "./people-setup";
 import { authenticateSteward, openAuthenticated } from "./session-helpers";
 import { fillNamedField } from "./typed-entry";
 import { configureRole, prepareRoleFixture, setGrant } from "./narrow-role-fixture";
+import { operationId } from "../src/operation/operationId";
 import { referencePath } from "../src/routing/routes";
 
-test("an authored draft survives suspension with its earlier review masked @engine", async ({
+test("an authored draft stays through a suspension and its review is asked for again @engine", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -47,28 +50,28 @@ test("an authored draft survives suspension with its earlier review masked @engi
       window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })),
     );
     await expect(page.locator("body")).not.toContainText(fact);
-    await expect(page.locator(".operation-form")).toHaveCount(0);
+    await expect(editor).toHaveValue(authored);
+
+    // The held review was prepared before the suspension. Only a review asked for afterwards counts.
+    const asked = page.waitForResponse(
+      (response) => response.url().endsWith("/api/operation.preview") && response.ok(),
+    );
+    release.resolve();
+    await served.promise;
+    // The step stays, without its facts, and cannot be confirmed.
+    const confirm = dialog.locator("button[data-confirm-operation]");
+    await expect(confirm).toHaveAttribute("aria-disabled", "true");
+    await expect(dialog).not.toContainText(authored);
+    await expect(page.locator("body")).not.toContainText(fact);
     await page.evaluate(() =>
       window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
     );
-
-    release.resolve();
-    await served.promise;
     await expect(page.locator(".case-workspace")).toContainText(fact);
-    const reload = dialog.getByRole("button", { name: "Reload current case" });
-    await editor.or(reload).waitFor({ state: "visible" });
-    if (await reload.isVisible()) {
-      await reload.press("Enter");
-    }
+    await asked;
+    await expect(confirm).toBeEnabled();
+    await expect(dialog).toContainText(authored);
+    await dialog.getByRole("button", { name: "Return to editing", exact: true }).press("Enter");
     await expect(editor).toHaveValue(authored);
-    await expect(dialog.locator("button[data-confirm-operation]")).toHaveCount(0);
-
-    const fresh = page.waitForResponse((response) =>
-      response.url().endsWith("/api/operation.preview"),
-    );
-    await dialog.getByRole("button", { name: "Review changes", exact: true }).press("Enter");
-    expect((await fresh).ok()).toBe(true);
-    await expect(dialog.locator("button[data-confirm-operation]")).toBeVisible();
   } finally {
     release.resolve();
   }
@@ -114,6 +117,82 @@ test("revoking and restoring case-scoped access masks and restores the same draf
     revoked = false;
     await page.bringToFront();
     await expect(editor).toHaveValue(draft, { timeout: 22_000 });
+  } finally {
+    await context.close();
+    try {
+      if (revoked) {
+        await setGrant(owner, fixture, "CASE_HANDLER", true, true);
+      }
+      await restore?.();
+    } finally {
+      if (anchor) {
+        await setGrant(owner, otherCase, "CASE_READER", true, false);
+      }
+    }
+  }
+});
+
+test("a change made to the edited field while access was revoked is not saved over unnoticed", async ({
+  page: owner,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  if (baseURL === undefined) {
+    throw Error("Expected the published workspace origin.");
+  }
+  const fixture = await prepareRoleFixture(owner);
+  const otherCase = { ...fixture, reference: fixture.unrelated };
+  const cookies = await authenticateSteward(browser, baseURL);
+  const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
+  let restore: (() => Promise<void>) | undefined;
+  let anchor = false;
+  let revoked = false;
+  try {
+    await setGrant(owner, otherCase, "CASE_READER", true, true);
+    anchor = true;
+    await configureRole(owner, fixture, "CASE_HANDLER", true, (cleanup) => {
+      restore = cleanup;
+    });
+    const page = await context.newPage();
+    await openAuthenticated(page, "Cases", cookies);
+    await page.goto(referencePath(fixture.reference));
+    await startAct(page, "case.amendRegistration", "en");
+    const editor = page
+      .getByRole("dialog")
+      .getByRole("textbox", { name: "Policy number", exact: true });
+    const draft = "Case-scoped private draft";
+    await editor.fill(draft);
+    await setGrant(owner, fixture, "CASE_HANDLER", true, false);
+    revoked = true;
+    await page.bringToFront();
+    await expect(page.locator(".operation-form")).toHaveCount(0, { timeout: 22_000 });
+    await expect(page.getByRole("button", { name: "Review changes", exact: true })).toHaveCount(0);
+    const { caseId, revision } = await currentCase(owner, fixture.reference);
+    await applyPeople(owner, {
+      operationId: operationId(),
+      task: "case.amendRegistration",
+      binding: { kind: "CASE", target: { kind: "ID", caseId }, expectedRevision: revision },
+      inputs: { "field:policyNumber": "Colleague's policy number" },
+    });
+    await setGrant(owner, fixture, "CASE_HANDLER", true, true);
+    revoked = false;
+    await page.bringToFront();
+    await expect(editor).toHaveValue(draft, { timeout: 22_000 });
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("This case changed after you opened the form.")).toBeVisible();
+    const executes: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/operation.execute")) {
+        executes.push(request.url());
+      }
+    });
+    await dialog.getByRole("button", { name: "Review changes", exact: true }).click();
+    // The server refuses the old revision, so the person sees both values before anything is saved.
+    const row = dialog.getByRole("row").filter({ hasText: "Policy number" });
+    await expect(row).toContainText("Colleague's policy number");
+    await expect(row).toContainText(draft);
+    expect(executes).toEqual([]);
   } finally {
     await context.close();
     try {

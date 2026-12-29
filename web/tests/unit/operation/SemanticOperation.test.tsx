@@ -192,6 +192,7 @@ const fixture = (lost = false, putFails = false, panel = false) => {
       subject: "CASE",
       kind: "case.close",
       current,
+      observedCase: current,
       credential: "csrf",
       contextEpoch: 1,
       recoveryScope: scope,

@@ -39,7 +39,6 @@ import { actorRefInput } from "../tests/support/inputs";
 import { contrastRatio } from "../tests/support/themeContrast";
 import {
   settledWorkspaceHeader,
-  settleOpenedDialog,
   startPeopleCreation,
   chooseOption,
   settlePopupTriggerScroll,
@@ -748,9 +747,9 @@ test("renders core view ordering, counts and row semantics without reconstructin
   await expect(page.getByRole("button", { name: "Find a case", exact: true })).toBeVisible();
   expect(requests).toEqual([
     {
+      traversal: "KEEP_POSITION",
       limit: 50,
       view: "NEEDS_ATTENTION",
-      consistentSnapshot: true,
     },
   ]);
   await expectAccessible(page);
@@ -965,14 +964,14 @@ test("reminder views keep URL state and leave implicit state predicates to the c
     {
       view: "COMPLETED",
       text: "literal",
+      traversal: "KEEP_POSITION",
       limit: 50,
-      consistentSnapshot: true,
     },
     {
       view: "PENDING",
       text: "literal",
+      traversal: "KEEP_POSITION",
       limit: 50,
-      consistentSnapshot: true,
     },
   ]);
   await expect(filter).toHaveValue("unsubmitted filter");
@@ -1540,6 +1539,27 @@ test("same-requester access loss keeps only the operation identity for authorize
           },
     });
   });
+  // Registering an Owner needs an approval. The window for it comes back at once, as after a sign-in.
+  const approvals: string[] = [];
+  await page.route("**/api/approval.start", (route) => {
+    const { request } = route.request().postDataJSON() as RequestByEndpoint["approval.start"];
+    if (request.kind !== "CHANGE") {
+      throw new Error("Expected an approval of the reviewed change.");
+    }
+    const { operationId } = request.submission;
+    approvals.push(operationId);
+    return route.fulfill({
+      json: {
+        outcome: {
+          kind: "SUCCEEDED",
+          data: {
+            location: new URL(`/approval-ended.html#${operationId}`, page.url()).href,
+          },
+          view: { regions: [] },
+        },
+      },
+    });
+  });
   await page.route("**/api/operation.execute", (route) => {
     const input: unknown = route.request().postDataJSON();
     const body = route.request().postData();
@@ -1591,6 +1611,7 @@ test("same-requester access loss keeps only the operation identity for authorize
   ).toBeVisible();
   expect(bytes).toHaveLength(1);
   const original = JSON.parse(bytes[0]!) as RequestByEndpoint["operation.execute"];
+  expect(approvals).toEqual([original.operationId]);
   hasAccess = false;
   await page.evaluate(() => {
     window.dispatchEvent(new Event("focus"));
@@ -2779,8 +2800,8 @@ test("People uses core roles and state without row reads and forwards known-zero
   await expect.poll(() => summaryInputs.length).toBe(1);
   expect(listInputs).toEqual([
     {
+      traversal: "KEEP_POSITION",
       limit: 50,
-      consistentSnapshot: true,
       view: "ALL",
       status: ["OPENED"],
       lifecycle: ["ACTIVE"],
@@ -2866,7 +2887,6 @@ for (const [language, displayLocale, dismiss, separator] of [
     expect((await field.locator('[data-type="literal"]').allTextContents()).join("")).toContain(
       separator,
     );
-    await settleOpenedDialog(page.getByRole("dialog"));
     await field.locator("..").locator("button[aria-label]").last().click();
     const calendar = page.locator(".calendar-popover");
     await expect(calendar).toBeVisible();

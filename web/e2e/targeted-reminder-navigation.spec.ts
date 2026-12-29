@@ -3,7 +3,7 @@ import type { RequestByEndpoint } from "@contracts/client";
 import { operationId } from "../src/operation/operationId";
 import { applyPeople } from "./people-setup";
 import { deliveredViewCount, reminderRows } from "./work-workflow";
-import { expect, test, type Page, type Response } from "./fixtures";
+import { expect, test, type Locator, type Page, type Response } from "./fixtures";
 import { openAuthenticated } from "./session-helpers";
 import { openCase } from "./case-workflow";
 import { selectLanguage } from "./localization-support";
@@ -28,6 +28,7 @@ test("discovers a case reminder queue, retains visible context through filters a
     target: { kind: "REFERENCE", caseReference: reference },
     state: "ANY",
     includeInactive: true,
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   await expect(page.getByRole("heading", { name: "Reminders", exact: true })).toBeVisible();
@@ -57,6 +58,7 @@ test("discovers a case reminder queue, retains visible context through filters a
     text: "synthetic targeted action",
     state: "ANY",
     includeInactive: true,
+    traversal: "KEEP_POSITION",
     limit: 50,
   };
   expect((await searched).request().postDataJSON()).toEqual(selected);
@@ -73,6 +75,7 @@ test("discovers a case reminder queue, retains visible context through filters a
     text: "synthetic targeted action",
     state: "ANY",
     includeInactive: true,
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   await expect(page.getByText(reference, { exact: true })).toHaveCount(0);
@@ -103,7 +106,7 @@ test("successive foreground events obtain fresh reminder queue results @engine",
     { path: "/api/context", input: {} },
     {
       path: "/api/reminder.list",
-      input: { view: "PENDING", text: filter, limit: 50, consistentSnapshot: true },
+      input: { view: "PENDING", text: filter, traversal: "KEEP_POSITION", limit: 50 },
     },
     { path: "/api/work.views", input: {} },
   ];
@@ -145,7 +148,7 @@ const addQueueReminder = async (page: Page, caseReference: string, action: strin
   });
 };
 
-test("restarts a targeted reminder queue by keyboard after a real continuation refusal", async ({
+test("turns the pages of a targeted reminder queue by keyboard while the register changes", async ({
   page,
 }) => {
   await openAuthenticated(page);
@@ -171,10 +174,23 @@ test("restarts a targeted reminder queue by keyboard after a real continuation r
   const list = queue.locator(".reminder-list");
   const badge = queue.getByRole("tab", { name: /^Pending/u }).locator(".view-count");
   const more = queue.getByRole("button", { name: "More views", exact: true });
-  const load = queue.getByRole("button", { name: "Load more", exact: true });
+  const next = queue.getByRole("button", { name: "Next page", exact: true });
+  const previous = queue.getByRole("button", { name: "Previous page", exact: true });
+  const changed = queue.getByText("This list has changed.");
+  const tabTo = async (control: Locator) => {
+    for (let step = 0; step < 12; step += 1) {
+      await page.keyboard.press("Tab");
+      if (await control.evaluate((element) => element === document.activeElement)) {
+        return;
+      }
+    }
+    await expect(control).toBeFocused();
+  };
   await expect(reminderRows(page)).toHaveCount(1);
   await expect(badge).toHaveText("2");
-  await expect(load).toBeVisible();
+  await expect(next).toBeEnabled();
+  await expect(previous).toBeDisabled();
+  await expect(reminderRows(page)).toContainText("Pagination first");
 
   await applyPeople(page, {
     operationId: operationId(),
@@ -186,41 +202,55 @@ test("restarts a targeted reminder queue by keyboard after a real continuation r
     },
     inputs: { "field:outcome": "OTHER" },
   });
-  const continuation = reminderResponse(page);
-  await load.focus();
+  // A change elsewhere in the register does not end the way through this list.
+  const continued = reminderResponse(page);
+  await next.focus();
   await page.keyboard.press("Enter");
-  const refused = await continuation;
-  expect(refused.request().postDataJSON()).toHaveProperty("cursor");
-  expect(await refused.json()).toMatchObject({
-    outcome: {
-      kind: "REJECTED",
-      rejection: { advice: { message: { messageId: "diagnostic.TRAVERSAL_CHANGED" } } },
-    },
-  });
-  const alert = list.getByRole("alert");
-  await expect(alert).toContainText("The results changed. Start again from the first page.");
-  await expect(reminderRows(page)).toHaveCount(0);
-  await expect(badge).toHaveText("");
+  const second = await continued;
+  expect(second.request().postDataJSON()).toMatchObject({ target, traversal: "KEEP_POSITION" });
+  expect(second.request().postDataJSON()).toHaveProperty("cursor");
+  await expect(reminderRows(page)).toContainText("Pagination second");
+  await expect(reminderRows(page)).toHaveCount(1);
+  await expect(queue.getByText("Page 2", { exact: true })).toBeVisible();
+  await expect(badge).toHaveText("2");
+  await expect(list).toBeFocused();
+  await expect(next).toBeDisabled();
+  await expect(changed).toHaveCount(0);
   await expect(more).toBeVisible();
+
+  // A change in the list itself is said quietly, and the person stays on the page.
+  await addQueueReminder(page, caseReference, "Pagination third");
+  await queue.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(changed).toBeVisible();
+  await expect(badge).toHaveText("3");
+  await expect(queue.getByText("Page 2", { exact: true })).toBeVisible();
+  await expect(reminderRows(page)).toContainText("Pagination second");
+  await list.focus();
+  await tabTo(queue.getByRole("button", { name: "First page", exact: true }));
+  await page.keyboard.press("Enter");
+  await expect(queue.getByText("Page 1", { exact: true })).toBeVisible();
+  await expect(reminderRows(page)).toContainText("Pagination first");
+  await expect(changed).toHaveCount(0);
   await expect(list).toBeFocused();
 
-  const retry = alert.getByRole("button", { name: "Try again", exact: true });
-  await page.keyboard.press("Tab");
-  await expect(retry).toBeFocused();
-  const restarted = reminderResponse(page);
-  await page.keyboard.press("Enter");
-  const fresh = await restarted;
-  const input = fresh.request().postDataJSON() as unknown;
-  expect(input).toMatchObject({ target, view: "PENDING", consistentSnapshot: true });
-  expect(input).not.toHaveProperty("cursor");
-  expect(await fresh.json()).toMatchObject({ outcome: { kind: "SUCCEEDED" } });
-  await expect(alert).toHaveCount(0);
-  await expect(reminderRows(page)).toHaveCount(1);
-  await expect(badge).toHaveText("2");
-  await expect(list).toBeFocused();
-  await load.click();
-  await expect(reminderRows(page)).toHaveCount(2);
-  await expect(badge).toHaveText("2");
+  // A place that the server refuses ends at the first page, with the reason.
+  await page.unroute("**/api/reminder.list");
+  await page.route("**/api/reminder.list", async (route) => {
+    const body = route.request().postDataJSON() as RequestByEndpoint["reminder.list"];
+    await route.continue({
+      postData: JSON.stringify(
+        body.cursor === undefined ? { ...body, limit: 1 } : { ...body, cursor: "bad!" },
+      ),
+    });
+  });
+  await next.click();
+  await expect(
+    queue.getByText("Your place in this list is no longer valid. This is the first page.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(reminderRows(page)).toContainText("Pagination first");
+  await expect(list.getByRole("alert")).toHaveCount(0);
 });
 
 const openRateLimitedQueue = async (page: Page, area: "case" | "reminder", title: string) => {
@@ -276,17 +306,18 @@ const openRateLimitedQueue = async (page: Page, area: "case" | "reminder", title
   await refresh.focus();
   await page.keyboard.press("Enter");
   expect((await limited).status()).toBe(429);
-  await expect(row).toHaveCount(0);
+  // The earlier answer still stands. It leaves at its own deadline.
+  await expect(footer.getByRole("status")).toHaveText("Couldn’t refresh");
+  // The request went out once more, unchanged, before the refresh was given up.
   expect(refusedBodies).toHaveLength(2);
   expect(refusedBodies[0]).not.toBeNull();
   expect(refusedBodies[1]).toEqual(refusedBodies[0]);
-  await expect(badge).toHaveText("");
-  await expect(footer.locator("time")).toHaveCount(0);
-  await expect(footer.getByRole("status")).toHaveText("Couldn’t refresh");
+  await expect(row).toHaveCount(1);
+  await expect(footer.locator("time")).toHaveCount(1);
   const retry = footer.getByRole("button", { name: "Retry", exact: true });
   await expect(retry).toBeFocused();
 
-  const recovery = async () => {
+  const recovery = async (focused: Locator) => {
     const restarted = response();
     await page.keyboard.press("Enter");
     const fresh = await restarted;
@@ -298,68 +329,44 @@ const openRateLimitedQueue = async (page: Page, area: "case" | "reminder", title
     await expect(badge).toHaveText(await delivered(Promise.resolve(fresh)));
     await expect(footer.getByRole("status")).toHaveCount(0);
     await expect(queue.getByRole("alert")).toHaveCount(0);
-    await expect(anchor).toBeFocused();
+    await expect(focused).toBeFocused();
   };
-  return { anchor, badge, footer, path, queue, recovery, retry, row, selection };
+  return { anchor, badge, footer, path, queue, recovery, refresh, retry, row, selection };
 };
 
 for (const area of ["case", "reminder"] as const) {
-  test(`${area} queue masks old rows after a rate-limited refresh and retries with the real server`, async ({
+  test(`${area} queue keeps its rows after a rate-limited refresh and retries with the real server`, async ({
     page,
   }) => {
-    const { recovery } = await openRateLimitedQueue(page, area, `Refresh retry ${area}`);
-    await recovery();
+    const { recovery, refresh } = await openRateLimitedQueue(page, area, `Refresh retry ${area}`);
+    await recovery(refresh);
   });
 
-  test(`${area} queue signals a pending retry and recovers by keyboard after transport failure`, async ({
+  test(`${area} queue removes its rows at the deadline when retries fail, and recovers by keyboard`, async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     const { anchor, badge, footer, path, queue, recovery, retry, row } = await openRateLimitedQueue(
       page,
       area,
       `Interrupted retry ${area}`,
     );
-    const held = Promise.withResolvers<void>();
-    const interrupt = Promise.withResolvers<void>();
     const route = `**${path}`;
-    let requests = 0;
-    await page.route(route, async (pending) => {
-      requests += 1;
-      held.resolve();
-      await interrupt.promise;
-      await pending.abort("failed");
-    });
+    await page.route(route, (pending) => pending.abort("failed"));
+    const failed = page.waitForRequest(route);
+    await page.keyboard.press("Enter");
+    await failed;
+    await expect(footer.getByRole("status")).toHaveText("Couldn’t refresh");
+    await expect(retry).toBeFocused();
+    await expect(row).toHaveCount(1);
 
-    try {
-      await page.keyboard.press("Enter");
-      await held.promise;
-      const loadingText = area === "case" ? "Loading cases…" : "Loading…";
-      await expect(queue.getByRole("status").filter({ hasText: loadingText })).toBeVisible();
-      await expect(retry).toHaveCount(0);
-      await expect(footer.getByRole("status")).toHaveCount(0);
-      await expect(row).toHaveCount(0);
-      await expect(badge).toHaveText("…");
-      await expect(anchor).toBeFocused();
-
-      await page.keyboard.press("Enter");
-      const retained =
-        area === "case" ? anchor : queue.getByRole("searchbox", { name: "Filter this view" });
-      await retained.focus();
-      interrupt.resolve();
-      const alert = queue.getByRole("alert");
-      const firstPage = alert.getByRole("button", { name: "Try again", exact: true });
-      await expect(firstPage).toBeEnabled();
-      await expect(retained).toBeFocused();
-      await expect(row).toHaveCount(0);
-      await expect(badge).toHaveText("");
-      expect(requests).toBe(1);
-
-      await page.unroute(route);
-      await firstPage.focus();
-      await recovery();
-    } finally {
-      interrupt.resolve();
-    }
+    await expect(row).toHaveCount(0, { timeout: 20_000 });
+    const again = queue.getByRole("alert").getByRole("button", { name: "Try again", exact: true });
+    await expect(again).toBeEnabled();
+    await expect(badge).toHaveText("");
+    await page.unroute(route);
+    await again.focus();
+    await recovery(anchor);
   });
 
   test(`${area} queue drops a delayed old retry when the user switches tabs`, async ({ page }) => {

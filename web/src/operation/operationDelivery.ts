@@ -35,6 +35,7 @@ export const deliveryCompleting = (
     sameRequest(phase.effect, identity)
   );
 };
+/** Back to editing, except for a command that was sent: only its answer or a lookup settles it. */
 export const invalidateDelivery = (delivery: OperationDelivery): OperationDelivery => {
   const { phase } = delivery;
   if (phase.kind === "SUBMITTING" || phase.kind === "RECORDED") {
@@ -49,6 +50,4 @@ export const invalidateDelivery = (delivery: OperationDelivery): OperationDelive
   };
 };
 export const deliveryStatus = (notice: Notice): OperationDelivery["notice"] =>
-  notice.kind === "local" || notice.kind === "pending" || notice.kind === "accepted"
-    ? notice
-    : null;
+  notice.kind === "local" || notice.kind === "accepted" ? notice : null;

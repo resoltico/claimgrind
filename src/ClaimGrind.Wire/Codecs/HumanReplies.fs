@@ -72,19 +72,6 @@ module HumanReplies =
                         ReminderState.token state
                     ))
                     message.Arguments
-            | Refusal.OperationClockUnavailable(cutoff, observed) ->
-                Map.ofList
-                    [
-                        "expiredBefore",
-                        PresentedValue.Text(ClaimGrind.ValueFormat.CutoffInstant.format cutoff)
-                        "observedAt", PresentedValue.Instant observed
-                    ]
-            | Refusal.OperationIdOutOfWindow(issued, observed) ->
-                Map.ofList
-                    [
-                        "issuedAt", PresentedValue.Instant issued
-                        "observedAt", PresentedValue.Instant observed
-                    ]
             | _ -> message.Arguments
 
         {

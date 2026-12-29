@@ -346,14 +346,14 @@ type Stub() =
                             task {
                                 let! reply =
                                     match context with
-                                    | None ->
+                                    | RouteRequester.Unproven ->
                                         Task.FromResult(
                                             ResponseExamples.unavailable
                                                 representation
                                                 endpoint
                                                 input
                                         )
-                                    | Some _ ->
+                                    | RouteRequester.Proven _ ->
                                         inputs.Add(EndpointValues.input endpoint input)
 
                                         this.Invoke

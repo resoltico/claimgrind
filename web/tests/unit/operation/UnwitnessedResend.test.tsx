@@ -1,4 +1,6 @@
+import { EndpointCache } from "../../../src/hooks/endpointCache";
 import { afterEach, expect, it, vi } from "vitest";
+import { createOwnSends } from "../../../src/recovery/ownSends";
 import { runOperationEffect } from "../../../src/operation/operationEffects";
 import type { RecoveryRecord } from "../../../src/protocol/recoveryJournal";
 import { prepareRequest } from "../../../src/protocol/preparedRequest";
@@ -43,9 +45,10 @@ it.each([
     const remove = vi.fn().mockResolvedValue(undefined);
     const attempts = new Map<string, RecoveryRecord>();
 
-    const decision = await runOperationEffect(
+    const { answer: decision } = await runOperationEffect(
       {
         kind: "EXECUTE",
+        sentBefore: false,
         identity: {
           owner: { ...scope, sessionEpoch: 0 },
           id: attemptId,
@@ -68,9 +71,12 @@ it.each([
         journal: { list: () => Promise.resolve([]), put, remove },
         attempts,
         reads: new Map(),
+        asking: () => new EndpointCache().asking(),
+        approving: () => undefined,
         transfers: new Map([[attemptId, new AbortController()]]),
         current: () => true,
         handoff: vi.fn(),
+        beginSend: createOwnSends().begin,
         upload: undefined,
       },
     );

@@ -21,6 +21,7 @@ open ClaimGrind.RecordFormat
 type Command =
     | Initialize of timeZone: string * owner: InitialOwner * skipExisting: bool
     | RecoverOwner of OwnerRecoveryInput
+    | EndAccess of AccessSelector
     | RotateMasterKey of newKeyFile: string
     | RotateEncryptionGeneration of MaintenanceHandle
     | Verify of InstallationCheckpoint option
@@ -39,6 +40,7 @@ type Command =
 type CommandName =
     | Initialize
     | RecoverOwner
+    | EndAccess
     | RotateMasterKey
     | RotateEncryptionGeneration
     | Verify
@@ -90,6 +92,8 @@ module CommandName =
                 CommandArgument.Optional("--owner-name", "NAME")
                 CommandArgument.Optional("--actor-id", "ID")
             ]
+        | CommandName.EndAccess ->
+            [ CommandArgument.Operand "--actor-id ID | --issuer URL --subject SUBJECT" ]
         | CommandName.RotateMasterKey -> [ CommandArgument.Operand "--new-key-file FILE" ]
         | CommandName.RotateEncryptionGeneration ->
             [ CommandArgument.Operand "--pause-generation GENERATION --pause-id PAUSE_ID" ]
@@ -334,6 +338,29 @@ module Inputs =
                         )
                     | Some None -> Error(OperatorProblem OperatorFault.OwnerRecoveryRefused)))
 
+    let private endAccess arguments =
+        match arguments with
+        | [ "--actor-id"; raw ] ->
+            let actor =
+                match Guid.TryParseExact(raw, "D") with
+                | true, value -> ActorId.create value
+                | _ -> None
+
+            match actor with
+            | Some id -> Ok(EndAccess(AccessSelector.Person id))
+            | None -> Error(UsageProblem(UsageError.InvalidValue("--actor-id", raw)))
+        | [ "--issuer"; issuer; "--subject"; subject ] ->
+            PrincipalKey.human issuer subject
+            |> Result.map (AccessSelector.SignInIdentity >> EndAccess)
+            |> Result.mapError (fun _ ->
+                UsageProblem(UsageError.InvalidValue("--issuer/--subject", "")))
+        | _ ->
+            Error(
+                UsageProblem(
+                    UsageError.MissingOperand "--actor-id ID | --issuer URL --subject SUBJECT"
+                )
+            )
+
     let private verify arguments =
         match arguments with
         | [] -> Ok(Verify None)
@@ -434,6 +461,7 @@ module Inputs =
         match name with
         | CommandName.Initialize -> initialize arguments
         | CommandName.RecoverOwner -> recoverOwner arguments
+        | CommandName.EndAccess -> endAccess arguments
         | CommandName.RotateMasterKey ->
             match arguments with
             | [ "--new-key-file"; path ] -> Ok(RotateMasterKey path)

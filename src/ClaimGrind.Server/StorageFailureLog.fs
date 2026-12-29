@@ -1,7 +1,6 @@
 namespace ClaimGrind.Server
 
 open System
-open System.IO
 open System.Text.Json
 open System.Threading
 open ClaimGrind.Application
@@ -22,7 +21,7 @@ module internal StorageFailureLog =
             member _.Dispose() = request.Value <- previous
         }
 
-    let attach (writer: TextWriter) =
+    let attach (log: BoundedLog) =
         ClaimGrind.Application.Runtime.subscribeFailures (fun value ->
             if value.Classification <> FailureClass.Cancelled || not (clientDisconnected ()) then
                 // Closed union tokens and internally generated GUIDs only. Never format exceptions.
@@ -41,7 +40,19 @@ module internal StorageFailureLog =
                             classification = string value.Classification
                         |}
 
-                try
-                    writer.WriteLine line
-                with _ ->
-                    ())
+                let counted (held: HeldLines) =
+                    JsonSerializer.Serialize
+                        {|
+                            kind = "repeatedStorageFailure"
+                            count = held.Count
+                            dependency = string value.Dependency
+                            phase = string value.Phase
+                            classification = string value.Classification
+                        |}
+
+                log.Write(
+                    LineGroup.Failure,
+                    struct (value.Dependency, value.Phase, value.Classification),
+                    line,
+                    counted
+                ))

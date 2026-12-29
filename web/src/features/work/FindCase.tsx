@@ -1,14 +1,20 @@
 import { TextField, TextInput } from "../../ui/TextField";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { Autocomplete } from "react-aria-components/Autocomplete";
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
-import type { CaseSummary, ExactCaseReference, PresentedScalar_STATE } from "@contracts/client";
-import { apiEndpoints, requestEndpoint, resultNotice } from "../../api/service";
+import type {
+  CaseSummary,
+  ExactCaseReference,
+  PresentedScalar_STATE,
+  ResponseFor,
+} from "@contracts/client";
+import { apiEndpoints, readerNotice, type ApiResult } from "../../api/service";
 import { useDisplayGeneration, useEndpointCache } from "../../hooks/EndpointProvider";
+import { useAskForData, useKeptAnswer } from "../../hooks/usePrivateAnswer";
 import { useSessionContext } from "../../session/SessionContext";
 import { usePresentation } from "../../presentation/context";
 import { NoticeView } from "../../presentation/Message";
-import type { Notice } from "../../protocol/notices";
+import type { OpenNotice } from "../../protocol/notices";
 import { casePath } from "../../routing/routes";
 import { navigate } from "../../routing/navigation";
 import { worklistPath } from "../../routing/worklistQuery";
@@ -52,6 +58,10 @@ const FindStatus = ({ empty, wrongDigits }: { empty: boolean; wrongDigits: boole
   );
 };
 
+const foundCases = (result: ApiResult<ResponseFor<typeof apiEndpoints.caseList, "DATA">>) =>
+  result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED"
+    ? result.value.outcome.data
+    : null;
 const FindControl = ({
   close,
   returnFocusId,
@@ -67,19 +77,23 @@ const FindControl = ({
   const cache = useEndpointCache()!;
   const display = useDisplayGeneration();
   const [query, setQuery] = useState({ value: "", attempt: 0 });
-  const [suggestions, setSuggestions] = useState<{
-    display: number;
+  const askForData = useAskForData();
+  const {
+    value: suggestions,
+    keep: keepSuggestions,
+    drop: dropSuggestions,
+  } = useKeptAnswer<{
     rows: ReadonlyArray<Suggestion>;
     exact: ExactCaseReference | null;
     wrongReferenceCheckDigits: boolean;
-  } | null>(null);
-  const results =
-    suggestions?.display === display && cache.admitsDisplay(display) ? suggestions.rows : [];
-  const [notice, setNotice] = useState<Notice | null>(null);
+  }>();
+  const results = suggestions?.rows ?? [];
+  const [notice, setNotice] = useState<OpenNotice | null>(null);
   const [suggestionFailed, setSuggestionFailed] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const suggestionRequest = useRef<AbortController | null>(null);
-  const exactRequest = useRef<AbortController | null>(null);
+  // A search that was asked for goes on through a mask, and asks again once access is granted.
+  const [exact, setExact] = useState<{ text: string; credential: string } | null>(null);
   const flight = useRef<Promise<void>>(Promise.resolve());
   const search = query.value;
   const suggestionsId = `${titleId}-suggestions`;
@@ -98,23 +112,23 @@ const FindControl = ({
         if (request.signal.aborted) {
           return;
         }
-        const result = await requestEndpoint(
+        const answer = await askForData(
           apiEndpoints.caseList,
-          credential,
           { view: "ALL", text, limit: 8 },
           request.signal,
-          undefined,
-          "DATA",
         );
         if (!request.signal.aborted && cache.admitsDisplay(display)) {
-          if (result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED") {
-            const { items, exactReference, wrongReferenceCheckDigits } = result.value.outcome.data;
-            setSuggestions({
-              display,
-              rows: suggestionsFrom(items),
-              exact: exactReference,
-              wrongReferenceCheckDigits,
-            });
+          if (answer.read((result) => foundCases(result) !== null)) {
+            keepSuggestions(
+              answer.derive((result) => {
+                const { items, exactReference, wrongReferenceCheckDigits } = foundCases(result)!;
+                return {
+                  rows: suggestionsFrom(items),
+                  exact: exactReference,
+                  wrongReferenceCheckDigits,
+                };
+              }),
+            );
           } else {
             setSuggestionFailed(true);
           }
@@ -125,7 +139,7 @@ const FindControl = ({
       window.clearTimeout(timer);
       request.abort();
     };
-  }, [query, credential, cache, display]);
+  }, [query, credential, cache, display, askForData, keepSuggestions]);
 
   useEffect(() => {
     field.current?.focus();
@@ -138,49 +152,57 @@ const FindControl = ({
   const openObservation = (match: ExactCaseReference | null) => {
     open(match === null ? worklistPath({ view: "ALL", text: search }) : casePath(match.caseId));
   };
-  const exactOrFilter = async () => {
+  const exactOrFilter = () => {
     if (search.trim() === "" || credential === null || !cache.admitsDisplay(display)) {
       return;
     }
-    if (suggestions?.display === display) {
+    if (suggestions !== null) {
       openObservation(suggestions.exact);
       return;
     }
     suggestionRequest.current?.abort();
-    exactRequest.current?.abort();
-    const exact = new AbortController();
-    exactRequest.current = exact;
-    const current = () => !exact.signal.aborted && cache.admitsDisplay(display);
-    await flight.current;
-    if (!current()) {
-      return;
-    }
-    const result = await requestEndpoint(
-      apiEndpoints.caseList,
-      credential,
-      { view: "ALL", text: search.trim(), limit: 8 },
-      exact.signal,
-      undefined,
-      "DATA",
-    );
-    if (!current()) {
-      return;
-    }
-    if (result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED") {
-      openObservation(result.value.outcome.data.exactReference);
-    } else {
-      setNotice(resultNotice(result));
-    }
+    setExact({ text: search.trim(), credential });
   };
-
-  useLayoutEffect(() => {
-    if (credential === null || !cache.admitsDisplay(display)) {
+  const settleExact = useEffectEvent(
+    (answer: Awaited<ReturnType<typeof askForData<typeof apiEndpoints.caseList>>>) => {
+      setExact(null);
+      if (answer.read((result) => foundCases(result) !== null)) {
+        openObservation(answer.read((result) => foundCases(result)?.exactReference ?? null));
+      } else {
+        setNotice(answer.read((result) => readerNotice(apiEndpoints.caseList, result)));
+      }
+    },
+  );
+  useEffect(() => {
+    if (exact === null || exact.credential !== credential || !cache.admitsDisplay(display)) {
       return;
     }
+    const request = new AbortController();
+    void (async () => {
+      await flight.current;
+      if (request.signal.aborted) {
+        return;
+      }
+      const answer = await askForData(
+        apiEndpoints.caseList,
+        { view: "ALL", text: exact.text, limit: 8 },
+        request.signal,
+      );
+      if (!request.signal.aborted && cache.admitsDisplay(display)) {
+        settleExact(answer);
+      }
+    })();
     return () => {
-      exactRequest.current?.abort();
+      request.abort();
     };
-  }, [cache, credential, display]);
+  }, [exact, credential, cache, display, askForData]);
+  useLayoutEffect(
+    () =>
+      cache.subscribeRefusal(() => {
+        setExact(null);
+      }),
+    [cache],
+  );
 
   return (
     <div className="find-control">
@@ -188,11 +210,11 @@ const FindControl = ({
         inputValue={query.value}
         onInputChange={(value) => {
           suggestionRequest.current?.abort();
-          exactRequest.current?.abort();
+          setExact(null);
           setQuery({ value, attempt: 0 });
           setNotice(null);
           setSuggestionFailed(false);
-          setSuggestions(null);
+          dropSuggestions();
         }}
       >
         <TextField aria-labelledby={titleId}>
@@ -218,7 +240,7 @@ const FindControl = ({
               ) {
                 event.preventDefault();
                 event.stopPropagation();
-                void exactOrFilter();
+                exactOrFilter();
               }
             }}
           />
@@ -254,12 +276,12 @@ const FindControl = ({
           )}
         </ListBox>
       </Autocomplete>
-      {suggestions?.display === display && cache.admitsDisplay(display) ? (
+      {suggestions === null ? null : (
         <FindStatus
           empty={results.length === 0}
           wrongDigits={suggestions.wrongReferenceCheckDigits}
         />
-      ) : null}
+      )}
       {suggestionFailed ? (
         <Button
           variant="quiet"

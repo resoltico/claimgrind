@@ -67,6 +67,10 @@ let private qualify
                 ClientSecret = text "webClientSecret"
                 ApiAudience = text "apiAudience"
                 CliClientId = text "publicClientId"
+                CliApprovalClientId = text "approvalClientId"
+                WebApprovalClientId = text "webApprovalClientId"
+                WebApprovalClientSecret = text "webApprovalClientSecret"
+                AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
                 ServiceClientIds = set [ text "serviceClientId"; text "secondServiceClientId" ]
             }
 
@@ -76,9 +80,22 @@ let private qualify
         handler.UseCookies <- true
         use identity = new HttpClient(handler, Timeout = TimeSpan.FromSeconds 30.)
         stage "create Application fixture"
-        use! core = OidcCoreFixture.create configuration.Issuer.AbsoluteUri
+
+        use! core =
+            OidcCoreFixture.createFor configuration.Issuer.AbsoluteUri IdentityRealm.ownerSubject
+
         stage "construct authenticated host"
-        use host = new OidcHostFixture.Host(configuration, server.Root, core.Actor, stage)
+
+        use host =
+            new OidcHostFixture.Host(
+                configuration,
+                server.Root,
+                core.Actor,
+                stage,
+                installation = core.InstallationId,
+                sessions = core.Sessions
+            )
+
         stage "PKCE browser"
 
         let! cookies = login host.Client identity credentials.RootElement stage
@@ -96,6 +113,29 @@ let private qualify
         let! repeated = login host.Client identity credentials.RootElement stage
         Expect.isNonEmpty repeated "The same browser signs in again with its credentials"
 
+        let owes user expected =
+            task {
+                use handler = AuthMiddleware.syntheticTrustHandler server.Root
+                handler.UseCookies <- true
+                use owing = new HttpClient(handler, Timeout = TimeSpan.FromSeconds 30.)
+
+                let! answer =
+                    passOverOwedAction
+                        host.Client
+                        owing
+                        (credentials.RootElement.GetProperty("users")[user])
+
+                Expect.equal
+                    answer
+                    expected
+                    "A password alone does not get past what the provider still asks for"
+            }
+
+        stage "enrolment passed over"
+        do! owes 1 AsksForSecondFactor
+        stage "new password passed over"
+        do! owes 2 AsksForNewPassword
+
         let! status = bearerRequest host.Client idToken
         Expect.equal status 401 "An ID token is not API access"
         stage "bearer controls"
@@ -111,6 +151,51 @@ let private qualify
                 credentials.RootElement
                 cookies
                 core.CaseId
+
+        stage "approval"
+        // Not the browser of the sign-ins above: its cookies are this person's own.
+        use approving = AuthMiddleware.syntheticTrustHandler server.Root
+        approving.UseCookies <- true
+        use browser = new HttpClient(approving, Timeout = TimeSpan.FromSeconds 30.)
+
+        do!
+            OidcLiveApproval.qualify
+                configuration.Issuer.AbsoluteUri
+                browser
+                host.Client
+                credentials.RootElement
+                core
+                (ClaimGrind.Domain.PrincipalKey.human
+                    configuration.Issuer.AbsoluteUri
+                    IdentityRealm.ownerSubject
+                 |> Result.defaultWith (string >> invalidOp))
+
+        stage "approval of the disclosure trail"
+
+        do!
+            OidcLiveApproval.qualifyTrail
+                configuration.Issuer.AbsoluteUri
+                browser
+                host.Client
+                credentials.RootElement
+                core
+                (ClaimGrind.Domain.PrincipalKey.human
+                    configuration.Issuer.AbsoluteUri
+                    IdentityRealm.ownerSubject
+                 |> Result.defaultWith (string >> invalidOp))
+
+        stage "approval in the browser"
+        // The first session is as old as the installation, too early to prove anything to it.
+        let! session = login host.Client browser credentials.RootElement ignore
+
+        do!
+            OidcLiveApproval.qualifyBrowser
+                configuration.Issuer.AbsoluteUri
+                browser
+                host.Client
+                credentials.RootElement
+                session
+                core
 
         stage "CLI client credentials"
         do! CliIdentityClient.qualify server host.Client core.InstallationId core.CaseId stage token
@@ -138,7 +223,12 @@ let private liveIdentity () =
                 new IdentityServer.Identity(
                     "https://localhost:5443",
                     15,
-                    IdentityRealm.browserAccounts
+                    (IdentityRealm.browserAccounts
+                     |> List.map (fun account ->
+                         { account with
+                             Subject = Some IdentityRealm.ownerSubject
+                         }))
+                    @ [ IdentityRealm.enrollingAccount; IdentityRealm.renewingAccount ]
                 )
             )
 
@@ -179,5 +269,5 @@ let private liveIdentity () =
 [<Tests>]
 let tests =
     testCaseTask
-        "owned Keycloak proves HTTPS, PKCE, bearer refusal controls and key rotation"
+        "owned Keycloak proves HTTPS, PKCE, owed actions, bearer refusal controls and key rotation"
         liveIdentity

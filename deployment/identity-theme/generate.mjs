@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const target = process.argv[2];
@@ -25,9 +25,10 @@ const markSize = tokens.foundation["size-product-mark"].$value;
 mkdirSync(join(target, "resources/css"), { recursive: true });
 mkdirSync(join(target, "resources/img"), { recursive: true });
 copyFileSync(new URL("../../web/public/brand.svg", import.meta.url), join(target, "resources/img/brand.svg"));
-mkdirSync(join(target, "messages"), { recursive: true });
-copyFileSync(new URL("./messages/messages_en.properties", import.meta.url), join(target, "messages/messages_en.properties"));
-copyFileSync(new URL("./theme.properties", import.meta.url), join(target, "theme.properties"));
+cpSync(new URL("./messages", import.meta.url), join(target, "messages"), { recursive: true });
+for (const file of ["theme.properties", "login.ftl"]) {
+  copyFileSync(new URL(file, import.meta.url), join(target, file));
+}
 writeFileSync(
   join(target, "resources/css/claimgrind.css"),
   `:root {
@@ -79,6 +80,9 @@ ${variables("dark")}
   color: var(--cc-text-primary);
   border: 1px solid var(--cc-border-control);
 }
+/* Keycloak keeps a button on one line. In some languages and fonts that is wider than a phone. */
+.pf-v5-c-login .pf-v5-c-button { white-space: normal; }
+.pf-v5-c-login__main { overflow-wrap: anywhere; }
 .pf-v5-c-login__container {
   grid-template-columns: minmax(0, 34rem);
   padding-inline: ${space};
@@ -93,6 +97,9 @@ ${variables("dark")}
   --pf-v5-c-button--m-primary--focus--Color: var(--cc-on-accent-solid);
   --pf-v5-c-button--m-primary--active--Color: var(--cc-on-accent-solid);
 }
+#claimgrind-approval { margin-block-end: ${space}; }
+#claimgrind-passkey { margin-block-end: ${space}; }
+.pf-v5-c-login .pf-v5-c-button.pf-m-secondary { --pf-v5-c-button--m-secondary--Color: var(--cc-accent-text); }
 .pf-v5-c-login a { color: var(--cc-accent-text); }
 .pf-v5-c-login :focus-visible { outline: 2px solid var(--cc-focus-ring); outline-offset: 2px; }
 @media (forced-colors: active) {

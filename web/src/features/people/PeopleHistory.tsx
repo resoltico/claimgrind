@@ -11,7 +11,7 @@ import { NoticeView } from "../../presentation/Message";
 import { navigate } from "../../routing/navigation";
 import { peopleHistoryPath } from "../../routing/routes";
 import { ListFooter } from "../../ui/ListFooter";
-import { ResultPages } from "../../ui/ResultPages";
+import { ResultPage } from "../../ui/ResultPage";
 import { Toolbar } from "../../ui/Toolbar";
 
 const select = (reply: ServiceResponse<typeof apiEndpoints.peopleHistory>) => {
@@ -82,24 +82,14 @@ export const PeopleHistory = ({ actorId }: { actorId: string }) => {
         </p>
       )}
       <h2 className="sr-only">{p.text("ui.timeline.title")}</h2>
-      <ResultPages views={page.views} />
+      <ResultPage page={page.view} />
 
       <ListFooter
         basis={page.page?.basis ?? null}
-        continuation={page.cursor}
-        loading={page.loading}
-        busy={page.refreshBusy}
-        load={(cursor) => {
-          document.getElementById("people-history-title")?.focus({ preventScroll: true });
-          void page.load(cursor);
-        }}
-        refresh={
-          page.page === null || page.message !== null
-            ? () => {
-                void page.load(null);
-              }
-            : page.refresh
-        }
+        moves={page.moves}
+        top="people-history-title"
+        refreshFailed={page.refreshFailed}
+        refresh={page.page === null ? page.retry : page.refresh}
       />
     </Page>
   );

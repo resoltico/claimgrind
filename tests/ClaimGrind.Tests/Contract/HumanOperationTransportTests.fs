@@ -62,8 +62,11 @@ let private exercise endpoint unavailable describe input core =
 
         for representation, frame in [ Representation.Data, data; Representation.Human, human ] do
             let! reply =
-                prepared.Invoke representation (Some services) CancellationToken.None (fun () ->
-                    completed <- completed + 1)
+                prepared.Invoke
+                    representation
+                    (ClaimGrind.Server.RouteRequester.Proven services)
+                    CancellationToken.None
+                    (fun () -> completed <- completed + 1)
 
             Expect.equal invoked completed "One completion for each actual service result"
 
@@ -549,7 +552,7 @@ let tests =
                     let! result =
                         prepared.Invoke
                             Representation.Human
-                            (Some services)
+                            (ClaimGrind.Server.RouteRequester.Proven services)
                             CancellationToken.None
                             (fun () -> completed <- true)
                         |> Async.AwaitTask

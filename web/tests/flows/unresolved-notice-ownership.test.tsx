@@ -1,11 +1,12 @@
-import { absentLookup, pendingLookup } from "../support/operation-lookup.fixtures";
+import { absentLookup, pendingLookup, refusedLookup } from "../support/operation-lookup.fixtures";
 import { RecoveryProvider } from "../../src/recovery/RecoveryContext";
 import userEvent from "@testing-library/user-event";
-import { useEndpointCache } from "../../src/hooks/EndpointProvider";
+import { useDisplayGeneration, useEndpointCache } from "../../src/hooks/EndpointProvider";
+import { leaseClock } from "../support/lease-clock";
 import { navigate } from "../../src/routing/navigation";
 import type { Screen, HumanDocument } from "@contracts/client";
 import { act, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "../support/presentation-test-support";
 import { RequesterContext } from "../../src/hooks/useRequesterContext";
 import { SessionContext } from "../../src/session/SessionContext";
@@ -20,7 +21,7 @@ import {
   recoveryScope,
   clearRecoveryFixtures,
 } from "../support/recovery.fixtures";
-import type { RecoveryJournal } from "../../src/protocol/recoveryJournal";
+import type { RecoveryJournal, RecoveryRecord } from "../../src/protocol/recoveryJournal";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -28,8 +29,10 @@ afterEach(() => {
 });
 const Invalidate = () => {
   const cache = useEndpointCache();
+  const generation = useDisplayGeneration();
   return (
     <button
+      data-generation={generation}
       onClick={() => {
         cache?.invalidate();
       }}
@@ -43,6 +46,8 @@ const view = (
   credential = "token",
   epoch = 0,
   journal: RecoveryJournal = testJournal,
+  /** Whoever the page belongs to. A mask leaves them known while their access is confirmed. */
+  owner = context,
 ) => (
   <SessionContext
     value={{
@@ -56,11 +61,11 @@ const view = (
       <RequesterContext value={context}>
         <RecoveryProvider
           identity={
-            context === null
+            owner === null
               ? null
               : {
-                  actorId: context.subject.actorId,
-                  installationId: context.subject.installationId,
+                  actorId: owner.subject.actorId,
+                  installationId: owner.subject.installationId,
                   credential,
                   sessionEpoch: epoch,
                   serviceOrigin: location.origin,
@@ -429,7 +434,7 @@ it("keeps a known recorded card through cleanup failure and retries identity cle
   expect(execute).not.toHaveBeenCalled();
 });
 
-it.each(["actor", "installation", "epoch", "invalidation"])(
+it.each(["actor", "installation", "epoch"])(
   "clears a disclosed result when %s changes",
   async (change) => {
     await testJournal.put(recoveryRecord());
@@ -439,35 +444,63 @@ it.each(["actor", "installation", "epoch", "invalidation"])(
     await waitFor(async () => {
       expect(await testJournal.list(recoveryScope)).toEqual([]);
     });
-    if (change === "invalidation") {
-      await userEvent.click(screen.getByRole("button", { name: "Refresh authoritative reads" }));
-    } else {
-      rendered.rerender(
-        view(
-          {
-            ...requester,
-            subject: {
-              ...requester.subject,
-              ...(change === "actor" ? { actorId: "20000000-0000-4000-8000-000000000099" } : {}),
-              ...(change === "installation"
-                ? { installationId: "90000000-0000-4000-8000-000000000099" }
-                : {}),
-            },
+    rendered.rerender(
+      view(
+        {
+          ...requester,
+          subject: {
+            ...requester.subject,
+            ...(change === "actor" ? { actorId: "20000000-0000-4000-8000-000000000099" } : {}),
+            ...(change === "installation"
+              ? { installationId: "90000000-0000-4000-8000-000000000099" }
+              : {}),
           },
-          "token",
-          change === "epoch" ? 1 : 0,
-        ),
-      );
-    }
+        },
+        "token",
+        change === "epoch" ? 1 : 0,
+      ),
+    );
     expect(screen.queryByText("CC-9114-03WS-D48B-CH82-28")).toBeNull();
     expect(screen.queryByRole("link", { name: "Open case" })).toBeNull();
   },
 );
 
+it("keeps under a mask that a change was recorded, and reads its receipt again", async () => {
+  const record = recoveryRecord();
+  await testJournal.put(record);
+  const gate = pending<Awaited<ReturnType<typeof service.operationGet>>>();
+  const get = vi
+    .spyOn(service, "operationGet")
+    .mockResolvedValueOnce(recorded())
+    .mockReturnValueOnce(gate.promise);
+  render(view(requester));
+  await screen.findByRole("link", { name: "Open case" });
+  await waitFor(async () => {
+    expect(await testJournal.list(recoveryScope)).toEqual([]);
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Refresh authoritative reads" }));
+  expect(screen.queryByText("CC-9114-03WS-D48B-CH82-28")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Open case" })).toBeNull();
+  expect(document.querySelector('[data-state="RECORDED"]')).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Technical details" }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent(record.operationId);
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await act(async () => {
+    gate.finish(recorded());
+    await gate.promise;
+  });
+  expect(await screen.findByRole("link", { name: "Open case" })).toBeVisible();
+  expect(get).toHaveBeenCalledTimes(2);
+});
+
 it("completes an in-flight identity check across invalidation without surfacing its older receipt", async () => {
   await testJournal.put(recoveryRecord());
   const gate = pending<Awaited<ReturnType<typeof service.operationGet>>>();
-  const get = vi.spyOn(service, "operationGet").mockReturnValue(gate.promise);
+  const get = vi
+    .spyOn(service, "operationGet")
+    .mockReturnValueOnce(gate.promise)
+    // The receipt that may be shown now is asked for separately.
+    .mockReturnValue(Promise.withResolvers<never>().promise);
   render(view(requester));
   await waitFor(() => {
     expect(get).toHaveBeenCalledTimes(1);
@@ -480,7 +513,371 @@ it("completes an in-flight identity check across invalidation without surfacing 
   await waitFor(async () => {
     expect(await testJournal.list(recoveryScope)).toEqual([]);
   });
-  expect(get).toHaveBeenCalledTimes(1);
+  // The record is gone before the page has drawn that and asks for the receipt.
+  await waitFor(() => {
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+  expect(document.querySelector('[data-state="RECORDED"]')).toBeVisible();
   expect(screen.queryByText("CC-9114-03WS-D48B-CH82-28")).toBeNull();
   expect(screen.queryByRole("link", { name: "Open case" })).toBeNull();
+});
+
+describe("a recorded card on screen", () => {
+  const reference = "CC-9114-03WS-D48B-CH82-28";
+  const generation = () =>
+    screen.getByRole("button", { name: "Refresh authoritative reads" }).dataset["generation"];
+  const start = async () => {
+    const clock = leaseClock();
+    await testJournal.put(recoveryRecord());
+    const get = vi.spyOn(service, "operationGet").mockResolvedValue(recorded());
+    render(view(requester));
+    await screen.findByText(reference);
+    await waitFor(async () => {
+      expect(await testJournal.list(recoveryScope)).toEqual([]);
+    });
+    return { clock, get, shown: generation() };
+  };
+  const seen = async (get: { mock: { calls: ReadonlyArray<unknown> } }, count: number) => {
+    await waitFor(
+      () => {
+        expect(get.mock.calls).toHaveLength(count);
+      },
+      { timeout: 2_500 },
+    );
+    await act(() => Promise.resolve());
+  };
+
+  it("is renewed with the page and keeps its place", async () => {
+    const { clock, get, shown } = await start();
+    const text = screen.getByText(reference);
+    for (let round = 0; round < 5; round += 1) {
+      clock.pass(12_200);
+      await seen(get, round + 2);
+      expect(text).toBeVisible();
+    }
+    expect(generation()).toBe(shown);
+    expect(get).toHaveBeenCalledTimes(6);
+  });
+
+  it("hides its receipt alone after 15 seconds without an answer", async () => {
+    const { clock, get, shown } = await start();
+    get.mockResolvedValue({
+      kind: "deliveryFailure",
+      notice: { kind: "local", reason: "unreachable" },
+    });
+    clock.pass(14_000);
+    await seen(get, 2);
+    expect(screen.getByText(reference)).toBeVisible();
+    clock.pass(1_000);
+    await waitFor(
+      () => {
+        expect(screen.queryByText(reference)).toBeNull();
+      },
+      { timeout: 2_500 },
+    );
+    expect(document.querySelector('[data-state="RECORDED"]')).toBeVisible();
+    // The rest of the page keeps its lease.
+    expect(generation()).toBe(shown);
+  });
+
+  it.each(["succeeds", "fails"] as const)(
+    "keeps the newest receipt when the local cleanup %s after its renewal",
+    async (end) => {
+      const clock = leaseClock();
+      await testJournal.put(recoveryRecord());
+      const cleanup = Promise.withResolvers<void>();
+      const reply = recorded();
+      const get = vi.spyOn(service, "operationGet").mockResolvedValue(reply);
+      const remove = vi.fn(() => cleanup.promise);
+      render(view(requester, "token", 0, { ...testJournal, remove }));
+      await screen.findByText(reference);
+      expect(remove).toHaveBeenCalledTimes(1);
+      const withheld = {
+        ...savedReceipt,
+        disclosure: "WITHHELD" as const,
+        screen: { regions: [] },
+      };
+      get.mockResolvedValue({
+        ...reply,
+        value: { ...reply.value, outcome: { ...reply.value.outcome, document: withheld } },
+      });
+      clock.pass(12_200);
+      await waitFor(
+        () => {
+          expect(screen.queryByText(reference)).toBeNull();
+        },
+        { timeout: 2_500 },
+      );
+      await act(async () => {
+        if (end === "succeeds") {
+          cleanup.resolve();
+        } else {
+          cleanup.reject(new Error("storage unavailable"));
+        }
+        await cleanup.promise.catch(() => null);
+      });
+      expect(screen.queryAllByText(/The outcome is known/u)).toHaveLength(end === "fails" ? 1 : 0);
+      expect(document.querySelector('[data-state="RECORDED"]')).toBeVisible();
+      expect(screen.queryByText(reference)).toBeNull();
+    },
+  );
+
+  it("hides its receipt after a refusal and leaves the next question to the person", async () => {
+    const { clock, get } = await start();
+    get.mockResolvedValue(refusedLookup(recoveryRecord().operationId));
+    clock.pass(12_200);
+    await waitFor(
+      () => {
+        expect(screen.queryByText(reference)).toBeNull();
+      },
+      { timeout: 2_500 },
+    );
+    expect(document.querySelector('[data-state="RECORDED"]')).toBeVisible();
+    clock.pass(12_200);
+    await act(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 1_500);
+        }),
+    );
+    expect(get).toHaveBeenCalledTimes(2);
+    get.mockResolvedValue(recorded());
+    await userEvent.click(screen.getByRole("button", { name: "Check now" }));
+    expect(await screen.findByText(reference)).toBeVisible();
+  });
+});
+
+describe("two questions about one attempt under way at once", () => {
+  type Lookup = Awaited<ReturnType<typeof service.operationGet>>;
+  const unreachable: Lookup = {
+    kind: "deliveryFailure",
+    notice: { kind: "local", reason: "unreachable" },
+  };
+  /** A pending card whose scheduled check and renewal have both been sent, in either order. */
+  const start = async () => {
+    const clock = leaseClock();
+    // The schedule of an operation outlives a test, and this one moves its clock.
+    const operationId = crypto.randomUUID();
+    await testJournal.put({ ...recoveryRecord(), operationId });
+    const first = Promise.withResolvers<Lookup>();
+    const second = Promise.withResolvers<Lookup>();
+    const get = vi
+      .spyOn(service, "operationGet")
+      .mockResolvedValue(pendingLookup(operationId))
+      .mockResolvedValueOnce(pendingLookup(operationId))
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    render(view(requester));
+    await waitFor(() => {
+      expect(document.querySelector('[data-state="CHECKING"]')).toBeVisible();
+    });
+    clock.pass(12_200);
+    await waitFor(
+      () => {
+        expect(get).toHaveBeenCalledTimes(3);
+      },
+      { timeout: 5_000 },
+    );
+    return { first, second, operationId };
+  };
+  const answer = async (question: PromiseWithResolvers<Lookup>, reply: Lookup) => {
+    await act(async () => {
+      question.resolve(reply);
+      await question.promise;
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+    });
+  };
+
+  it.each([
+    { settles: "first", late: "a pending answer", reply: pendingLookup },
+    { settles: "second", late: "a pending answer", reply: pendingLookup },
+    { settles: "first", late: "a failure", reply: () => unreachable },
+    { settles: "second", late: "a failure", reply: () => unreachable },
+  ] as const)(
+    "the $settles question settles the card, and $late to the other changes nothing",
+    async ({ settles, reply }) => {
+      const { first, second, operationId } = await start();
+      const [settling, late] = settles === "first" ? [first, second] : [second, first];
+      await answer(settling, absentLookup(operationId));
+      await waitFor(async () => {
+        expect(await testJournal.list(recoveryScope)).toEqual([]);
+      });
+      expect(document.querySelector('[data-state="NOT_RECORDED"]')).toBeVisible();
+      await answer(late, reply(operationId));
+      expect(document.querySelector('[data-state="NOT_RECORDED"]')).toBeVisible();
+      expect(document.querySelector(".recovery-feedback")).toBeNull();
+    },
+  );
+});
+
+it("shows the failure of a check that waited while the card was renewed", async () => {
+  const clock = leaseClock();
+  const record = { ...recoveryRecord(), operationId: crypto.randomUUID() };
+  await testJournal.put(record);
+  const pendingReply = pendingLookup(record.operationId);
+  const get = vi
+    .spyOn(service, "operationGet")
+    .mockReturnValue(Promise.withResolvers<typeof pendingReply>().promise);
+  // Three checks, and then the renewal that overtakes the fourth.
+  for (let answered = 0; answered < 4; answered += 1) {
+    get.mockResolvedValueOnce(pendingReply);
+  }
+  get.mockResolvedValueOnce({
+    kind: "deliveryFailure",
+    notice: { kind: "local", reason: "unreachable" },
+  });
+  const asked = (times: number) =>
+    waitFor(
+      () => {
+        expect(get).toHaveBeenCalledTimes(times);
+      },
+      { timeout: 6_000 },
+    );
+  render(view(requester));
+  await asked(3);
+  // The next check is queued within a second, and waits for more than three.
+  await act(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 1_200);
+      }),
+  );
+  expect(get).toHaveBeenCalledTimes(3);
+  clock.pass(12_200);
+  await asked(4);
+  expect(document.querySelector('[data-state="CHECKING"]')).toBeVisible();
+  await asked(5);
+  await waitFor(() => {
+    expect(document.querySelector(".recovery-attempt .recovery-feedback")).toBeVisible();
+  });
+}, 20_000);
+
+describe("several changes on the page", () => {
+  type Lookup = Awaited<ReturnType<typeof service.operationGet>>;
+  const unreachable: Lookup = {
+    kind: "deliveryFailure",
+    notice: { kind: "local", reason: "unreachable" },
+  };
+  const attempt = (change: RecoveryRecord["act"]) => ({
+    ...recoveryRecord(crypto.randomUUID()),
+    operationId: crypto.randomUUID(),
+    act: change,
+  });
+  const taskNames = { answered: "Close the case", failing: "Void case record" };
+  const card = (change: keyof typeof taskNames) =>
+    screen.queryByText(taskNames[change])?.closest(".recovery-attempt") ?? null;
+  const failure = (change: keyof typeof taskNames) =>
+    card(change)?.querySelector(".recovery-feedback") ?? null;
+
+  /** One change is answered with the page. The question about the other failed once and is held now. */
+  const start = async (answer: (operationId: string) => Lookup, journal = testJournal) => {
+    const clock = leaseClock();
+    const answered = attempt("case.close");
+    const failing = attempt("case.void");
+    await testJournal.put(answered);
+    await testJournal.put(failing);
+    const reply = { current: answer };
+    const asked: string[] = [];
+    vi.spyOn(service, "operationGet").mockImplementation((operationId) => {
+      const first = !asked.includes(operationId);
+      asked.push(operationId);
+      if (operationId === answered.operationId) {
+        return Promise.resolve(reply.current(operationId));
+      }
+      return first ? Promise.resolve(unreachable) : Promise.withResolvers<Lookup>().promise;
+    });
+    render(view(requester, "token", 0, journal));
+    await waitFor(() => {
+      expect(failure("failing")).toBeVisible();
+    });
+    const renewed = async () => {
+      const before = asked.filter((id) => id === answered.operationId).length;
+      clock.pass(12_200);
+      await waitFor(
+        () => {
+          expect(asked.filter((id) => id === answered.operationId).length).toBeGreaterThan(before);
+        },
+        { timeout: 4_000 },
+      );
+      await act(
+        () =>
+          new Promise((resolve) => {
+            setTimeout(resolve, 100);
+          }),
+      );
+    };
+    return { failing, reply, renewed };
+  };
+
+  it.each([
+    { kind: "a pending answer", answer: pendingLookup, state: "CHECKING" },
+    { kind: "a final answer", answer: absentLookup, state: "NOT_RECORDED" },
+  ] as const)(
+    "$kind about one change keeps the failure in the card of the other",
+    async ({ answer, state }) => {
+      const { renewed } = await start(answer);
+      await renewed();
+      expect(card("answered")?.querySelector(`[data-state="${state}"]`)).toBeVisible();
+      expect(failure("answered")).toBeNull();
+      expect(failure("failing")).toBeVisible();
+    },
+  );
+
+  it("a refusal about one change keeps the failure in the card of the other", async () => {
+    const { reply, renewed } = await start(absentLookup);
+    const reason = failure("failing")!.textContent;
+    reply.current = refusedLookup;
+    await renewed();
+    expect(failure("answered")).toBeVisible();
+    expect(failure("answered")).not.toHaveTextContent(reason);
+    expect(failure("failing")).toHaveTextContent(reason);
+  });
+
+  it("a failure leaves with its change", async () => {
+    const { failing } = await start(absentLookup);
+    await act(() => testJournal.remove(failing));
+    await waitFor(() => {
+      expect(card("failing")).toBeNull();
+    });
+    expect(document.querySelector(".recovery-feedback")).toBeNull();
+    expect(card("answered")).toBeVisible();
+  });
+
+  it("only a listing that succeeds clears the failure of a listing", async () => {
+    const listing = { works: true };
+    const { renewed } = await start(pendingLookup, {
+      ...testJournal,
+      list: (scope, issue) =>
+        listing.works
+          ? testJournal.list(scope, issue)
+          : Promise.reject(new Error("storage unavailable")),
+    });
+    const text = /^Recovery identities cannot be read/u;
+    expect(screen.queryByText(text)).toBeNull();
+    listing.works = false;
+    const alert = await screen.findByText(text, undefined, { timeout: 3_000 });
+    await renewed();
+    expect(alert).toBeVisible();
+    listing.works = true;
+    await waitFor(
+      () => {
+        expect(screen.queryByText(text)).toBeNull();
+      },
+      { timeout: 3_000 },
+    );
+  });
+});
+
+it("keeps the alert about this browser's storage in its place through a mask", async () => {
+  const journal: RecoveryJournal = {
+    ...testJournal,
+    list: () => Promise.reject(new Error("storage unavailable")),
+  };
+  const { rerender } = render(view(requester, "token", 0, journal));
+  const alert = await screen.findByRole("alert");
+  rerender(view(null, "token", 0, journal, requester));
+  rerender(view(requester, "token", 0, journal));
+  expect(screen.getByRole("alert")).toBe(alert);
 });

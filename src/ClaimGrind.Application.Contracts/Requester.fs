@@ -60,6 +60,8 @@ type RequesterState =
     | AccessPending of UnregisteredRequester
     | FormerIdentity
     | SignInRequired
+    /// The one answer to a sign-in that stated no accepted method, whoever signed in.
+    | SecondFactorRequired
 
 module RequesterState =
     let kind =
@@ -71,6 +73,7 @@ module RequesterState =
         | RequesterState.AccessPending _ -> RequesterKind.AccessPending
         | RequesterState.FormerIdentity -> RequesterKind.FormerIdentity
         | RequesterState.SignInRequired -> RequesterKind.SignInRequired
+        | RequesterState.SecondFactorRequired -> RequesterKind.SecondFactorRequired
 
     let activeScope =
         function
@@ -84,7 +87,8 @@ module RequesterState =
         | RequesterState.NoRoles context ->
             OwnSessionScope.select (Some context.Self.ActorId) true |> Option.isSome
         | RequesterState.Disabled _
-        | RequesterState.SignInRequired -> false
+        | RequesterState.SignInRequired
+        | RequesterState.SecondFactorRequired -> false
         | RequesterState.NotRegistered _
         | RequesterState.AccessPending _
         | RequesterState.FormerIdentity -> OwnSessionScope.select None false |> Option.isSome
@@ -120,4 +124,6 @@ type AccessRequestPage =
         Basis: WorkDateBasis
         Items: AccessRequest list
         NextCursor: string option
+        /// The list changed, as `ListTraversal` defines it. Always false on a first page.
+        ListChanged: bool
     }

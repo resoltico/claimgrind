@@ -101,7 +101,7 @@ let tests =
                             database.Fixture.Owner
 
                     let! reply =
-                        (Service.executeSubmission core (input) (cancellation.Token))
+                        (ApprovedService.executeSubmission core (input) (cancellation.Token))
                         |> Async.AwaitTask
 
                     let! observed =

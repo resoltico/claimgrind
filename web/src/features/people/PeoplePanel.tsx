@@ -6,10 +6,14 @@ import { ActionMenu } from "../../ui/ActionMenu";
 import { SuppliedMessage } from "../../ui/SuppliedMessage";
 import { principalCreationTask } from "../../operation/metadata";
 import { renderCatalogKey } from "../../presentation/messages";
-import { isOperationAffordance, initialAffordanceValues } from "../../operation/affordances";
+import {
+  isOperationAffordance,
+  initialAffordanceValues,
+  type OperationAffordance,
+} from "../../operation/affordances";
 import {
   apiEndpoints,
-  resultNotice,
+  readerNotice,
   type ServiceResponse,
   type OperationReceipt,
 } from "../../api/service";
@@ -18,7 +22,12 @@ import type { MutationLockChange } from "../../hooks/useWorkspaceMutationLock";
 
 import { clientCompositions, taskDefinitions, type Principal } from "@contracts/client";
 import { isActiveRequester } from "../../hooks/useRequesterContext";
-import { usePeopleTarget, type PeopleTarget } from "./usePeopleTarget";
+import {
+  boundActor,
+  useActorDisclosure,
+  usePeopleTarget,
+  type PeopleTarget,
+} from "./usePeopleTarget";
 import { AccessRequests, type AccessRequestControl } from "./AccessRequests";
 import { ActorOperation, ActorActions } from "./ActorOperation";
 import { useOperationNavigation } from "../../hooks/useOperationNavigation";
@@ -38,10 +47,11 @@ import {
 import { isDisclosureRefused } from "../../api/outcomes";
 
 import { PeopleGrants, type RevocationControl } from "./PeopleGrants";
-import { PeopleListing } from "./PeopleListing";
-import type { Notice } from "../../protocol/notices";
+import { PeopleListing, useDirectorySearch } from "./PeopleListing";
+import { localNotice, type OpenNotice } from "../../protocol/notices";
 import { NoticeView } from "../../presentation/Message";
 import { usePresentation } from "../../presentation/context";
+import type { PrivateAnswer } from "../../hooks/usePrivateAnswer";
 import { useEndpoint } from "../../hooks/useEndpoint";
 import { usePeopleDisclosure } from "./usePeopleDisclosure";
 import { useOperation, type OperationModel } from "../../operation/useOperation";
@@ -61,7 +71,7 @@ const usePeopleContext = (disclosure: Disclosure) => {
         return;
       }
       if (isDisclosureRefused(query.result)) {
-        refused(resultNotice(query.result));
+        refused(readerNotice(apiEndpoints.context, query.result));
       } else if (
         query.result.kind === "outcome" &&
         query.result.value.outcome.kind === "SUCCEEDED"
@@ -75,13 +85,14 @@ const usePeopleContext = (disclosure: Disclosure) => {
   }, [query.result, refused, restored]);
   return { ...query, value: query.value === null ? null : contextData(query.value) };
 };
+type DirectorySearch = ReturnType<typeof useDirectorySearch>;
 const ContextStatus = ({
   loading,
   notice,
   reload,
 }: {
   loading: boolean;
-  notice: Notice | null;
+  notice: OpenNotice | null;
   reload: () => void;
 }) => {
   const p = usePresentation();
@@ -103,6 +114,7 @@ const ContextStatus = ({
 };
 const SelectedActorGrants = ({
   actorId,
+  available,
   refused,
   onActor,
   open,
@@ -113,13 +125,15 @@ const SelectedActorGrants = ({
   open: boolean;
   actions: ReactNode;
   actorId: string | null;
-  refused: (notice?: Notice) => void;
-  onActor: (actor: PersonDocument) => void;
+  available: boolean;
+  refused: (notice?: OpenNotice) => void;
+  onActor: (actor: PrivateAnswer<PersonDocument>) => void;
 }) =>
   actorId === null ? null : (
     <PeopleGrants
       key={actorId}
       actorId={actorId}
+      available={available}
       open={open}
       actions={actions}
       onRevoke={onRevoke}
@@ -137,42 +151,92 @@ const PeopleDirectory = ({
   selectedActorId,
   disclosure,
   available,
+  unanswered,
   onSelect,
   onActor,
   open,
   actions,
   onRevoke,
+  search,
 }: {
+  search: DirectorySearch;
   onRevoke: ((grant: RevocationControl) => void) | undefined;
   open: boolean;
   actions: ReactNode;
   selectedActorId: string | null;
   disclosure: Disclosure;
   available: boolean;
+  unanswered: boolean;
   onSelect: (id: string) => void;
-  onActor: (actor: PersonDocument) => void;
+  onActor: (actor: PrivateAnswer<PersonDocument>) => void;
 }) => {
-  if (!available) {
+  if (!available && !unanswered) {
     return null;
   }
   return (
     <>
       <SelectedActorGrants
         actorId={selectedActorId}
+        available={available}
         refused={disclosure.refused}
         onActor={onActor}
         open={open}
         actions={actions}
         onRevoke={onRevoke}
       />
-      <PeopleListing
-        titleId="people-title"
-        onSelect={onSelect}
-        onDisclosureRefused={disclosure.refused}
-        onDisclosureRestored={disclosure.restored}
-      />
+      {available ? (
+        <PeopleListing
+          titleId="people-title"
+          onSelect={onSelect}
+          onDisclosureRefused={disclosure.refused}
+          onDisclosureRestored={disclosure.restored}
+          search={search}
+        />
+      ) : null}
     </>
   );
+};
+/**
+ * A refusal of another view took the control that the form of a new account was opened with. The
+ * requester's own answer offers it again, or the form stays closed for input until the person
+ * discards it. A control that came from an access request is not in that answer.
+ */
+const useReleasedCreation = (
+  { isReleased, busy, priorUncertain, entry, bindingSource, grantAccess, discard }: OperationModel,
+  editor: PeopleEditor,
+  context: ReturnType<typeof contextData> | null,
+) => {
+  const waiting =
+    editor.active && isReleased && !busy && !priorUncertain && !("actorId" in bindingSource);
+  const { requested, withdraw } = editor;
+  useEffect(() => {
+    if (!waiting || context === null) {
+      return;
+    }
+    const action = context.actions.find(
+      (candidate): candidate is OperationAffordance =>
+        isOperationAffordance(candidate) &&
+        candidate.task === entry.kind &&
+        candidate.blocked === null,
+    );
+    if (requested) {
+      discard(false, entry.kind, {});
+      withdraw();
+    } else {
+      grantAccess(action);
+    }
+  }, [waiting, requested, context, entry.kind, grantAccess, discard, withdraw]);
+};
+const WithdrawnForm = ({ withdrawn }: { withdrawn: boolean }) =>
+  withdrawn ? (
+    <p role="alert">
+      <NoticeView value={localNotice("resourceUnavailable")} />
+    </p>
+  ) : null;
+/** Says why the question whether to start an action on the account shown is gone. */
+const LapsedChoice = ({ lapsed }: { lapsed: boolean }) => {
+  const p = usePresentation();
+  return lapsed ? <p role="alert">{p.text("label.actionNotCurrentlyOffered")}</p> : null;
 };
 const usePeopleWorkspace = (disclosure: Disclosure, target: PeopleTarget) => {
   const route = useContentRoute();
@@ -196,7 +260,7 @@ const usePeopleWorkspace = (disclosure: Disclosure, target: PeopleTarget) => {
   );
   const { observe } = target;
   const onActor = useCallback(
-    (actor: PersonDocument) => {
+    (actor: PrivateAnswer<PersonDocument>) => {
       observe(actor);
     },
     [observe],
@@ -244,15 +308,19 @@ const PeopleWorkspace = ({
   model,
   disclosure,
   disclosureAvailable,
+  unanswered,
   target,
   editor,
   before,
+  search,
 }: {
+  search: DirectorySearch;
   editor: PeopleEditor;
   before: ReactNode;
   model: OperationModel;
   disclosure: Disclosure;
   disclosureAvailable: boolean;
+  unanswered: boolean;
   target: PeopleTarget;
 }) => {
   const p = usePresentation();
@@ -260,6 +328,7 @@ const PeopleWorkspace = ({
     disclosure,
     target,
   );
+  useReleasedCreation(model, editor, disclosure.ready ? context.value : null);
   const additions =
     selectedActorId === null
       ? (context.value?.actions.filter(
@@ -319,6 +388,7 @@ const PeopleWorkspace = ({
       }
     >
       {before}
+      <WithdrawnForm withdrawn={editor.withdrawn && selectedActorId === null} />
       <ContextStatus loading={context.loading} notice={context.message} reload={context.reload} />
       <PendingPeopleRequests
         model={model}
@@ -334,12 +404,16 @@ const PeopleWorkspace = ({
             selectedActorId={selectedActorId}
             open={!editor.active && model.pendingDiscard === null}
             actions={
-              <ActorActions
-                target={target}
-                busy={model.busy}
-                onOpen={editor.open}
-                onDisclosureRefused={disclosure.refused}
-              />
+              <>
+                <WithdrawnForm withdrawn={editor.withdrawn} />
+                <LapsedChoice lapsed={target.lapsed} />
+                <ActorActions
+                  target={target}
+                  busy={model.busy}
+                  onOpen={editor.open}
+                  onDisclosureRefused={disclosure.refused}
+                />
+              </>
             }
             onRevoke={(action) => {
               target.begin(action);
@@ -347,6 +421,8 @@ const PeopleWorkspace = ({
             }}
             disclosure={disclosure}
             available={disclosureAvailable}
+            unanswered={unanswered}
+            search={search}
             onSelect={setSelectedActorId}
             onActor={onActor}
           />
@@ -357,7 +433,7 @@ const PeopleWorkspace = ({
           offered={offered}
           available={disclosureAvailable}
           open={editor.active}
-          onOpen={editor.open}
+          onOpen={editor.resume}
           onClose={editor.close}
         />
       </div>
@@ -371,16 +447,25 @@ type PeopleActions = {
 } | null;
 type PeopleEditor = {
   active: boolean;
+  /** Goes on with an unfinished form: an account's form on the page of that account. */
+  resume: () => void;
+  /** The account's form closed, because the account no longer offers that action. */
+  withdrawn: boolean;
+  /** The form of a new account was opened from an access request. */
+  requested: boolean;
+  withdraw: () => void;
   open: () => void;
   close: () => void;
   admit: (action: AccessRequestControl) => void;
 };
 type PeopleLayoutProps = {
+  search: DirectorySearch;
   editor: PeopleEditor;
   model: OperationModel;
   target: PeopleTarget;
   disclosure: Disclosure;
   disclosureAvailable: boolean;
+  unanswered: boolean;
   onClose: () => void;
 };
 const PeopleUnavailable = ({
@@ -426,8 +511,10 @@ const PeopleLayout = ({
   disclosure,
   onClose,
   disclosureAvailable,
+  unanswered,
   target,
   editor,
+  search,
 }: PeopleLayoutProps) => {
   const p = usePresentation();
   const credential = useCredential();
@@ -439,7 +526,7 @@ const PeopleLayout = ({
           <NoticeView value={disclosure.notice} />
         </p>
       )}
-      <OperationDiscard model={model} onClose={onClose} />
+      <OperationDiscard model={model} canStart={target.canStartNext} onClose={onClose} />
     </>
   );
   return disclosure.active ? (
@@ -448,9 +535,11 @@ const PeopleLayout = ({
       model={model}
       disclosure={disclosure}
       disclosureAvailable={disclosureAvailable}
+      unanswered={unanswered}
       target={target}
       editor={editor}
       before={before}
+      search={search}
     />
   ) : (
     <Page
@@ -474,6 +563,8 @@ const PeopleLayout = ({
 type PeoplePanelProps = {
   onLockChange: MutationLockChange;
   disclosureAvailable?: boolean;
+  /** Access is not known for the moment. The account that is open stays open without its facts. */
+  unanswered?: boolean;
 };
 const usePeopleActions = (
   model: OperationModel,
@@ -482,8 +573,8 @@ const usePeopleActions = (
 ) => {
   useLayoutEffect(() => {
     actionsRef.current = {
-      invalidate: model.invalidateDisclosure,
-      restore: model.restoreDisclosure,
+      invalidate: model.refuseAccess,
+      restore: model.grantAccess,
       reset: model.discard,
     };
   });
@@ -493,14 +584,16 @@ const usePeopleActions = (
     }
   }, [ready, actionsRef]);
 };
-const usePeopleOperation = ({ onLockChange }: PeoplePanelProps) => {
+const usePeopleOperation = ({ onLockChange, disclosureAvailable = true }: PeoplePanelProps) => {
   const credential = useCredential();
   const disclosure = usePeopleDisclosure();
   const cache = useEndpointCache();
   const { refused: refuseDisclosure, invalidate, ready } = disclosure;
+  const available = disclosureAvailable && disclosure.active;
+  const actor = useActorDisclosure(disclosure.revision, available);
   const actions = useRef<PeopleActions>(null);
   const refused = useCallback(
-    (notice?: Notice) => {
+    (notice?: OpenNotice) => {
       actions.current?.invalidate();
       replaceDisclosureRoute("/people");
       cache?.invalidate();
@@ -517,14 +610,18 @@ const usePeopleOperation = ({ onLockChange }: PeoplePanelProps) => {
     subject: "PEOPLE",
     kind: principalCreationTask().id,
     current: null,
+    observedCase: null,
+    selectedPerson:
+      actor.actorId === null ? null : { actorId: actor.actorId, observed: actor.source !== null },
     credential,
     onLockChange,
     onRecorded,
-    onDisclosureRefused: refused,
   });
   usePeopleActions(model, actions, ready);
   return {
     model,
+    actor,
+    available,
     disclosure: {
       ...disclosure,
       refused,
@@ -536,36 +633,78 @@ const usePeopleOperation = ({ onLockChange }: PeoplePanelProps) => {
   };
 };
 const PeopleEditorPanel = (props: PeoplePanelProps) => {
+  const search = useDirectorySearch();
   const state = usePeopleOperation(props);
-  const [admissionPrincipal, setAdmissionPrincipal] = useState<Principal | null>(null);
+  /** The form opened from an access request, with whom it names until a refusal removes that. */
+  const [admission, setAdmission] = useState<{ principal: Principal | null } | null>(null);
+  const cache = useEndpointCache();
+  useLayoutEffect(
+    () =>
+      cache?.subscribeRefusal(() => {
+        setAdmission((current) => (current === null ? null : { principal: null }));
+      }),
+    [cache],
+  );
+  /** Where a form closed because its action was no longer offered. Other places say nothing. */
+  const [withdrawnFrom, setWithdrawnFrom] = useState<{ actorId: string | null } | null>(null);
+  const { actorId } = state.actor;
+  const withdrawn = withdrawnFrom !== null && withdrawnFrom.actorId === actorId;
+  const withdraw = useCallback(() => {
+    setWithdrawnFrom({ actorId });
+    setAdmission(null);
+  }, [actorId]);
   const target = usePeopleTarget(
     state.model,
-    state.disclosure.revision,
-    (props.disclosureAvailable ?? true) && state.disclosure.active,
-    admissionPrincipal,
+    state.actor,
+    state.available,
+    admission?.principal ?? null,
+    withdraw,
   );
   const route = useContentRoute();
   const actorSelection = route.screen === "people" ? route.actorId : "";
   // Keep authoring through requester refresh; current disclosure separately masks the panel.
   const selection = `${actorSelection}:${state.disclosure.revision}`;
-  const [editor, setEditor] = useState({ selection, active: false });
+  const [editor, setEditor] = useState<{
+    selection: string;
+    active: boolean;
+    /** The account whose page opens this form. */
+    resumes: string | null;
+  }>({ selection, active: false, resumes: null });
   if (editor.selection !== selection) {
-    setEditor({ selection, active: false });
+    setEditor({ selection, active: editor.resumes === actorSelection, resumes: null });
   }
   const editorOpen = editor.selection === selection && editor.active;
   const closeEditor = useCallback(() => {
     setEditor((prior) => ({ ...prior, active: false }));
   }, []);
+  if (withdrawn && editorOpen) {
+    closeEditor();
+  }
+  const open = () => {
+    setWithdrawnFrom(null);
+    setEditor({ selection, active: true, resumes: null });
+  };
   const navigation = useOperationNavigation(target.model, closeEditor, "/people");
   return (
     <PeopleLayout
-      {...state}
+      search={search}
+      disclosure={state.disclosure}
       model={target.model}
       target={target}
       editor={{
         active: editorOpen,
-        open: () => {
-          setEditor({ selection, active: true });
+        withdrawn,
+        requested: admission !== null,
+        withdraw,
+        open,
+        resume: () => {
+          const account = target.model.priorUncertain ? undefined : boundActor(target.model);
+          if (account === undefined || account === actorSelection) {
+            open();
+          } else {
+            setEditor((prior) => ({ ...prior, resumes: account }));
+            navigate(`/people/${account}`);
+          }
         },
         close: navigation.close,
         admit: (action) => {
@@ -577,7 +716,7 @@ const PeopleEditorPanel = (props: PeoplePanelProps) => {
             (kind === "HUMAN" || kind === "SERVICE") &&
             typeof issuer === "string" &&
             typeof subject === "string";
-          setAdmissionPrincipal(fixed ? { kind, issuer, subject } : null);
+          setAdmission(fixed ? { principal: { kind, issuer, subject } } : null);
           state.model.discard(
             false,
             action.task,
@@ -589,6 +728,7 @@ const PeopleEditorPanel = (props: PeoplePanelProps) => {
       }}
       onClose={navigation.close}
       disclosureAvailable={props.disclosureAvailable ?? true}
+      unanswered={props.unanswered ?? false}
     />
   );
 };

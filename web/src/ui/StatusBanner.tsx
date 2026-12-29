@@ -28,8 +28,12 @@ export const StatusBanner = ({
         heading?.focus();
       }
     };
+    // A new width moves the text above. A height alone changes while a phone's reader scrolls.
+    let width = window.innerWidth;
     const reveal = () => {
-      if (element?.contains(element.ownerDocument.activeElement) === true) {
+      const before = width;
+      width = window.innerWidth;
+      if (width !== before && element?.contains(element.ownerDocument.activeElement) === true) {
         element.scrollIntoView?.({ block: "nearest" });
       }
     };
@@ -41,7 +45,18 @@ export const StatusBanner = ({
         element?.focus({ preventScroll: true });
       }
     });
+    // Whoever acts before that frame keeps the focus: taking it would close the menu they just opened.
+    // Asking counts as the banner's turn, so it does not come back for the focus later.
+    const yieldFocus = () => {
+      cancelAnimationFrame(focus);
+      shouldFocus?.();
+    };
+    const actions = new AbortController();
+    for (const event of ["pointerdown", "keydown", "click"]) {
+      window.addEventListener(event, yieldFocus, { capture: true, signal: actions.signal });
+    }
     return () => {
+      actions.abort();
       cancelAnimationFrame(focus);
       element?.removeEventListener("keydown", escape);
       window.removeEventListener("resize", reveal);

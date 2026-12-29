@@ -48,3 +48,4 @@
 | summary | A concise statement of work or a selection of records. |
 | copy | Put an existing value in another place without changing it. |
 | follow-up | A reminder to take an action on a case, distinct from a deadline. |
+| approval | A person's fresh sign-in, with a second factor, for one exact request. Distinct from confirming a dialog. |

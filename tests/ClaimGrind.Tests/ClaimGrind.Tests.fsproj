@@ -212,6 +212,7 @@
     <Compile Include="Contract/OutcomeContractScenarios.fs" />
     <Compile Include="Contract/InputContractScenarios.fs" />
     <Compile Include="Contract/ContractTests.fs" />
+    <Compile Include="Contract/SessionActivityTests.fs" />
     <Compile Include="Contract/ResponseLimitTests.fs" />
     <Compile Include="Contract/WorkDescriptorTests.fs" />
     <Compile Include="Contract/PresentedViewTests.fs" />
@@ -223,6 +224,7 @@
     <Compile Include="ContractGenerator/ResponseDecoderTests.fs" />
     <Compile Include="Contract/WorkProtocolTests.fs" />
     <Compile Include="Contract/OperationSubmissionTests.fs" />
+    <Compile Include="Contract/ApprovalFingerprintTests.fs" />
     <Compile Include="Contract/SubmissionAssemblyTests.fs" />
     <Compile Include="Contract/TaskCatalogTests.fs" />
     <Compile Include="Contract/ConsequenceTests.fs" />
@@ -259,10 +261,13 @@
     <Compile Include="Cli/RecoveryJournalTests.fs" />
     <Compile Include="Cli/ShellTokenizerTests.fs" />
     <Compile Include="Cli/ShellTerminalTests.fs" />
+    <Compile Include="Cli/ShellClosedTerminalTests.fs" />
     <Compile Include="Cli/ShellTestClock.fs" />
+    <Compile Include="Database/OwnerCancellationTests.fs" />
     <Compile Include="Web/HousekeepingServiceTests.fs" />
     <Compile Include="Cli/ShellIdentityFixture.fs" />
     <Compile Include="Cli/ShellAuthenticationTests.fs" />
+    <Compile Include="Cli/ApprovedCommandTests.fs" />
     <Compile Include="Cli/ShellIdleTests.fs" />
     <Compile Include="Cli/ShellConsoleFixture.fs" />
     <Compile Include="Cli/ShellSessionTests.fs" />

@@ -15,6 +15,7 @@ let declaration =
         false
         ActFamily.Business
         Consequence.Irreversible
+        AccessEffect.Identity
         [ Capability.ManageAccess ]
         [ operation; required TaskInputId.ActorId |> bound; revision ]
         []

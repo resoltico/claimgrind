@@ -28,7 +28,7 @@ let private identicalOther fixture actor =
                 registration
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (fixture)
@@ -59,7 +59,7 @@ let private identicalOther fixture actor =
                     }
                 ))
 
-        let! updated = Service.executeSubmission actor work token
+        let! updated = ApprovedService.executeSubmission actor work token
         accepted updated |> ignore
 
         for operation, (taskName, selected, values) in
@@ -96,7 +96,7 @@ let private identicalOther fixture actor =
                      ("2027-05-01")))
             ] do
             let! result =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (Submissions.createRaw
                         taskName
@@ -189,7 +189,7 @@ let private seeded database =
              |> Result.defaultWith failtest)
 
         let! description =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -205,7 +205,7 @@ let private seeded database =
         accepted description |> ignore
 
         let! work =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "work.update"
@@ -258,7 +258,7 @@ let private seeded database =
                      ("2027-05-01")))
             ] do
             let! result =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (Submissions.createRaw
                         taskName
@@ -297,7 +297,7 @@ let private mode (database: PostgresFixture.Database) change =
 let private erase fixture actor =
     task {
         let! erased =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request (fixture) (810) ("synthetic-a") (2L) "case.erase" (Map.empty))))
                 token

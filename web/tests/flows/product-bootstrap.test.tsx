@@ -10,7 +10,12 @@ const sessionReply = (antiforgeryToken: string, contractIdentity = consumerContr
     outcome: {
       kind: "SUCCEEDED",
       view: { regions: [] },
-      data: { authenticated: true, antiforgeryToken, contractIdentity },
+      data: {
+        authenticated: true,
+        antiforgeryToken,
+        contractIdentity,
+        sessionName: "a".repeat(64),
+      },
     },
   });
 beforeEach(() => vi.stubGlobal("fetch", vi.fn()));

@@ -469,6 +469,7 @@ module internal Fold =
             | Some selected ->
                 executor state record selected
                 |> Result.bind (fun principal ->
+                    // An operator's record names the identity it is about, or else the person who has it.
                     let principal =
                         principal
                         |> Option.orElseWith (fun () ->
@@ -476,6 +477,11 @@ module internal Fold =
                                 TaskExposure.Operator
                                 None
                                 (Some record.Root.Structure.Retained))
+                        |> Option.orElseWith (fun () ->
+                            match record.Root.Structure.Binding with
+                            | Binding.People(id, _) ->
+                                Map.tryFind id state.People |> Option.map _.Actor.Principal
+                            | _ -> None)
 
                     match principal with
                     | None -> Error(FoldProblem.Executor ExecutorIssue.ActorNotEnabled)

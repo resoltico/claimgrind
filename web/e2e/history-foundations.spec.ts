@@ -3,7 +3,6 @@ import { expect, test } from "./fixtures";
 import type { ResponseFor } from "@contracts/client";
 import { openAuthenticated, expectAccessible } from "./session-helpers";
 import { openCase, startOpen } from "./case-workflow";
-import { settleOpenedDialog } from "./workspace-navigation";
 
 test("confirmed compact departure focuses Recovery and restores the initiating link on Back @engine", async ({
   page,
@@ -19,7 +18,6 @@ test("confirmed compact departure focuses Recovery and restores the initiating l
   const recovery = menu.getByRole("link", { name: /^Unconfirmed changes?/u });
   const guard = page.getByRole("dialog", { name: "Discard these draft changes?" });
   await trigger.press("Enter");
-  await settleOpenedDialog(page.getByRole("dialog"));
   await recovery.press("Enter");
   await expect(guard).toBeVisible();
   await guard.getByRole("button", { name: "Keep editing" }).press("Enter");
@@ -150,7 +148,7 @@ test("Back focuses the Cases heading while loading when a refreshed requester lo
   const refresh = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/context",
   );
-  await page.clock.setFixedTime(new Date(Date.now() + 31_000));
+  await page.clock.setSystemTime(new Date(Date.now() + 31_000));
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   expect((await refresh).status()).toBe(200);
   // Cases is offered only after the refreshed requester has settled.

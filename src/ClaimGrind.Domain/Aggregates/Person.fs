@@ -80,10 +80,11 @@ module Person =
                         let currentKind, _, _ = PrincipalKey.parts before.Actor.Principal
 
                         kind = currentKind
-                        && principal <> before.Actor.Principal
                         && change.Erases.IsNone
                         && (change.NaturalKey
-                            |> Option.forall ((=) (PrincipalKey.naturalKey principal)))
+                            |> Option.forall (fun key ->
+                                principal <> before.Actor.Principal
+                                && key = PrincipalKey.naturalKey principal))
                         ->
                         Some principal
                     | Some before, None, _ when change.NaturalKey.IsNone ->
@@ -112,10 +113,11 @@ module Person =
                                     Map.remove assignment.Grant current)
                             before
 
+                    // A stated identity ends earlier access, also when it is the same one again.
                     let boundary =
                         match state with
                         | Some prior when
-                            prior.Actor.Enabled = value.Enabled && prior.Actor.Principal = principal
+                            prior.Actor.Enabled = value.Enabled && value.Principal.IsNone
                             ->
                             prior.CredentialBoundary
                         | _ ->

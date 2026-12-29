@@ -292,6 +292,7 @@ module internal RateLimits =
         services.AddSingleton<DynamicIngress>() |> ignore
         services.AddSingleton<ClientRequests>() |> ignore
         services.AddSingleton<AttachmentTransferAdmission>() |> ignore
+        services.AddSingleton<RefusedBodies<PrincipalKey>>() |> ignore
         services.AddSingleton<UploadBudget>() |> ignore
         services.AddSingleton<ChangeBudget>() |> ignore
         services.AddSingleton<CsvDeliveryAdmission>() |> ignore

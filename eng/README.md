@@ -19,7 +19,7 @@ the applicable final stages once, choosing CI or local execution as their owner.
 | [validate_advisories.py](validate_advisories.py) | Checks native advisory report coverage before interpreting findings |
 | [hooks/pre-push](hooks/pre-push) | Refuses pushes, except to an advisory's private fork, from a clone that holds an [embargo marker](../docs/contributing.md#security-releases) |
 | [ContractGenerator](ClaimGrind.ContractGenerator/Program.fs) | Generates tracked contracts and prepares resolved browser catalogs through the shared Presentation language policy |
-| [RelayFuzz](ClaimGrind.RelayFuzz/Program.fs) | Sends seeded HTTP/1.1 and HTTP/2 requests through the front's relay and requires the writer to receive each as sent, in the server stage. It covers neither TLS nor faults in how Kestrel itself parses a request. Run more with `dotnet run --project eng/ClaimGrind.RelayFuzz -- CASES SEED`. |
+| [RelayFuzz](ClaimGrind.RelayFuzz/Program.fs) | Sends seeded HTTP/1.1 and HTTP/2 requests through the front's relay and requires the writer to receive each as sent, but without a body that a GET or HEAD carries, in the server stage. It covers neither TLS nor faults in how Kestrel itself parses a request. Run more with `dotnet run --project eng/ClaimGrind.RelayFuzz -- CASES SEED`. |
 | [generate-cli-unicode.py](generate-cli-unicode.py) | Regenerates CLI break, direction and katakana-run properties from the pinned Unicode Character Database. Pass the extracted UCD directory and use `--check` to verify the resource. |
 | [prepare-browser-catalogs.sh](prepare-browser-catalogs.sh) | Restores the pinned SDK project and emits the browser catalog input under `web/artifacts/catalogs` |
 | [third-party-notices.json](licenses/third-party-notices.json) | Reviewed package/apphost notices; native and acceptance checks verify actual publication contents |
@@ -85,6 +85,8 @@ exact embedded source bytes. The installation format is owned by [InstallationFo
 For simultaneous published acceptance processes on one development host, set
 `CLAIMGRIND_ACCEPTANCE_PORT_RANGE=FIRST-LAST` to a different inclusive range for each process.
 Use disjoint ranges within 10000–32767. Each fixture still skips restricted, ephemeral and occupied ports.
+Test containers take their host ports from the same range, on 127.0.0.1 only
+([reservation](../tests/ClaimGrind.TestSupport/FixturePorts.fs)); a taken port stops the container's start.
 
 See the [glossary](../docs/glossary.md) for project terminology.
 

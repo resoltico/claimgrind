@@ -212,28 +212,28 @@
       "endpoint": "session",
       "direction": "response",
       "valid": true,
-      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"authenticated\":true,\"contractIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"antiforgeryToken\":null},\"view\":{\"regions\":[]}}}"
+      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"authenticated\":true,\"contractIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"antiforgeryToken\":null,\"sessionName\":null},\"view\":{\"regions\":[]}}}"
     },
     {
       "id": "response-duplicate",
       "endpoint": "session",
       "direction": "response",
       "valid": false,
-      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"authenticated\":true,\"authenticated\":false,\"contractIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"antiforgeryToken\":null}}}"
+      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"authenticated\":true,\"authenticated\":false,\"contractIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"antiforgeryToken\":null,\"sessionName\":null}}}"
     },
     {
       "id": "response-extra",
       "endpoint": "session",
       "direction": "response",
       "valid": false,
-      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"authenticated\":true,\"extra\":false,\"contractIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"antiforgeryToken\":null}}}"
+      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"authenticated\":true,\"extra\":false,\"contractIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"antiforgeryToken\":null,\"sessionName\":null}}}"
     },
     {
       "id": "response-invalid-json",
       "endpoint": "session",
       "direction": "response",
       "valid": false,
-      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"authenticated\":true,\"contractIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"antiforgeryToken\":null}}}x"
+      "text": "{\"outcome\":{\"kind\":\"SUCCEEDED\",\"data\":{\"authenticated\":true,\"contractIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"antiforgeryToken\":null,\"sessionName\":null}}}x"
     },
     {
       "id": "principal-service-normal",

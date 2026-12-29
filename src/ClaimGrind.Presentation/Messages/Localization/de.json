@@ -49,9 +49,19 @@
     "source": "bbb46788e17a",
     "machineMade": true
   },
+  "task.people.endAccess.label": {
+    "text": "Aktuellen Zugriff beenden",
+    "source": "c6d30bd2af58",
+    "machineMade": true
+  },
   "task.people.recoverOwner.meaning": {
     "text": "Stellen Sie den Zugriff als Installationseigentümer für eine Konto wieder her oder registrieren Sie einen neuen Inhaber.",
     "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "task.people.endAccess.meaning": {
+    "text": "Alle derzeitigen Anmeldungen dieses Kontos beenden. Seine Rollen und ob es aktiviert ist, bleiben unverändert.",
+    "source": "6279f1ab230f",
     "machineMade": true
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -62,6 +72,16 @@
   "diagnostic.NO_CHANGES": {
     "text": "Ändern Sie mindestens einen Wert.",
     "source": "819e0906065e",
+    "machineMade": true
+  },
+  "notice.approvalNeeded": {
+    "text": "Diese Änderung braucht Ihre Freigabe: Sie melden sich erneut an, um genau diese Anfrage freizugeben.",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "Zum Lesen ist Ihre Freigabe nötig: Sie melden sich erneut an, um es freizugeben, und können dann für begrenzte Zeit weiterlesen.",
+    "source": "8841bac35cba",
     "machineMade": true
   },
   "notice.changesOwnSignInIdentity": {
@@ -607,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "Änderungen sind wegen Wartung pausiert. Sie können weiterhin Fälle ansehen und frühere Änderungen prüfen.",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "Melden Sie sich erneut an, um diese Anfrage freizugeben. Eine Freigabe gilt nur für genau die Anfrage, für die sie erteilt wurde, und nur wenige Minuten.",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {
@@ -3639,6 +3664,11 @@
     "source": "78dafa13c3bd",
     "machineMade": true
   },
+  "label.actionNotCurrentlyOffered": {
+    "text": "Diese Aktion wird derzeit nicht angeboten.",
+    "source": "793484a81b6a",
+    "machineMade": true
+  },
   "task.case.correctPayment.label": {
     "text": "Zahlungseintrag korrigieren",
     "source": "22b058e234e0",
@@ -5689,6 +5719,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "Zweiter Faktor erforderlich",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "Melden Sie sich ab und dann mit einem Passkey, einer Authentifizierungs-App oder einem anderen zweiten Faktor an, den ClaimGrind akzeptiert. Wenn Sie gerade einen eingerichtet haben, melden Sie sich damit erneut an. Wenn Sie keinen haben, wenden Sie sich an einen Administrator.",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "Zugriff angefragt",
     "source": "119387f35ffc",
@@ -5904,14 +5944,29 @@
     "source": "c7f09f79feec",
     "machineMade": true
   },
-  "input.consistentSnapshot.label": {
-    "text": "Gleichen Registerstand beibehalten",
-    "source": "1eee71db4a0b",
+  "input.traversal.label": {
+    "text": "Wenn sich die Liste ändert",
+    "source": "c06247305c98",
     "machineMade": true
   },
-  "input.consistentSnapshot.rule": {
-    "text": "Wenn sich das Register beim Laden weiterer Einträge ändert, beginnen Sie erneut auf der ersten Seite.",
-    "source": "6a6641f6f2ee",
+  "input.traversal.rule": {
+    "text": "Wählen Sie, was eine spätere Seite tut, wenn sich die Liste seit der ersten Seite geändert hat. Ohne Angabe enden die Seiten und Sie beginnen erneut.",
+    "source": "b288ea1dca98",
+    "machineMade": true
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "Erneut auf der ersten Seite beginnen",
+    "source": "7e234e2758e7",
+    "machineMade": true
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "An derselben Stelle fortfahren",
+    "source": "a680bdae28ff",
+    "machineMade": true
+  },
+  "notice.listChanged": {
+    "text": "Diese Liste hat sich geändert.",
+    "source": "7f5646f2bf06",
     "machineMade": true
   },
   "label.review.exactInstruction": {
@@ -6462,6 +6517,11 @@
   "task.people.recoverOwner.activity": {
     "text": "Inhaberzugriff wiederhergestellt",
     "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "task.people.endAccess.activity": {
+    "text": "Frühere Anmeldungen des Kontos beendet",
+    "source": "881149ecbe99",
     "machineMade": true
   },
   "label.accountName": {

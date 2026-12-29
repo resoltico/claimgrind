@@ -31,7 +31,7 @@ let private seedCases fixture (admin: ServiceContext) target =
             let reference = "GRANT-" + string n
 
             let! opened =
-                (Service.executeSubmission
+                (ApprovedService.executeSubmission
                     admin
                     (((request
                         (fixture)
@@ -120,7 +120,7 @@ let private eraseCase (database: PostgresFixture.Database) (admin: ServiceContex
                 ))
                 (Map.empty)
 
-        let! erased = (Service.executeSubmission admin ((erase)) (token))
+        let! erased = (ApprovedService.executeSubmission admin ((erase)) (token))
 
         accepted erased |> ignore
     }
@@ -146,7 +146,7 @@ let private prepare (database: PostgresFixture.Database) =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (admin) submission ((token))
+                return! ApprovedService.executeSubmission (admin) submission ((token))
             }))
 
         acceptedPeople registered
@@ -195,7 +195,7 @@ let private prepare (database: PostgresFixture.Database) =
                         "people.disable"
                         (Map.empty)
 
-                return! Service.executeSubmission (admin) submission ((token))
+                return! ApprovedService.executeSubmission (admin) submission ((token))
             }))
 
         acceptedPeople disabled
@@ -290,7 +290,7 @@ let private callerRevocation (database: PostgresFixture.Database) =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (admin) submission ((token))
+                return! ApprovedService.executeSubmission (admin) submission ((token))
             }))
 
         acceptedPeople registered
@@ -499,7 +499,7 @@ let private changeTarget fixture (admin: ServiceContext) =
                         "people.enable"
                         (Map.empty)
 
-                return! Service.executeSubmission (admin) submission ((token))
+                return! ApprovedService.executeSubmission (admin) submission ((token))
             }))
 
         acceptedPeople enabled

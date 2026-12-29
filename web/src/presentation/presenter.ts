@@ -8,6 +8,7 @@ import type { Notice } from "../protocol/notices";
 import type { FieldCatalogEntry } from "../api/service";
 import {
   calendarDate,
+  clockTime,
   calendarDateParts,
   displayField,
   exactAmount,
@@ -119,6 +120,7 @@ export const createPresenter = (
     exactAmount(value, preferences.displayLocale, currency),
   money: (value: string, currency: string) =>
     exactMoney(value, currency, preferences.displayLocale),
+  clockTime: (wall: number) => clockTime(wall, preferences.displayLocale),
   recordedTime: (value: string, zone: string, seconds = false) =>
     recordedTime(value, zone, preferences.displayLocale, seconds),
   date: (value: string) => calendarDate(value, preferences.displayLocale),

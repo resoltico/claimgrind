@@ -1,6 +1,6 @@
 import type { apiEndpoints } from "../../api/service";
 import { useCallback, useRef, useState } from "react";
-import type { Notice } from "../../protocol/notices";
+import type { OpenNotice } from "../../protocol/notices";
 
 // A refusal invalidates the whole disclosure snapshot, independently of the authored draft.
 // A further refusal clears that snapshot too, and waits for explicit reload instead of looping.
@@ -9,11 +9,11 @@ export const usePeopleDisclosure = () => {
     ready: boolean;
     revision: number;
     active: boolean;
-    notice: Notice | null;
+    notice: OpenNotice | null;
   }>({ revision: 0, active: true, ready: true, notice: null });
   const { revision } = snapshot;
   const control = useRef({ revision: 0, revalidating: false, context: false, listing: false });
-  const invalidate = useCallback((force = false, notice: Notice | null = null) => {
+  const invalidate = useCallback((force = false, notice: OpenNotice | null = null) => {
     const { current } = control;
     control.current = {
       revision: current.revision + 1,
@@ -29,7 +29,7 @@ export const usePeopleDisclosure = () => {
     });
   }, []);
   const refused = useCallback(
-    (notice?: Notice) => {
+    (notice?: OpenNotice) => {
       if (control.current.revision === revision) {
         invalidate(false, notice);
       }

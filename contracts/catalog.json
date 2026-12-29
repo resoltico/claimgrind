@@ -1068,10 +1068,10 @@
       "scalar": null
     },
     {
-      "name": "consistentSnapshot",
-      "labelId": "input.consistentSnapshot.label",
+      "name": "traversal",
+      "labelId": "input.traversal.label",
       "hintId": null,
-      "ruleId": "input.consistentSnapshot.rule",
+      "ruleId": "input.traversal.rule",
       "scalar": null
     },
     {

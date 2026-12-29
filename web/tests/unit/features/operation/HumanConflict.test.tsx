@@ -68,6 +68,7 @@ const input = {
 const snapshot: RevisionConflictSnapshot = {
   target: { kind: "ID", caseId: "20000000-0000-4000-8000-000000000001" },
   minimumRevision: 5,
+  refused: false,
   erased: false,
   identity: {
     id: "conflict",
@@ -101,7 +102,7 @@ const model = () => ({
   comparisonInputs: null,
   busy: false,
   revalidating: false,
-  invalidateDisclosure: vi.fn(),
+  refuseAccess: vi.fn(),
   revalidateDisclosure: vi.fn(),
   revalidateErasedConflict: vi.fn(),
   reviewLatest: vi.fn().mockResolvedValue(undefined),
@@ -149,7 +150,7 @@ it("uses the supplied conflict document and replaces full history with a tighten
   expect(screen.getByText("Core original full history Ω")).toBeVisible();
   await userEvent.click(
     screen.getByRole("button", {
-      name: "Load more",
+      name: "Next page",
     }),
   );
   await screen.findByText("Core replacement summary Ψ");
@@ -161,7 +162,7 @@ it("uses the supplied conflict document and replaces full history with a tighten
   });
   expect(actions.revalidateDisclosure).toHaveBeenCalledTimes(1);
 });
-it("clears disclosed conflict history on a definite HUMAN rejection without interpreting diagnostic codes", async () => {
+it("does not show earlier history beside a definite HUMAN rejection of the next page without interpreting diagnostic codes", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(
@@ -183,14 +184,10 @@ it("clears disclosed conflict history on a definite HUMAN rejection without inte
   render(<ConflictChanges model={model()} snapshot={snapshot} onClose={vi.fn()} />);
   await userEvent.click(
     screen.getByRole("button", {
-      name: "Load more",
+      name: "Next page",
     }),
   );
   await screen.findByRole("alert");
   expect(screen.queryByText("Core original full history Ω")).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", {
-      name: "Load more",
-    }),
-  ).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
 });

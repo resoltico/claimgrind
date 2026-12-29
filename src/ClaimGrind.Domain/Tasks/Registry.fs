@@ -7,6 +7,7 @@ module Registry =
     let openCase = ClaimGrind.Domain.Tasks.Case.Open.task
     let provisionOwner = ClaimGrind.Domain.Tasks.People.ProvisionOwner.task
     let recoverOwner = ClaimGrind.Domain.Tasks.People.RecoverOwner.task
+    let endAccess = ClaimGrind.Domain.Tasks.People.EndAccess.task
 
     let all =
         [
@@ -26,6 +27,7 @@ module Registry =
             ClaimGrind.Domain.Tasks.Case.Erase.task
             provisionOwner
             recoverOwner
+            endAccess
             ClaimGrind.Domain.Tasks.People.Register.task
             ClaimGrind.Domain.Tasks.People.Grant.task
             ClaimGrind.Domain.Tasks.People.Revoke.task

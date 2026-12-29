@@ -23,7 +23,7 @@ it("shows the owner Pending/active default in manual mode while leaving ordinary
   await waitFor(() => {
     expect(reads).toHaveBeenCalledOnce();
   });
-  expect(reads.mock.calls[0]?.[1]).toEqual({ limit: 50 });
+  expect(reads.mock.calls[0]?.[1]).toEqual({ traversal: "KEEP_POSITION", limit: 50 });
   expect(screen.getByRole("combobox", { name: "Reminder state" })).toHaveTextContent("Pending");
   expect(screen.getByText("Pending open reminder")).toBeVisible();
   expect(screen.queryByText("Completed open reminder")).toBeNull();
@@ -44,7 +44,12 @@ it("normal Any selection sends the explicit owner token and renders all three re
   await waitFor(() => {
     expect(reads).toHaveBeenCalledTimes(2);
   });
-  expect(reads.mock.calls[1]?.[1]).toEqual({ state: "ANY", includeInactive: true, limit: 50 });
+  expect(reads.mock.calls[1]?.[1]).toEqual({
+    state: "ANY",
+    includeInactive: true,
+    traversal: "KEEP_POSITION",
+    limit: 50,
+  });
   expect(new URLSearchParams(location.search).get("state")).toBe("ANY");
   for (const caption of [
     "Pending open reminder",
@@ -64,7 +69,7 @@ it("shows the owner view defaults and preserves an explicit false contrast again
   expect(await screen.findByText("Completed closed reminder")).toBeVisible();
   expect(reads.mock.calls[0]?.[1]).toEqual({
     view: "COMPLETED",
-    consistentSnapshot: true,
+    traversal: "KEEP_POSITION",
     limit: 50,
   });
   expect(screen.getByRole("combobox", { name: "Reminder state" })).toHaveTextContent("Any");
@@ -79,8 +84,8 @@ it("shows the owner view defaults and preserves an explicit false contrast again
   await waitFor(() => {
     expect(reads.mock.calls[1]?.[1]).toEqual({
       view: "COMPLETED",
-      consistentSnapshot: true,
       includeInactive: false,
+      traversal: "KEEP_POSITION",
       limit: 50,
     });
   });
@@ -105,7 +110,7 @@ it("keeps false and Any through a supplied-target page continuation, clear restr
   );
   const view = render(<ReminderQueue />);
   expect(await screen.findByText("Completed open reminder")).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   await waitFor(() => {
     expect(reads.mock.calls[1]?.[1]).toMatchObject({
       cursor: "old-scope-cursor",
@@ -118,9 +123,9 @@ it("keeps false and Any through a supplied-target page continuation, clear restr
   await waitFor(() => {
     expect(reads.mock.calls.at(-1)?.[1]).toEqual({
       view: "COMPLETED",
-      consistentSnapshot: true,
       state: "ANY",
       includeInactive: false,
+      traversal: "KEEP_POSITION",
       limit: 50,
     });
   });
@@ -134,9 +139,9 @@ it("keeps false and Any through a supplied-target page continuation, clear restr
   await waitFor(() => {
     expect(reads.mock.calls.at(-1)?.[1]).toEqual({
       view: "COMPLETED",
-      consistentSnapshot: true,
       state: "ANY",
       includeInactive: false,
+      traversal: "KEEP_POSITION",
       limit: 50,
     });
   });

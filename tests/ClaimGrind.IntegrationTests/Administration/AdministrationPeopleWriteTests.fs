@@ -34,7 +34,7 @@ let private withPerson (database: PostgresFixture.Database) subject number =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! registered = Service.executeSubmission owner submission token
+        let! registered = ApprovedService.executeSubmission owner submission token
         acceptedPeople registered
         return CaseFixtures.actorId (id fixture number)
     }

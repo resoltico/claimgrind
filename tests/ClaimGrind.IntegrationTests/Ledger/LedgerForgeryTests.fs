@@ -303,7 +303,7 @@ let private forgedClientOperation (database: PostgresFixture.Database) =
         ignore owner
 
         let! reply =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 impersonated
                 (request
                     fixture
@@ -338,7 +338,7 @@ let private forgedErasure (database: PostgresFixture.Database) =
         acceptedPeople steward
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request
                     fixture
@@ -367,7 +367,7 @@ let private forgedErasure (database: PostgresFixture.Database) =
         let review = reviewedErasureToken store fixture.Owner target
 
         let! reply =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 impersonated
                 (Submissions.createRaw
                     "case.erase"
@@ -400,7 +400,7 @@ let private resignedEntry (database: PostgresFixture.Database) =
         let! owner = caseWorker fixture
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request
                     fixture
@@ -645,7 +645,7 @@ let private rewrittenAttribution (database: PostgresFixture.Database) =
         let! owner = caseWorker fixture
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request
                     fixture

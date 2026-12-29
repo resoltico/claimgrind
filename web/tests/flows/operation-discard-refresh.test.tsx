@@ -12,6 +12,7 @@ const Workspace = ({ epoch }: { epoch: number }) => {
     subject: "PEOPLE",
     kind: "people.register",
     current: null,
+    observedCase: null,
     credential: "synthetic",
     onLockChange: locked,
   });

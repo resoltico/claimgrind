@@ -13,12 +13,14 @@ it("joins amount and currency in one box with the amount hint before the currenc
       rule="Enter an amount like 1,234.00."
       amount={{
         id: "amount",
+        readOnlyReason: undefined,
         fieldName: "claimedAmount",
         value: "10.00",
         onChange: vi.fn(),
       }}
       currency={{
         id: "currency",
+        readOnlyReason: undefined,
         label: "Currency",
         hint: "Use a currency code.",
         value: "EUR",

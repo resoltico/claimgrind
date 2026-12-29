@@ -349,6 +349,19 @@ let private publishedFaults () =
                     "10000000-0000-4000-8000-000000000099"
                 ]
 
+            // What releases 0.3.0 and 0.4.0 write, and a schema that is no ClaimGrind schema.
+            for comment, code in
+                [
+                    "claimgrind-format-9-witness-administration", "FORMAT_MISMATCH"
+                    "synthetic", "SCHEMA_MISMATCH"
+                ] do
+                do! sql $"COMMENT ON SCHEMA claimgrind IS '{comment}'" [||]
+
+                for arguments in [ [ "status" ]; [ "verify" ]; [ "initialize"; "Etc/UTC" ] @ owner ] do
+                    do! fault connection arguments code ExitCode.Rejected
+
+            do! sql $"COMMENT ON SCHEMA claimgrind IS '{InstallationFormat.Identity}'" [||]
+
             // Deliberately bypass the schema CHECK in this owned fixture to exercise stored-format admission.
             do!
                 sql
@@ -515,6 +528,41 @@ let private publishedFaults () =
 
             do! fault connection recovery "OWNER_RECOVERY_NAME_REQUIRED" ExitCode.Rejected
 
+            let endAccess subject =
+                [ "end-access"; "--issuer"; "https://issuer.example/"; "--subject"; subject ]
+
+            do! fault connection (endAccess "nobody") "PERSON_NOT_FOUND" ExitCode.Rejected
+
+            for arguments in
+                [
+                    []
+                    [ "--actor-id" ]
+                    [ "--actor-id"; "not-an-id" ]
+                    [ "--issuer"; "https://issuer.example/" ]
+                    [ "--issuer"; "http://issuer.example/"; "--subject"; "recovered-owner" ]
+                    [
+                        "--actor-id"
+                        string (Guid.NewGuid())
+                        "--issuer"
+                        "https://issuer.example/"
+                        "--subject"
+                        "recovered-owner"
+                    ]
+                ] do
+                let! usage =
+                    AdministrationProcess.invoke
+                        binary
+                        connection
+                        database.DataKeyFile
+                        ("end-access" :: arguments)
+                        (ExitCode.value ExitCode.Usage)
+                    |> Async.AwaitTask
+
+                Expect.equal
+                    (usage.GetProperty("kind").GetString())
+                    "USAGE_ERROR"
+                    "It names whose access to end"
+
             let! recovered =
                 AdministrationProcess.invoke
                     binary
@@ -541,6 +589,17 @@ let private publishedFaults () =
                 "Repeated recovery reports unchanged"
 
             Expect.equal (unchanged.GetProperty("actorId").GetGuid()) actorId "Same account"
+
+            for command in
+                [ endAccess "recovered-owner"; [ "end-access"; "--actor-id"; string actorId ] ] do
+                let! ended =
+                    AdministrationProcess.invoke binary connection database.DataKeyFile command 0
+                    |> Async.AwaitTask
+
+                Expect.equal
+                    (ended.GetProperty("kind").GetString(), ended.GetProperty("actorId").GetGuid())
+                    ("ACCESS_ENDED", actorId)
+                    "The published command ends access by identity and by account"
 
             let proxySettings =
                 NpgsqlConnectionStringBuilder(PostgresFixture.adminConnectionString database)

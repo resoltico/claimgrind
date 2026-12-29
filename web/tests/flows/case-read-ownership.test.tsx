@@ -56,6 +56,7 @@ it("rejects an obsolete case read after A to B to A and never rebases authored r
         subject: "CASE",
         kind: "case.amendRegistration",
         current,
+        observedCase: current,
         credential,
         onLockChange: vi.fn(),
       }),

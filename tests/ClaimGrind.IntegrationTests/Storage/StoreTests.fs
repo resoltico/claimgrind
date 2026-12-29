@@ -32,7 +32,8 @@ let private serviceCases fixture (admin: ServiceContext) principal =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (admin) submission ((CancellationToken.None))
+                return!
+                    ApprovedService.executeSubmission (admin) submission ((CancellationToken.None))
             }))
 
         acceptedPeople registered
@@ -41,7 +42,7 @@ let private serviceCases fixture (admin: ServiceContext) principal =
             let reference = $"SERVICE-{number}"
 
             let! opened =
-                (Service.executeSubmission
+                (ApprovedService.executeSubmission
                     admin
                     (((request
                         (fixture)

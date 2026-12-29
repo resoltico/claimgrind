@@ -64,7 +64,7 @@ const view: Extract<RegionContent, { kind: "TABLE" }> = {
 };
 
 it("lists primary and secondary cells, preserves the absent value label and omits detail columns", () => {
-  const { container } = render(<DataTable view={view} />);
+  const { container } = render(<DataTable list="ROWS" view={view} />);
   expect(screen.getAllByRole("columnheader")).toHaveLength(3);
   expect(screen.queryByText("unlisted-revision")).not.toBeInTheDocument();
   const stacked = container.querySelector(".data-table-stack");
@@ -77,6 +77,7 @@ it("lists primary and secondary cells, preserves the absent value label and omit
 it("keeps all joined case attention in the compact list's accessible name", () => {
   render(
     <DataTable
+      list="ROWS"
       view={{
         kind: "TABLE",
         columns: [
@@ -154,7 +155,7 @@ const joinedCases: typeof view = {
 };
 
 it("renders the shared CLI and web case joins in the declared order", () => {
-  const { container } = render(<DataTable view={joinedCases} />);
+  const { container } = render(<DataTable list="ROWS" view={joinedCases} />);
   const [unreminded, reminded] = [...container.querySelectorAll("tbody tr")];
   const compact = within(unreminded as HTMLElement).getByRole("list", {
     name: /Undecided.*No pending reminder.*Unassigned/u,
@@ -174,6 +175,7 @@ it("renders the shared CLI and web case joins in the declared order", () => {
 it("combines chips even when their anchor is the row link", () => {
   render(
     <DataTable
+      list="ROWS"
       view={{
         ...joinedCases,
         rows: [
@@ -197,6 +199,7 @@ it("combines chips even when their anchor is the row link", () => {
 it("retains a secondary absent anchor with a present join in the stacked values", () => {
   const { container } = render(
     <DataTable
+      list="ROWS"
       view={{
         kind: "TABLE",
         columns: [
@@ -231,6 +234,7 @@ it("retains a secondary absent anchor with a present join in the stacked values"
 it("uses the supplied empty message for a table section without entries", () => {
   render(
     <DataTable
+      list="ROWS"
       view={{
         ...view,
         sections: [
@@ -250,13 +254,13 @@ it("uses the supplied empty message for a table section without entries", () => 
 
 it("shows the selected row's details in a dialog and removes them when the read withdraws the row", async () => {
   const user = userEvent.setup();
-  const { rerender } = render(<DataTable view={view} />);
+  const { rerender } = render(<DataTable list="ROWS" view={view} />);
   await user.click(screen.getByRole("button", { name: "Actions for CC-55KW-SSJ4-8HMS-G1BH-73" }));
   await user.click(screen.getByRole("menuitem", { name: "View details" }));
   expect(
     within(screen.getByRole("dialog")).getByText("Authorized retained row detail"),
   ).toBeVisible();
-  rerender(<DataTable view={{ ...view, rows: [] }} />);
+  rerender(<DataTable list="ROWS" view={{ ...view, rows: [] }} />);
   expect(screen.queryByText("Authorized retained row detail")).not.toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
@@ -281,7 +285,7 @@ it("keeps blocked row actions in the menu with visible and accessible core advic
     ...view.rows[0]!,
     actions: [blocked, operationAffordance("case.decide", binding)],
   };
-  render(<DataTable view={{ ...view, rows: [row] }} onAction={onAction} />);
+  render(<DataTable list="ROWS" view={{ ...view, rows: [row] }} onAction={onAction} />);
   await user.click(screen.getByRole("button", { name: "Actions for CC-55KW-SSJ4-8HMS-G1BH-73" }));
   const close = screen.getByRole("menuitem", { name: "Close the case" });
   const advice = "This item does not exist, or you do not have access to it.";
@@ -353,6 +357,7 @@ it("adds amount break points between exact digit groups", () => {
 it("puts declared joins in the target cell and prefixes a joined date", () => {
   const { container } = render(
     <DataTable
+      list="ROWS"
       view={{
         kind: "TABLE",
         columns: [

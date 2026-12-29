@@ -155,6 +155,13 @@ module Discovery =
             [
                 message (TaskRouting.labelId operation)
                 message (TaskRouting.meaningId operation)
+                let declaration = TaskDeclarations.describe operation
+
+                if declaration.RequiresApproval then
+                    if declaration.Ledger.IsSome then
+                        message "notice.approvalNeeded"
+                    else
+                        message "notice.readApprovalNeeded"
             ]
             @ (let usage synopsis =
                 CliIdentity.programName + " " + synopsis

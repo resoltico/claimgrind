@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { moneyText, render, screen } from "../../support/presentation-test-support";
-import { PeopleListing } from "../../../src/features/people/PeopleListing";
+import { SearchablePeople } from "../../support/people-listing.fixtures";
 import { CaseReport } from "../../../src/features/work/worklist/SummaryBand";
 
 const actorId = "00000000-0000-4000-8000-000000000001";
@@ -59,7 +59,7 @@ it("renders the supplied person caption and navigates with its typed identity wi
   vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>().mockResolvedValue(response(document)));
   const select = vi.fn();
   render(
-    <PeopleListing
+    <SearchablePeople
       onSelect={select}
       onDisclosureRefused={vi.fn()}
       onDisclosureRestored={vi.fn()}

@@ -18,7 +18,7 @@ let private maximum = "999999999999999999.99"
 let private execute fixture owner number reference revision taskName values =
     task {
         let! reply =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request fixture number reference revision taskName values)))
                 token
@@ -123,7 +123,7 @@ let private setup fixture =
         // Work revision is independent of the financial revision used by later decisions.
         for number, reference in [ 40, "TRIAGE-B"; 41, "TRIAGE-C" ] do
             let! changed =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     ((ClaimGrind.TestSupport.Submissions.createRaw)
                         "work.update"
@@ -325,7 +325,7 @@ let private list actor filter cursor =
             Service.list
                 actor
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { Limit = 1; AfterCursor = cursor }
                     Filter = filter
                 }
@@ -370,7 +370,7 @@ let internal oldestPaging fixture =
             Service.list
                 owner
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page =
                         {
                             Limit = 1
@@ -407,7 +407,7 @@ let internal contradictedGrantsFailClosed fixture =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         let actorId =
@@ -534,7 +534,7 @@ let internal contradictedGrantsFailClosed fixture =
         integrity denied "A case read refuses rows that contradict accepted history"
 
         let! installationRevoked =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (ClaimGrind.TestSupport.Submissions.create
                     "people.revoke"

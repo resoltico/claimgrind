@@ -29,6 +29,59 @@ type SecurityEvent =
     /// from the person accepted history records; requests by that person are refused. Reported once
     /// per person while the writer runs.
     | PersonDiverged
+    /// A person's sign-in stated no method the installation accepts and was refused before anyone
+    /// was looked up, so the event names nobody. Counted once for each browser sign-in and for each
+    /// request that carried such an access token.
+    | SecondFactorMissing
+    /// A change to access or identity, or a deletion, was recorded with the approval that its
+    /// requester gave for it. Reported once for each, not for a repeated request.
+    | ApprovalUsed
+    /// Such a request came with an approval that does not fit it, for the cause its detail names, and
+    /// recorded nothing. A request that came with none is not reported.
+    | ApprovalRefused
+    /// The identity provider said that a person signed out there, and that ended sessions here.
+    /// Reported once for each message that ended any.
+    | ProviderSignOut
+    /// A message about a sign-out at the provider did not prove to be one, for the cause its detail
+    /// names, and ended nothing.
+    | ProviderSignOutRefused
+
+/// Why a message that claims a sign-out at the identity provider was refused.
+[<RequireQualifiedAccess>]
+type SignOutProblem =
+    /// It is not a form with one well-formed signed token.
+    | Unreadable
+    /// The token does not say that it is a logout token.
+    | TypeRejected
+    | AlgorithmRejected
+    /// The provider publishes no key of the name the token gives.
+    | KeyUnknown
+    | SignatureInvalid
+    | IssuerRejected
+    /// It is not for the Web client, or not for it alone.
+    | AudienceRejected
+    /// It has expired, or was issued too long ago or in the future.
+    | TimeRejected
+    /// It does not state the sign-out event.
+    | EventMissing
+    /// It has a nonce, which only an ID token may have.
+    | NoncePresent
+    /// It has no identifier of its own.
+    | IdentifierMissing
+    /// It names neither a person nor a session, or one of them unusably.
+    | NobodyNamed
+
+/// Why an approval that came with a request was refused.
+[<RequireQualifiedAccess>]
+type ApprovalProblem =
+    /// It is no approval that the identity provider signed for this installation.
+    | Unverified
+    /// The sign-in that gave it stated no method the installation accepts.
+    | SecondFactorMissing
+    | OtherPerson
+    /// It was given for another request, or this one was altered since.
+    | OtherRequest
+    | Expired
 
 /// Why the writer stopped trusting the identity provider's discovery or signing keys.
 [<RequireQualifiedAccess>]
@@ -60,5 +113,19 @@ module SecurityEvent =
 module IdentityTrustCause =
     let vocabulary =
         Vocabulary.ofUnion<IdentityTrustCause> "identityTrustCause" TokenCasing.ScreamingSnake None
+
+    let token = Vocabulary.token vocabulary
+
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module ApprovalProblem =
+    let vocabulary =
+        Vocabulary.ofUnion<ApprovalProblem> "approvalProblem" TokenCasing.ScreamingSnake None
+
+    let token = Vocabulary.token vocabulary
+
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module SignOutProblem =
+    let vocabulary =
+        Vocabulary.ofUnion<SignOutProblem> "signOutProblem" TokenCasing.ScreamingSnake None
 
     let token = Vocabulary.token vocabulary

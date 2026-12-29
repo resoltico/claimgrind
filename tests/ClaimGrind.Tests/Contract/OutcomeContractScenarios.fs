@@ -150,6 +150,7 @@ let internal queryCodecs () =
                 {
                     ViewCounts = []
                     Basis = DomainInputs.workBasis
+                    ListChanged = false
                     Items = []
                     NextCursor = None
                     Offers = []

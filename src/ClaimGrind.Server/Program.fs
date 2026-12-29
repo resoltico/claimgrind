@@ -45,6 +45,8 @@ let private administrationDescription =
     function
     | CommandName.Initialize -> "Initialize the installation and its first owner."
     | CommandName.RecoverOwner -> "Recover ownership of the installation."
+    | CommandName.EndAccess ->
+        "End the access a person has obtained so far. End their sessions at the sign-in provider first."
     | CommandName.RotateMasterKey -> "Rotate the master key."
     | CommandName.RotateEncryptionGeneration -> "Rotate the installation encryption generation."
     | CommandName.Verify -> "Verify the installation and its stored records."

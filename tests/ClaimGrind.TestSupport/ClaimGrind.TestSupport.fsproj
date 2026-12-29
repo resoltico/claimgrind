@@ -13,6 +13,7 @@
     <Compile Include="RepositoryRoot.fs" />
     <Compile Include="CliProcessEnvironment.fs" />
     <Compile Include="BoundedProcess.fs" />
+    <Compile Include="FixturePorts.fs" />
     <Compile Include="OutputControls.fs" />
     <Compile Include="PublishedClientClosure.fs" />
     <Compile Include="ReleaseTargets.fs" />
@@ -22,9 +23,11 @@
     <Compile Include="FixtureDisposal.fs" />
     <Compile Include="PostgresBaseline.fs" />
     <Compile Include="PostgresReadiness.fs" />
+    <Compile Include="SyntheticMethod.fs" />
     <Compile Include="SessionResults.fs" />
     <Compile Include="OperationIds.fs" />
     <Compile Include="Submissions.fs" />
+    <Compile Include="ApprovedService.fs" />
     <Compile Include="DomainInputs.fs" />
     <Compile Include="Inputs.fs" />
     <Compile Include="DecodingExamples.fs" />

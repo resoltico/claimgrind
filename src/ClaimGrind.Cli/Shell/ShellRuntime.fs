@@ -89,6 +89,7 @@ module internal ShellRuntime =
             let console =
                 {
                     Read = fun history prompt -> terminal.Read(history, prompt)
+                    ReadAnswer = terminal.ReadAnswer
                     Interrupt = terminal.Interrupt
                     CancelRead = terminal.CancelRead
                     Output = output

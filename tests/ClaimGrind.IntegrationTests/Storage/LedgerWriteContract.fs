@@ -95,7 +95,8 @@ let internal replayAndRefusal fixture =
                 "case.open"
                 (ClaimGrind.TestSupport.Submissions.fields (RegistrationInput.values (registration)))
 
-        let! result = (Service.executeSubmission actor ((original)) (CancellationToken.None))
+        let! result =
+            (ApprovedService.executeSubmission actor ((original)) (CancellationToken.None))
 
         let receipt = accepted result
 
@@ -104,12 +105,13 @@ let internal replayAndRefusal fixture =
             (CaseFixtures.sequence 4L)
             "Bootstrap and two grants precede one case operation"
 
-        let! replay = (Service.executeSubmission actor ((original)) (CancellationToken.None))
+        let! replay =
+            (ApprovedService.executeSubmission actor ((original)) (CancellationToken.None))
 
         expectReceipt (replayReceipt replay) receipt "Original acceptance with current observation"
 
         let! stale =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (fixture)
@@ -177,7 +179,8 @@ let internal lockedView fixture =
                 "case.open"
                 (ClaimGrind.TestSupport.Submissions.fields (RegistrationInput.values (registration)))
 
-        let! opened = (Service.executeSubmission actor ((original)) (CancellationToken.None))
+        let! opened =
+            (ApprovedService.executeSubmission actor ((original)) (CancellationToken.None))
 
         let first = accepted opened
         let mutable calls = 0
@@ -343,7 +346,7 @@ let internal caseUpdate fixture =
         let! actor = caseWorker fixture
 
         let! opened =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (fixture)
@@ -359,7 +362,7 @@ let internal caseUpdate fixture =
         accepted opened |> ignore
 
         let! closed =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (fixture)

@@ -19,13 +19,13 @@ let private read =
 
 let private execute fixture input =
     task {
-        let! pg = Service.executeSubmission fixture.Service input token
+        let! pg = ApprovedService.executeSubmission fixture.Service input token
         accepted pg |> ignore
     }
 
 let private request view : ReminderListRequest =
     {
-        ConsistentSnapshot = None
+        Traversal = None
         View = view
         Target = None
         State = None

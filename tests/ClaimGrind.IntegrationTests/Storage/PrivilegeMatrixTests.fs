@@ -52,7 +52,7 @@ let private expected: (string * string * string * string) list =
         "function", "claimgrind.advance_expiry_frontier(bigint)", "claimgrind_runtime", "EXECUTE"
         "function", "claimgrind.claim_session(text)", "claimgrind_runtime", "EXECUTE"
         "function",
-        "claimgrind.create_session(text,text,bytea,uuid,uuid,bigint,timestamp with time zone,timestamp with time zone,double precision)",
+        "claimgrind.create_session(text,text,bytea,uuid,uuid,bigint,text,timestamp with time zone,timestamp with time zone,double precision)",
         "claimgrind_runtime",
         "EXECUTE"
         "function",

@@ -98,7 +98,22 @@ test("ready recovery work passes another identity's backoff and the next tab tak
             subject: "CASE",
             act: "case.close",
           } as const;
-          const run = () => recoveryLookup(record, "fixture", 0, new AbortController().signal);
+          const run = async () => {
+            const { reply } = await recoveryLookup(
+              record,
+              "fixture",
+              0,
+              new AbortController().signal,
+              {
+                asking: () => ({
+                  sent: { monotonic: performance.now(), wall: Date.now() },
+                  generation: 0,
+                  display: 0,
+                }),
+              },
+            );
+            return reply;
+          };
           return join ? Promise.all([run(), run()]) : run();
         },
         [operationId, duplicate] as const,

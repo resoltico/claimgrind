@@ -9,6 +9,7 @@
     <Compile Include="Outcome.fs" />
     <Compile Include="ReplyKind.fs" />
     <Compile Include="SessionTermination.fs" />
+    <Compile Include="SessionEnd.fs" />
     <Compile Include="Maintenance.fs" />
     <Compile Include="TaskOffer.fs" />
     <Compile Include="PaymentPages.fs" />
@@ -34,6 +35,7 @@
     <Compile Include="ClientCompositions.fs" />
     <Compile Include="SubmissionDeclarations.fs" />
     <Compile Include="OperationSubmission.fs" />
+    <Compile Include="ApprovalFingerprint.fs" />
     <Compile Include="OperationLookup.fs" />
   </ItemGroup>
 </Project>

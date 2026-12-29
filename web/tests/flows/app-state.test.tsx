@@ -15,6 +15,7 @@ const renderState = async (state: SessionState) => {
       logout: vi.fn(),
       refreshAfterTermination: vi.fn(),
       refresh: vi.fn(),
+      end: { phase: { kind: "OPEN" }, confirm: vi.fn() },
     }),
   }));
   const { stubDashboardContext } = await import("../support/dashboard-context.fixtures");

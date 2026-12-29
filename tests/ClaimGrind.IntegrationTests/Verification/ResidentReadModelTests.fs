@@ -34,7 +34,7 @@ let private seed (database: PostgresFixture.Database) =
         let execute number taskName binding inputs =
             task {
                 let submission = Submissions.create taskName (id fixture number) binding inputs
-                let! reply = Service.executeSubmission actor submission token
+                let! reply = ApprovedService.executeSubmission actor submission token
 
                 match reply.Outcome with
                 | ExecuteResult.Accepted _ -> ()

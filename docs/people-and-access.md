@@ -25,6 +25,9 @@ Choose **Add account**, enter their sign-in identity, and give them a name. Cont
 Choose the roles they need and where each role applies. Review the complete plan before recording it.
 The account, profile and selected roles are recorded together: a refused change adds none of them.
 
+The person needs a passkey or a second factor at the provider before ClaimGrind opens for them. On an
+evaluation stack, [give them a first sign-in](operating.md#reset-a-persons-sign-in).
+
 Use the person's exact issuer and subject from the sign-in provider. A service account also needs its
 explicit service identity. Service accounts cannot manage case work, steward case data, or
 manage access because unattended credentials must never reassign work or change evidence.
@@ -86,7 +89,8 @@ appear on recorded changes. **Enabled** means the account is enabled and has ass
 can do still depends on those roles and where they apply. A disabled account and its roles remain
 reviewable.
 
-Select a person to review their profile, responsibilities and all grants, following **Load more** when offered. A row summary is not a full grant list.
+Select a person to review their profile, responsibilities and all grants, on several pages when
+there are many. A row summary is not a full grant list.
 
 **Responsible open cases** counts active open cases assigned to that person within *your* case-read access.
 Follow its link to the filtered Cases view. Use each row's **Reassign** action to hand over a case: choose
@@ -148,7 +152,7 @@ current profiles, including profile erasure.
 
 Use **Person** to find and select a person, or enter an exact account ID and press Enter.
 This restricts history to changes affecting that account. Clear **Person** and press Enter to
-return to all accessible activity. **Load more** and **Download CSV** use the selected account.
+return to all accessible activity. **Next page** and **Download CSV** use the selected account.
 The download starts at the beginning of that selection and applies current disclosure rules.
 
 If a change cannot be confirmed, keep its identifier and use [delivery recovery](integrating.md#recover-an-uncertain-change).
@@ -158,7 +162,8 @@ bytes; starting a different change requires a new identifier and a fresh review.
 ## Read the disclosure trail
 
 An Auditor with an installation-wide grant can open **Access and export log** or run
-`claimgrind disclosure trail`. Rows show the current account name and a readable case reference
+`claimgrind disclosure trail`. You sign in again to [approve](operating.md#approvals) the reading, and
+can then read on with the same filters for 30 minutes. Rows show the current account name and a readable case reference
 when available. Row details keep the recorded identifiers. The trail includes reads of itself.
 See [disclosure trail operations](operating.md#disclosure-trail).
 

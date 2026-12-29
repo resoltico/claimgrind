@@ -1,3 +1,4 @@
+import { EndpointCache } from "../../../src/hooks/endpointCache";
 import { withReviewContext } from "../../support/review-context.fixtures";
 import { operationAffordance } from "../../support/affordances.fixtures";
 import type {
@@ -16,14 +17,19 @@ import { activeRequester } from "../../support/human-requester.fixtures";
 import { absentLookup, pendingLookup } from "../../support/operation-lookup.fixtures";
 import { RequesterContext } from "../../../src/hooks/useRequesterContext";
 import { useOperation, type OperationModel } from "../../../src/operation/useOperation";
+import { createOwnSends } from "../../../src/recovery/ownSends";
 import { runOperationEffect } from "../../../src/operation/operationEffects";
 import type { RecoveryJournal, RecoveryRecord } from "../../../src/protocol/recoveryJournal";
 import { prepareRequest } from "../../../src/protocol/preparedRequest";
 import type { CurrentCase } from "../../../src/protocol/types";
 const caseId = "00000000-0000-4000-8000-000000000001";
-it.each([false, true])(
-  "retains a terminal attempt in memory only when its durable retirement fails (%s)",
-  async (cleanupFails) => {
+it.each([
+  { cleanupFails: false, handedOver: false },
+  { cleanupFails: true, handedOver: false },
+  { cleanupFails: false, handedOver: true },
+])(
+  "retains a terminal attempt only when its retirement fails, and counts its reply from the request ($cleanupFails, $handedOver)",
+  async ({ cleanupFails, handedOver }) => {
     const scope = {
       serviceOrigin: "https://claimgrind.example",
       installationId: "00000000-0000-4000-8000-000000000002",
@@ -42,10 +48,17 @@ it.each([false, true])(
     const remove: RecoveryJournal["remove"] = vi.fn(() =>
       cleanupFails ? Promise.reject(new Error("Storage denied")) : Promise.resolve(),
     );
-    vi.spyOn(service, "operationGet").mockResolvedValue(absentLookup(operationId));
-    const decision = await runOperationEffect(
+    const cache = new EndpointCache();
+    const asked = cache.asking();
+    const reply = absentLookup(operationId);
+    const get = vi.spyOn(service, "operationGet").mockImplementation(() => {
+      cache.maskDisplay();
+      return Promise.resolve(reply);
+    });
+    const { answer: decision, credential } = await runOperationEffect(
       {
         kind: "CHECK_OPERATION",
+        ...(handedOver ? { answered: { reply, asked } } : {}),
         identity: {
           owner: { ...scope, sessionEpoch: 0 },
           id: "lookup",
@@ -71,14 +84,23 @@ it.each([false, true])(
         },
         current: () => true,
         handoff: vi.fn(),
+        beginSend: createOwnSends().begin,
         upload: undefined,
         scope,
         attempts,
         reads: new Map(),
+        asking: () => cache.asking(),
+        approving: () => undefined,
         transfers: new Map(),
       },
     );
     expect(decision.type).toBe("RECORD_ABSENT");
+    expect(get).toHaveBeenCalledTimes(handedOver ? 0 : 1);
+    // Neither a reply handed over later nor one that a mask overtook counts from its arrival.
+    expect(credential.display).toBe(asked.display);
+    if (handedOver) {
+      expect(credential).toBe(asked);
+    }
     expect(remove).toHaveBeenCalledExactlyOnceWith(attempt);
     expect(attempts.get(operationId)).toBe(cleanupFails ? attempt : undefined);
   },
@@ -283,7 +305,7 @@ const fixture = async (
     ),
   );
   let model: OperationModel | undefined;
-  let invalidate: () => void = () => {
+  let mask: () => void = () => {
     throw new Error("No cache");
   };
   const recorded = vi.fn();
@@ -291,14 +313,15 @@ const fixture = async (
   let cacheRevision = () => -1;
   const Harness = ({ credential, epoch }: { credential: string; epoch: number }) => {
     const cache = useEndpointCache();
-    invalidate = () => {
-      cache?.invalidate();
+    mask = () => {
+      cache?.maskDisplay();
     };
     cacheRevision = () => cache?.invalidation() ?? -1;
     model = useOperation({
       subject: "CASE",
       kind: "case.close",
       current,
+      observedCase: current,
       credential,
       contextEpoch: epoch,
       journal,
@@ -350,8 +373,8 @@ const fixture = async (
     completeJournal: () => {
       finishJournal();
     },
-    invalidate: () => {
-      invalidate();
+    mask: () => {
+      mask();
     },
     records,
     bodies,
@@ -452,7 +475,7 @@ it("settles acceptance under the original journal owner after requester/display 
   f.view.rerender(f.ui(false));
   await act(() =>
     Promise.try(() => {
-      f.get().invalidateDisclosure();
+      f.get().refuseAccess();
     }),
   );
   await act(() =>
@@ -546,7 +569,7 @@ it("settles an exact retry after display invalidation without another send or id
   f.view.rerender(f.ui(false));
   await act(() =>
     Promise.try(() => {
-      f.get().invalidateDisclosure();
+      f.get().refuseAccess();
     }),
   );
   await act(() =>
@@ -572,6 +595,44 @@ it("a replacement session cannot send the retained private request from an earli
   expect(f.bodies).toHaveLength(2);
   expect(f.records).toHaveLength(1);
 });
+const replacements: ReadonlyArray<{
+  change: string;
+  next: Parameters<Awaited<ReturnType<typeof fixture>>["ui"]>;
+}> = [
+  { change: "credential", next: [true, "replacement-credential", 0] },
+  { change: "session", next: [true, "token", 1] },
+  {
+    change: "account",
+    next: [
+      true,
+      "token",
+      0,
+      {
+        ...activeRequester,
+        subject: { ...activeRequester.subject, actorId: "50000000-0000-4000-8000-000000000005" },
+      },
+    ],
+  },
+  { change: "page that hides who the requester is", next: [false] },
+];
+it.each(replacements)(
+  "a changed $change neither checks nor resends an unresolved command",
+  async ({ next }) => {
+    const f = await fixture(true, false, false, pendingLookup(caseId).value.outcome);
+    f.view.rerender(f.ui(...next));
+    await act(() =>
+      Promise.try(() => {
+        f.get().checkOperation();
+      }),
+    );
+    await act(() => f.get().execute());
+    expect(f.get().busy).toBe(false);
+    expect(f.get().phase).toBe("UNRESOLVED");
+    expect(f.lookups).toEqual([]);
+    expect(f.bodies).toHaveLength(2);
+    expect(f.records).toHaveLength(1);
+  },
+);
 it("does not send if disclosure changes while the original journal write is pending", async () => {
   const f = await fixture(false, true);
   await waitFor(() => {
@@ -580,7 +641,7 @@ it("does not send if disclosure changes while the original journal write is pend
   f.view.rerender(f.ui(false));
   await act(() =>
     Promise.try(() => {
-      f.get().invalidateDisclosure();
+      f.get().refuseAccess();
     }),
   );
   await act(() =>
@@ -682,7 +743,7 @@ it("keeps confirmed acceptance and its recovery identity when original-owner cle
   f.view.rerender(f.ui(false));
   await act(() =>
     Promise.try(() => {
-      f.get().invalidateDisclosure();
+      f.get().refuseAccess();
     }),
   );
   await act(() =>
@@ -698,7 +759,7 @@ it("keeps confirmed acceptance and its recovery identity when original-owner cle
   expect(f.bodies).toHaveLength(2);
   expect(f.recorded).not.toHaveBeenCalled();
 });
-it("a cache generation change masks the accepted artifact even when requester props stay unchanged", async () => {
+it("a mask hides the accepted artifact even when requester props stay unchanged", async () => {
   const f = await fixture();
   await act(() =>
     Promise.try(() => {
@@ -711,19 +772,18 @@ it("a cache generation change masks the accepted artifact even when requester pr
   expect(f.get().receipt).not.toBeNull();
   await act(() =>
     Promise.try(() => {
-      f.invalidate();
+      f.mask();
     }),
   );
   expect(f.get().receipt).toBeNull();
-  expect(f.get().currentCase).toBeNull();
   expect(f.get().phase).toBe("RECORDED");
   expect(f.bodies).toHaveLength(2);
 });
-it("a cache generation change during delivery settles without republishing the accepted artifact", async () => {
+it("a mask during delivery settles without republishing the accepted artifact", async () => {
   const f = await fixture();
   await act(() =>
     Promise.try(() => {
-      f.invalidate();
+      f.mask();
     }),
   );
   expect(f.get().busy).toBe(true);
@@ -743,14 +803,14 @@ it("a cache generation change during delivery settles without republishing the a
   );
   expect(f.bodies).toHaveLength(2);
 });
-it("a cache invalidation cancels handoff while the original journal write is pending", async () => {
+it("a mask lets a confirmed command go on while its journal write is pending", async () => {
   const f = await fixture(false, true);
   await waitFor(() => {
     expect(f.journal.put).toHaveBeenCalledTimes(1);
   });
   await act(() =>
     Promise.try(() => {
-      f.invalidate();
+      f.mask();
     }),
   );
   await act(() =>
@@ -758,8 +818,10 @@ it("a cache invalidation cancels handoff while the original journal write is pen
       f.completeJournal();
     }),
   );
-  expect(f.bodies).toHaveLength(1);
-  expect(f.get().phase).toBe("EDITING");
+  await waitFor(() => {
+    expect(f.bodies).toHaveLength(2);
+  });
+  expect(f.get().busy).toBe(true);
   expect(f.recorded).not.toHaveBeenCalled();
 });
 const absence: HumanLookupResult = {

@@ -77,13 +77,15 @@ let private confirmed () =
         let original = openCase (Guid.CreateVersion7()) "EXPIRY-AVAILABLE"
 
         let acceptedReceipt =
-            Service.executeSubmission service original token |> sync |> accepted
+            ApprovedService.executeSubmission service original token |> sync |> accepted
 
         let erasedInput = openCase (Guid.CreateVersion7()) "EXPIRY-ERASED"
-        let erased = Service.executeSubmission service erasedInput token |> sync |> accepted
+
+        let erased =
+            ApprovedService.executeSubmission service erasedInput token |> sync |> accepted
 
         let cleared =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 service
                 ((ClaimGrind.TestSupport.Submissions.createRaw
                     "case.erase"
@@ -226,7 +228,7 @@ let private confirmed () =
             ]
 
         for input in inputs do
-            match (Service.executeSubmission service input token |> sync).Outcome with
+            match (ApprovedService.executeSubmission service input token |> sync).Outcome with
             | ExecuteResult.Rejected(Refusal.OperationClockUnavailable(cutoff, _)) ->
                 Expect.equal cutoff future "Each actual command consults committed frontier"
             | other -> failtestf "Current-window unseen operation must refuse: %A" other
@@ -237,7 +239,9 @@ let private confirmed () =
             | other -> failtestf "Preview must refuse expired unseen operation: %A" other
 
         let replay =
-            Service.executeSubmission service original token |> sync |> replayReceipt
+            ApprovedService.executeSubmission service original token
+            |> sync
+            |> replayReceipt
 
         Expect.equal
             replay.Position
@@ -260,7 +264,7 @@ let private confirmed () =
         let denied = core fixture unknown
 
         match
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 denied
                 (openCase (Guid.CreateVersion7()) "EXPIRY-HIDDEN")
                 token

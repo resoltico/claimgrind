@@ -29,6 +29,21 @@ module internal DigestService =
 
         WebMetrics.digest outcome
 
+    let failureLine (failure: DigestSendFailure) =
+        JsonSerializer.Serialize
+            {|
+                kind = "digest_send_failure"
+                stage = DigestSendStage.token failure.Stage
+                cause = DigestSendCause.token failure.Cause
+                detail = DigestSendCause.detail failure.Cause |> Option.toObj
+            |}
+
+    let private logFailure (sink: TextWriter) failure =
+        try
+            sink.WriteLine(failureLine failure)
+        with _ ->
+            ()
+
     let runDue (sink: TextWriter) (origin: Uri) (runtime: IRuntime) (config: DigestConfiguration) =
         let language = config.Language
         let english = NativeCatalog.core LocalizationPolicy.defaultLanguage
@@ -42,7 +57,14 @@ module internal DigestService =
         let send (released: Released<EmailAddress * Map<DigestCountKind, int64>>) ct =
             let recipient, counts = released.Value
             let subject, body = DigestMessage.format catalog language link counts
-            DigestSmtp.send config.Smtp (EmailAddress.format recipient) subject body ct
+
+            DigestSmtp.send
+                (logFailure sink)
+                config.Smtp
+                (EmailAddress.format recipient)
+                subject
+                body
+                ct
 
         let observe (summary: DigestRunSummary) =
             let outcomes =

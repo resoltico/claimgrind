@@ -1,15 +1,18 @@
-import { hostFailureConsequence } from "../protocol/delivery";
+import { changeFate, hostFailureConsequence } from "../protocol/delivery";
 import { waitUntil } from "../utils/waitUntil";
 import { captureBusinessDateObserver, type BusinessDateScope } from "./businessDateObservation";
 import type { PreparedRequest } from "../protocol/preparedRequest";
-import { sendHttp } from "./transport";
-import { reportSessionLoss } from "../session/sessionLoss";
+import { reportCredentialRefusal, sendHttp } from "./transport";
+import { reportChange } from "../session/sessionLoss";
 import { responseBytes } from "./responseBytes";
-import type { ApiResult, ServiceResponse } from "../protocol/types";
+import type { ApiResult, EndpointOutcome, ServiceResponse } from "../protocol/types";
 import { withinResponseDeadline } from "./responseDeadline";
-import { localNotice } from "../protocol/notices";
+import { localNotice, type OpenNotice } from "../protocol/notices";
+import { openNotice, resultNotice } from "./outcomes";
 import {
+  type ApprovalRequest,
   type EndpointId,
+  type Link,
   type Representation,
   representationHeader,
   type RequestByEndpoint,
@@ -20,6 +23,7 @@ import {
   correlationOf,
   isEndpointResponse,
   matchesApplicationReplyStatus,
+  replyKinds,
 } from "@contracts/client";
 import { operationTask } from "../protocol/taskCatalog";
 import { acceptsJsonMedia, admitBytes } from "../protocol/schema";
@@ -31,6 +35,7 @@ export { resultNotice } from "./outcomes";
 export const apiEndpoints = {
   session: "session",
   sessionLogout: "session.logout",
+  approvalStart: "approval.start",
   operationPreview: "operation.preview",
   operationExecute: "operation.execute",
   caseGet: "case.get",
@@ -56,6 +61,22 @@ export const apiEndpoints = {
   terminateOwnSessions: "session.terminateOwn",
   terminatePersonSessions: "people.terminateSessions",
 } as const satisfies Readonly<Record<string, EndpointId>>;
+/**
+ * Requests that the server refuses only for the reader's access or question. The reads are those a
+ * document may link to. They end in Refusal.Access, InvalidCursor,
+ * TraversalChanged, InvalidInput, CaseDateRange, DisclosureDateRange or ApprovalRequired (Application/Reads,
+ * PeopleQueries.fs, OperationService.fs for a lookup). A request for access is about the person who
+ * sends it (AccessRequestQueries.fs). A refused command also says something about the case or
+ * account it was for, even without arguments, so no other command belongs here. Starting an
+ * approval looks at the person's sign-in only, not at what they ask to have approved.
+ */
+export type ReaderEndpoint =
+  | Link["endpoint"]
+  | (typeof apiEndpoints)["peopleRequestsSubmit" | "session" | "sessionLogout" | "approvalStart"];
+export const readerNotice = (
+  _endpoint: ReaderEndpoint,
+  result: ApiResult<EndpointOutcome>,
+): OpenNotice => openNotice(resultNotice(result)) ?? localNotice("incomplete");
 const businessDateScope = (id: EndpointId): BusinessDateScope =>
   id === apiEndpoints.context ? "REQUESTER" : "RESOURCE";
 const responseLimit = strictByteProfile.maximumResponseBytes;
@@ -143,6 +164,11 @@ const result = async <K extends EndpointId, R extends Representation>(
   }
   return { kind: "deliveryFailure", notice: { kind: "invalidHttp", status: response.status } };
 };
+/**
+ * Wide enough for what one person's queue of reads refuses at once to be read in turn, and short
+ * enough that a renewal can be refused twice and still arrive before the facts leave the screen.
+ */
+const resendSpreadMs = 500;
 const retryRateLimited = async <T>(
   request: () => Promise<{ response: Response; reply: ApiResult<T> }>,
   signal: AbortSignal,
@@ -162,26 +188,45 @@ const retryRateLimited = async <T>(
   if (advised === null || advised > 5000) {
     return first;
   }
-  await waitUntil(Date.now() + advised, signal);
+  // Views that renew together are refused together. Coming back at one moment, they would be again.
+  await waitUntil(Date.now() + advised + Math.random() * resendSpreadMs, signal);
   return signal.aborted ? first : request();
 };
 
-const reportOwnedSessionLoss = (
-  response: Response,
-  signal: AbortSignal,
-  reply: ApiResult<unknown>,
+/** What a request for a read that needs an approval shows, and who learns what came of it. */
+export type PresentedApproval = Readonly<{
+  headers: Readonly<Record<string, string>>;
+  answered: (headers: Headers, refused: boolean) => void;
+}>;
+const requestHeaders = (
   credential: string | undefined,
-  preparationId: string | undefined,
+  {
+    representation,
+    installationId,
+    hasBody,
+    approval,
+  }: Readonly<{
+    representation: Representation | undefined;
+    installationId: string | undefined;
+    hasBody: boolean;
+    approval: PresentedApproval | undefined;
+  }>,
+): Record<string, string> => ({
+  Accept: "application/json",
+  "ClaimGrind-Contract": consumerContractIdentity,
+  ...(representation === undefined ? {} : { [representationHeader]: representation }),
+  ...(installationId === undefined ? {} : { "ClaimGrind-Installation": installationId }),
+  ...(credential === undefined ? {} : { "X-ClaimGrind-Antiforgery": credential }),
+  ...(hasBody ? { "Content-Type": "application/json" } : {}),
+  ...approval?.headers,
+});
+const reportToApproval = (
+  approval: PresentedApproval | undefined,
+  response: Response,
+  reply: ApiResult<EndpointOutcome>,
 ) => {
-  if (
-    response.status === 401 &&
-    !signal.aborted &&
-    credential !== undefined &&
-    preparationId !== undefined
-  ) {
-    const rejectedBeforeDispatch =
-      reply.kind === "hostFailure" && reply.failure.code === "SESSION_REJECTED";
-    reportSessionLoss(credential, rejectedBeforeDispatch ? preparationId : undefined);
+  if (reply.kind === "outcome") {
+    approval?.answered(response.headers, reply.value.outcome.kind === replyKinds.REJECTED);
   }
 };
 
@@ -201,7 +246,7 @@ function send<K extends EndpointId, R extends Representation>(
   input: RequestByEndpoint[K] | undefined,
   installationId: string | undefined,
   representation: R,
-  preparationId?: string,
+  approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, R>>>;
 function send<K extends EndpointId>(
   id: K,
@@ -211,7 +256,7 @@ function send<K extends EndpointId>(
   input: RequestByEndpoint[K] | undefined,
   installationId?: string,
   representation: Representation = "HUMAN",
-  preparationId?: string,
+  approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, Representation>>> {
   if (signal.aborted) {
     return Promise.resolve({
@@ -241,22 +286,12 @@ function send<K extends EndpointId>(
       dispatched: false,
     });
   }
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    "ClaimGrind-Contract": consumerContractIdentity,
-  };
-  if (endpoint.requiresRepresentation) {
-    headers[representationHeader] = representation;
-  }
-  if (installationId !== undefined) {
-    headers["ClaimGrind-Installation"] = installationId;
-  }
-  if (credential !== undefined) {
-    headers["X-ClaimGrind-Antiforgery"] = credential;
-  }
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-  }
+  const headers = requestHeaders(credential, {
+    representation: endpoint.requiresRepresentation ? representation : undefined,
+    installationId,
+    hasBody: body !== undefined,
+    approval,
+  });
   const observeDate = captureBusinessDateObserver(businessDateScope(id), credential);
   const network = async (
     deliveredSignal: AbortSignal,
@@ -266,20 +301,14 @@ function send<K extends EndpointId>(
     }
     try {
       const { response, reply } = await retryRateLimited(async () => {
-        const attempted = await sendHttp(
-          endpoint,
-          headers,
-          body,
-          deliveredSignal,
-          preparationId !== undefined,
-        );
+        const attempted = await sendHttp(endpoint, headers, body, deliveredSignal);
         const decoded = await result(id, attempted, deliveredSignal, input, representation);
         return { response: attempted, reply: decoded };
       }, deliveredSignal);
-      reportOwnedSessionLoss(response, deliveredSignal, reply, credential, preparationId);
       if (!signal.aborted && !deliveredSignal.aborted && reply.kind === "outcome") {
         observeDate(reply.value);
       }
+      reportToApproval(approval, response, reply);
       return reply;
     } catch {
       return {
@@ -304,6 +333,7 @@ function request<K extends EndpointId, R extends Representation>(
   signal: AbortSignal | undefined,
   installationId: string | undefined,
   representation: R,
+  approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, R>>>;
 function request<K extends EndpointId>(
   id: K,
@@ -312,6 +342,7 @@ function request<K extends EndpointId>(
   signal?: AbortSignal,
   installationId?: string,
   representation: Representation = "HUMAN",
+  approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, Representation>>> {
   return withinResponseDeadline(
     (owned) =>
@@ -323,6 +354,7 @@ function request<K extends EndpointId>(
         body,
         installationId,
         representation,
+        approval,
       ),
     signal,
   );
@@ -341,6 +373,7 @@ export function requestEndpoint<K extends EndpointId, R extends Representation>(
   signal: AbortSignal | undefined,
   installationId: string | undefined,
   representation: R,
+  approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, R>>>;
 export function requestEndpoint<K extends EndpointId>(
   id: K,
@@ -349,8 +382,9 @@ export function requestEndpoint<K extends EndpointId>(
   signal?: AbortSignal,
   installationId?: string,
   representation: Representation = "HUMAN",
+  approval?: PresentedApproval,
 ): Promise<ApiResult<ServiceResponse<K, Representation>>> {
-  return request(id, credential, input, signal, installationId, representation);
+  return request(id, credential, input, signal, installationId, representation, approval);
 }
 const uploadAttachment = (
   prepared: PreparedRequest<"operation.execute">,
@@ -358,7 +392,6 @@ const uploadAttachment = (
   credential: string,
   installationId: string,
   callerSignal: AbortSignal,
-  firstWrite = false,
 ): Promise<ApiResult<ServiceResponse<"operation.execute">>> =>
   withinResponseDeadline(
     async (signal, admit) => {
@@ -394,7 +427,8 @@ const uploadAttachment = (
             },
             form,
             signal,
-            firstWrite,
+            // The page may cancel the transfer when its session ends, so the reply is read before.
+            false,
           );
           const decoded = await result(
             prepared.endpoint,
@@ -415,13 +449,9 @@ const uploadAttachment = (
           };
         }
         admit(reply);
-        reportOwnedSessionLoss(
-          response,
-          signal,
-          reply,
-          credential,
-          firstWrite ? prepared.input.operationId : undefined,
-        );
+        if (!signal.aborted) {
+          reportCredentialRefusal(response, credential);
+        }
         if (!signal.aborted && reply.kind === "outcome") {
           observeDate(reply.value);
         }
@@ -441,9 +471,13 @@ export const service = {
   uploadAttachment,
   session: (signal?: AbortSignal) => request("session", undefined, undefined, signal),
   logout: (credential: string) => request("session.logout", credential, {}),
+  startApproval: (
+    approved: ApprovalRequest,
+    language: string,
+    credential: string,
+    signal: AbortSignal,
+  ) => request(apiEndpoints.approvalStart, credential, { request: approved, language }, signal),
   context: (credential: string, signal?: AbortSignal) => request("context", credential, {}, signal),
-  get: (caseReference: string, credential: string, signal?: AbortSignal) =>
-    request("case.get", credential, { target: { kind: "REFERENCE", caseReference } }, signal),
   list: (cursor: string | null, limit: number, credential: string, signal?: AbortSignal) =>
     request("case.list", credential, { ...(cursor === null ? {} : { cursor }), limit }, signal),
   peopleList: (cursor: string | null, credential: string, signal?: AbortSignal) =>
@@ -470,7 +504,14 @@ export const service = {
     credential: string,
     installationId: string | undefined,
     signal?: AbortSignal,
-  ) => request("operation.get", credential, { operationId }, signal, installationId),
+  ) =>
+    request("operation.get", credential, { operationId }, signal, installationId).then((reply) => {
+      const fate = changeFate(reply);
+      if (fate !== null) {
+        reportChange(operationId, fate);
+      }
+      return reply;
+    }),
   preview: (
     prepared: PreparedRequest<"operation.execute">,
     credential: string,
@@ -486,7 +527,6 @@ export const service = {
           prepared.input,
           undefined,
           "HUMAN",
-          prepared.input.operationId,
         ),
       signal,
     ),
@@ -494,7 +534,6 @@ export const service = {
     prepared: PreparedRequest<"operation.execute">,
     credential: string,
     installationId: string | undefined,
-    firstWrite = false,
   ) =>
     withinResponseDeadline((owned) =>
       send(
@@ -505,7 +544,6 @@ export const service = {
         prepared.input,
         installationId,
         "HUMAN",
-        firstWrite ? prepared.input.operationId : undefined,
       ),
     ),
 };

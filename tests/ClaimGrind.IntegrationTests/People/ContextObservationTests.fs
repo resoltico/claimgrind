@@ -72,7 +72,7 @@ let tests =
                                         DomainInputs.actorProfile
                                     ))
 
-                            return! Service.executeSubmission (admin) submission (token)
+                            return! ApprovedService.executeSubmission (admin) submission (token)
                         })
                         |> Async.AwaitTask
 
@@ -104,7 +104,7 @@ let tests =
                                 "people.disable"
                                 (Map.empty)
 
-                        return! Service.executeSubmission (admin) submission (token)
+                        return! ApprovedService.executeSubmission (admin) submission (token)
                     })
                     |> Async.AwaitTask
 
@@ -253,7 +253,14 @@ let peoplePageBasis =
                     check (read history).Basis
 
                     let! requests =
-                        Service.accessRequests service { AfterCursor = None; Limit = 50 } token
+                        Service.accessRequests
+                            service
+                            {
+                                AfterCursor = None
+                                Limit = 50
+                                Traversal = None
+                            }
+                            token
                         |> Async.AwaitTask
 
                     check (read requests).Basis

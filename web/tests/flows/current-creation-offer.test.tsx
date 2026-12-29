@@ -65,6 +65,7 @@ beforeEach(() => {
           authenticated: true,
           contractIdentity: consumerContractIdentity,
           antiforgeryToken: "current-offer-token",
+          sessionName: "a".repeat(64),
         },
       },
     },
@@ -129,10 +130,16 @@ const freshContext = async (
     now.mockRestore();
   }
 };
+vi.setConfig({ testTimeout: 60_000 });
+/**
+ * Loading the page and filling in the form prepare a test and are not what it checks. They take a
+ * second of work, so they have room on a busy computer. What follows keeps the usual limits.
+ */
+const opening = { timeout: 30_000 };
 const openDraft = async () => {
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("link", { name: "Open a case" }));
-  const claimant = await screen.findByRole("textbox", { name: "Policy number" });
+  await user.click(await screen.findByRole("link", { name: "Open a case" }, opening));
+  const claimant = await screen.findByRole("textbox", { name: "Policy number" }, opening);
   await user.type(claimant, "Owned creation draft");
   const date = screen.getByRole("group", { name: "Incident date" });
   const day = date.querySelector<HTMLElement>('[data-type="day"]');
@@ -209,7 +216,7 @@ it.each([false, true])(
     expect(execute).not.toHaveBeenCalled();
   },
 );
-it("invalidates prepared OPEN consent when disclosure refresh removes the current offer", async () => {
+it("hides a review while its action is not offered and asks for it again before it returns", async () => {
   const context = mockEndpoint("context").mockResolvedValue(contextReply(true));
   const preview = vi
     .spyOn(service, "preview")
@@ -238,13 +245,11 @@ it("invalidates prepared OPEN consent when disclosure refresh removes the curren
   expect(execute).not.toHaveBeenCalled();
   expect(preview).toHaveBeenCalledOnce();
   await freshContext(context, true);
-  expect(document.querySelector("button[data-confirm-operation]")).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Review changes" }));
   await waitFor(() => {
-    expect(preview).toHaveBeenCalledTimes(2);
+    expect(document.querySelector("button[data-confirm-operation]")).not.toBeNull();
   });
-  expect(preview.mock.calls[1]?.[0].input.operationId).not.toBe(prepared.input.operationId);
-  expect(document.querySelector("button[data-confirm-operation]")).not.toBeNull();
+  expect(preview).toHaveBeenCalledTimes(2);
+  expect(preview.mock.calls[1]?.[0]).toBe(prepared);
   expect(execute).not.toHaveBeenCalled();
 });
 it("does not restore masked creation entry from a fresh no-OPEN observation, then restores on fresh OPEN", async () => {
@@ -276,6 +281,8 @@ it("does not restore masked creation entry from a fresh no-OPEN observation, the
   });
   render(<App />);
   const { user } = await openDraft();
+  // The refusal has the page asked again, and that answer no longer offers a new case.
+  context.mockResolvedValue(contextReply(false));
   await user.click(screen.getByRole("button", { name: "Review changes" }));
   await waitFor(() => {
     expect(screen.queryByRole("group", { name: "Incident date" })).toBeNull();
@@ -352,12 +359,13 @@ it("keeps creation authoring locked during preparation, submission and an unknow
     preparing.resolve(reviewed(prepared));
     await preparing.promise;
   });
+  // The review arrived while its facts were hidden, so it is asked for again before it is shown.
+  expect(preview).toHaveBeenCalledOnce();
   await freshContext(context, true);
-  expect(document.querySelector("button[data-confirm-operation]")).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Review changes" }));
   await waitFor(() => {
     expect(preview).toHaveBeenCalledTimes(2);
   });
+  expect(preview.mock.calls[1]?.[0]).toBe(prepared);
   const confirm = await screen.findByRole("button", { name: "Open a case" });
   await user.click(confirm);
   expect(execute).toHaveBeenCalledOnce();

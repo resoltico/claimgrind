@@ -41,7 +41,7 @@ let tests =
                         let! actor = caseWorker database.Fixture
 
                         let! opened =
-                            Service.executeSubmission
+                            ApprovedService.executeSubmission
                                 actor
                                 (((request
                                     (database.Fixture)
@@ -58,7 +58,7 @@ let tests =
                         let target = CaseSelector.Id parent
 
                         let! changed =
-                            Service.executeSubmission
+                            ApprovedService.executeSubmission
                                 actor
                                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                                     "work.update"

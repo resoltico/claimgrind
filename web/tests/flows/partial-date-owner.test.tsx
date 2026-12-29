@@ -22,6 +22,7 @@ vi.mock("../../src/session/useSession", () => ({
     logout: () => Promise.resolve(),
     refreshAfterTermination: vi.fn(),
     refresh: () => Promise.resolve(),
+    end: { phase: { kind: "OPEN" }, confirm: vi.fn() },
   }),
 }));
 beforeEach(() => {

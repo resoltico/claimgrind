@@ -20,6 +20,32 @@ window.addEventListener("resize", () => {
   fitSurface();
 });
 
+/**
+ * PDF.js continues a page in animation frames. A browser stops those while this document is scrolled
+ * out of view, and the page would never finish. It is painted on a canvas that nobody sees before it
+ * is complete, so it needs no frames, only turns that leave room for messages.
+ */
+const continueWithoutFrames = () => {
+  const turns = new MessageChannel();
+  const waiting = new Map<number, FrameRequestCallback>();
+  let last = 0;
+  turns.port1.onmessage = ({ data }: MessageEvent<number>) => {
+    const next = waiting.get(data);
+    waiting.delete(data);
+    next?.(performance.now());
+  };
+  window.requestAnimationFrame = (next) => {
+    last += 1;
+    waiting.set(last, next);
+    turns.port2.postMessage(last);
+    return last;
+  };
+  window.cancelAnimationFrame = (turn) => {
+    waiting.delete(turn);
+  };
+};
+continueWithoutFrames();
+
 const pageCanvas = (width: number, height: number) => {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     throw new Error("Invalid PDF page geometry.");

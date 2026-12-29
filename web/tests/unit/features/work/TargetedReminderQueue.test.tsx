@@ -93,6 +93,7 @@ it("navigates from the supplied case workspace link into a visible targeted queu
       target: { kind: "REFERENCE", caseReference: reference },
       includeInactive: true,
       state: "ANY",
+      traversal: "KEEP_POSITION",
       limit: 50,
     });
   });
@@ -121,7 +122,7 @@ it.each<CaseSelector>([
     expect(screen.getByText(text)).toBeVisible();
     expect(screen.getByText(text).closest("bdi")).not.toBeNull();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Load more" }));
+    await user.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => {
       expect(reads.mock.calls.at(-1)?.[1]).toMatchObject({ cursor: "opaque-next", target });
     });
@@ -134,6 +135,7 @@ it.each<CaseSelector>([
         text: "synthetic action",
         state: "PENDING",
         includeInactive: true,
+        traversal: "KEEP_POSITION",
         limit: 50,
       });
     });
@@ -163,6 +165,7 @@ it("keeps the active case visible through real filter composition and reload", a
       due: "TODAY",
       assignment: "ASSIGNED_TO_ME",
       text: "synthetic action",
+      traversal: "KEEP_POSITION",
       limit: 50,
     });
   });
@@ -176,6 +179,7 @@ it("keeps the active case visible through real filter composition and reload", a
       due: "TODAY",
       assignment: "ASSIGNED_TO_ME",
       text: "synthetic action",
+      traversal: "KEEP_POSITION",
       limit: 50,
     });
   });

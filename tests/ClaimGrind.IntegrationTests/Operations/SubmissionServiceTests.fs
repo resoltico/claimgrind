@@ -91,7 +91,7 @@ let private lifecycle (database: PostgresFixture.Database) =
 
         let! stillBefore = OperationStorage.position inspector token
         Expect.equal stillBefore before "Preview does not append"
-        let! reply = Service.executeSubmission services opening token
+        let! reply = ApprovedService.executeSubmission services opening token
         let opened = accepted reply
         let parent = CaseId.ofOperationId opened.OperationId
         let! current = Service.get services { Target = CaseSelector.Id parent } token
@@ -105,7 +105,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                 (Binding.CaseNew Revision.zero)
                 opening.Envelope.Inputs
 
-        let! distinct = Service.executeSubmission services laterOpening token
+        let! distinct = ApprovedService.executeSubmission services laterOpening token
 
         Expect.notEqual
             ((accepted distinct |> caseReceipt).Reference)
@@ -122,7 +122,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                      (Submissions.field BusinessField.ClaimedAmount)
                      (SubmissionValue.Text "1000"))
 
-        let! replay = Service.executeSubmission services alias token
+        let! replay = ApprovedService.executeSubmission services alias token
 
         expectReceipt
             (replayReceipt replay)
@@ -139,7 +139,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                      (Submissions.field BusinessField.PolicyNumber)
                      (SubmissionValue.Text "Different claimant"))
 
-        let! conflict = Service.executeSubmission services changed token
+        let! conflict = ApprovedService.executeSubmission services changed token
 
         Expect.equal
             conflict.Outcome
@@ -157,7 +157,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                         SubmissionValue.Text "Private summary"
                     ])
 
-        let! workReply = Service.executeSubmission services work token
+        let! workReply = ApprovedService.executeSubmission services work token
         accepted workReply |> ignore
         let! currentWork = Service.get services { Target = CaseSelector.Id parent } token
         let currentWork = read currentWork
@@ -183,7 +183,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                 ))
                 Map.empty
 
-        let! stale = Service.executeSubmission services staleErase token
+        let! stale = ApprovedService.executeSubmission services staleErase token
 
         match stale.Outcome with
         | ExecuteResult.Rejected _ -> ()
@@ -196,7 +196,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                 (Binding.Case(CaseSelector.Id parent, Revision.first))
                 CaseTransitionInputs.closed
 
-        let! closed = Service.executeSubmission services close token
+        let! closed = ApprovedService.executeSubmission services close token
         accepted closed |> ignore
 
         let staleClose =
@@ -206,7 +206,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                 (Binding.Case(CaseSelector.Id parent, Revision.first))
                 CaseTransitionInputs.closed
 
-        let! stale = Service.executeSubmission services staleClose token
+        let! stale = ApprovedService.executeSubmission services staleClose token
 
         match stale.Outcome with
         | ExecuteResult.Rejected(Refusal.RevisionConflict conflict) ->
@@ -307,7 +307,7 @@ let private widePrincipal (database: PostgresFixture.Database) =
                                  Contact = None
                              }))
 
-            let! reply = Service.executeSubmission services registration token
+            let! reply = ApprovedService.executeSubmission services registration token
             acceptedPeople reply
             let actor = operation |> OperationId.create |> Option.get |> ActorId.ofOperationId
 
@@ -378,7 +378,7 @@ let private replayPermission (database: PostgresFixture.Database) =
                                  }
                          ]))
 
-        let! admitted = Service.executeSubmission first input token
+        let! admitted = ApprovedService.executeSubmission first input token
         acceptedPeople admitted
         let second = core fixture other
 
@@ -400,7 +400,7 @@ let private replayPermission (database: PostgresFixture.Database) =
                              Contact = None
                          }))
 
-        let! created = Service.executeSubmission first registration token
+        let! created = ApprovedService.executeSubmission first registration token
         acceptedPeople created
 
         let! revoked =
@@ -415,7 +415,7 @@ let private replayPermission (database: PostgresFixture.Database) =
                 false
 
         acceptedPeople revoked
-        let! replay = Service.executeSubmission first registration token
+        let! replay = ApprovedService.executeSubmission first registration token
 
         Expect.equal
             replay.Outcome
@@ -434,7 +434,7 @@ let private replayPermission (database: PostgresFixture.Database) =
                 true
 
         acceptedPeople restored
-        let! replay = Service.executeSubmission first registration token
+        let! replay = ApprovedService.executeSubmission first registration token
         replayReceipt replay |> ignore
 
         let! bootstrap =

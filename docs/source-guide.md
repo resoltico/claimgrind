@@ -165,6 +165,7 @@ Use the owner’s declaration to find the current version and admission rules.
 | CLI and browser recovery records | [CLI journal](../src/ClaimGrind.Cli/Recovery/RecoveryJournal.fs) and [browser journal protocol](../web/src/protocol/recoveryJournal.ts) |
 | Browser preferences | [Preference store](../web/src/presentation/preferences.ts) |
 | Stored browser sessions | [Session storage](../src/ClaimGrind.Application/Storage/SessionStore.fs) and [ticket protection](../src/ClaimGrind.Server/Security.fs) |
+| Session limits and the person's activity | [Session end](../src/ClaimGrind.Application.Contracts/SessionEnd.fs), its [headers](../src/ClaimGrind.Wire/Api/SessionActivity.fs) and [what counts as input](../web/src/session/personInput.ts) |
 | Public asset manifest | [Build plugin](../web/scripts/public-assets.plugin.mjs) and [server admission](../src/ClaimGrind.Server/PublicAssets.fs) |
 
 ## Other starting points

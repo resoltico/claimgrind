@@ -186,7 +186,11 @@ let tests =
                 hidden capture.Text "Structured logging"
 
                 use sink = new StringWriter()
-                use provider = new ClaimGrind.Server.FrameworkExceptionLog(sink)
+
+                use provider =
+                    new ClaimGrind.Server.FrameworkExceptionLog(
+                        ClaimGrind.Server.RequestLog.reportException sink
+                    )
 
                 (provider :> ILoggerProvider)
                     .CreateLogger("framework")

@@ -54,6 +54,8 @@ const PeopleForm = ({ kind }: { kind: "people.grant" | "people.revoke" }) => {
       { "input:scope": "INSTALLATION" },
     ),
     current: null,
+    observedCase: null,
+    selectedPerson: { actorId: "10000000-0000-4000-8000-000000000001", observed: true },
     credential: "synthetic-token",
     onLockChange: noLockChange,
   });

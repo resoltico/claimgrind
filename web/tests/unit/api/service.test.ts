@@ -1,12 +1,16 @@
 import { changeConsequence } from "../../../src/protocol/delivery";
 import { isHostFailure } from "../../../src/protocol/client";
 import { afterEach, it, expect, vi } from "vitest";
+import { observeSessionDoubt, observeSessionLoss } from "../../../src/session/sessionLoss";
 import {
   type ApiResult,
   type EndpointOutcome,
   service,
   requestEndpoint,
 } from "../../../src/api/service";
+
+const readCase = (caseReference: string) =>
+  requestEndpoint("case.get", "csrf", { target: { kind: "REFERENCE", caseReference } });
 
 it("admits typed host input problems only for an input failure and its HTTP status", () => {
   const failure = {
@@ -255,7 +259,7 @@ it("admits structurally valid server reads without reconstructing business corre
     },
   };
   vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(sample)));
-  expect((await service.get("AUTHORED-REFERENCE", "csrf")).kind).toBe("outcome");
+  expect((await readCase("AUTHORED-REFERENCE")).kind).toBe("outcome");
 });
 it("dispatches independent reads immediately and cancels an obsolete fetch", async () => {
   const signals: AbortSignal[] = [];
@@ -294,44 +298,51 @@ it("dispatches independent reads immediately and cancels an obsolete fetch", asy
   third.abort();
   await Promise.all([summary, views]);
 });
-it("retries a busy read once when the host advises five seconds", async () => {
-  vi.useFakeTimers();
-  const busy = () =>
-    new Response(
-      JSON.stringify({
-        hostFailure: {
-          code: "RATE_LIMITED",
-          phase: "NOT_STARTED",
+it.each([
+  { random: 0, resent: 5000 },
+  { random: 0.9, resent: 5450 },
+])(
+  "retries a busy read once, $resent ms after a refusal advising five seconds",
+  async ({ random, resent }) => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(random);
+    const busy = () =>
+      new Response(
+        JSON.stringify({
+          hostFailure: {
+            code: "RATE_LIMITED",
+            phase: "NOT_STARTED",
+          },
+        }),
+        {
+          status: 429,
+          headers: {
+            "content-type": "application/json",
+            "Retry-After": "5",
+          },
         },
-      }),
-      {
-        status: 429,
-        headers: {
-          "content-type": "application/json",
-          "Retry-After": "5",
-        },
-      },
+      );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(busy()).mockResolvedValueOnce(busy()),
     );
-  vi.stubGlobal(
-    "fetch",
-    vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(busy()).mockResolvedValueOnce(busy()),
-  );
-  const pending = requestEndpoint("case.list", "csrf", {
-    limit: 50,
-  });
-  await vi.advanceTimersByTimeAsync(4999);
-  expect(fetch).toHaveBeenCalledTimes(1);
-  await vi.advanceTimersByTimeAsync(1);
-  const result = await pending;
-  expect(result).toMatchObject({
-    kind: "hostFailure",
-    status: 429,
-    failure: {
-      code: "RATE_LIMITED",
-    },
-  });
-  expect(fetch).toHaveBeenCalledTimes(2);
-});
+    const pending = requestEndpoint("case.list", "csrf", {
+      limit: 50,
+    });
+    await vi.advanceTimersByTimeAsync(resent - 1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    const result = await pending;
+    expect(result).toMatchObject({
+      kind: "hostFailure",
+      status: 429,
+      failure: {
+        code: "RATE_LIMITED",
+      },
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  },
+);
 
 it.each(["6", "3600", "soon"])(
   "leaves a busy refusal standing when the host advises %s",
@@ -456,7 +467,7 @@ it.each(["2024-02-30", "0000-01-01", "2023-02-29", "2024-02-29\n"])(
         }),
       ),
     );
-    expect((await service.get("REF", "csrf")).kind).toBe("deliveryFailure");
+    expect((await readCase("REF")).kind).toBe("deliveryFailure");
   },
 );
 it.each(["2024-02-29T23:59:59.123456Z", "2024-02-29T23:59:59.1234567Z"])(
@@ -480,7 +491,7 @@ it.each(["2024-02-29T23:59:59.123456Z", "2024-02-29T23:59:59.1234567Z"])(
         }),
       ),
     );
-    const result = await service.get("REF", "csrf");
+    const result = await readCase("REF");
     // Observation instants use the six-fraction codec; seven-fraction values are admitted by their own declared roots only.
     expect(result.kind).toBe(observedAt.endsWith("123456Z") ? "outcome" : "deliveryFailure");
   },
@@ -544,4 +555,45 @@ it("admits complete dismissal controls but rejects impossible task associations 
     );
   }
   expect(fetch).toHaveBeenCalledTimes(4);
+});
+
+it.each([
+  [401, "SESSION_REJECTED", "LOST"],
+  [403, "ANTIFORGERY_REJECTED", "DOUBTED"],
+] as const)("tells the page of a %i %s", async (status, code, expected) => {
+  const told: unknown[] = [];
+  const stop = [
+    observeSessionLoss((credential) => {
+      told.push(["LOST", credential]);
+    }),
+    observeSessionDoubt((credential) => {
+      told.push(["DOUBTED", credential]);
+    }),
+  ];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ hostFailure: { code, phase: "NOT_STARTED" } }), {
+          status,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    ),
+  );
+  const change = prepared();
+  try {
+    await readCase("CLM-1");
+    await service.preview(change, "csrf");
+    await service.execute(change, "csrf", installation);
+  } finally {
+    for (const end of stop) {
+      end();
+    }
+  }
+  expect(told).toEqual([
+    [expected, "csrf"],
+    [expected, "csrf"],
+    [expected, "csrf"],
+  ]);
 });

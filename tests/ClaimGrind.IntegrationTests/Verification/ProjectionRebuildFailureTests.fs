@@ -310,7 +310,7 @@ let private writerRace database =
         do! waitFor database.SuperuserSource advisoryWait
 
         let writing =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)

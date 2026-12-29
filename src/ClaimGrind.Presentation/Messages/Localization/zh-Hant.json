@@ -49,9 +49,19 @@
     "source": "bbb46788e17a",
     "machineMade": true
   },
+  "task.people.endAccess.label": {
+    "text": "結束目前的存取",
+    "source": "c6d30bd2af58",
+    "machineMade": true
+  },
   "task.people.recoverOwner.meaning": {
     "text": "恢復使用者帳戶的安裝擁有者權限，或註冊新的擁有者。",
     "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "task.people.endAccess.meaning": {
+    "text": "結束此帳戶目前的所有登入。其角色和啟用狀態保持不變。",
+    "source": "6279f1ab230f",
     "machineMade": true
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -62,6 +72,16 @@
   "diagnostic.NO_CHANGES": {
     "text": "請至少更改一個值。",
     "source": "819e0906065e",
+    "machineMade": true
+  },
+  "notice.approvalNeeded": {
+    "text": "此更改需要您核准：您將重新登入，僅核准此請求。",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "讀取此內容需要您的核准：您重新登入以核准，然後可以在有限的時間內繼續讀取。",
+    "source": "8841bac35cba",
     "machineMade": true
   },
   "notice.changesOwnSignInIdentity": {
@@ -607,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "因維護暫停更改。您仍可查看案件並檢查此前的更改。",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "請重新登入以核准此請求。核准僅對其所針對的那一個請求有效，且僅在幾分鐘內有效。",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {
@@ -3639,6 +3664,11 @@
     "source": "78dafa13c3bd",
     "machineMade": true
   },
+  "label.actionNotCurrentlyOffered": {
+    "text": "目前不提供此操作。",
+    "source": "793484a81b6a",
+    "machineMade": true
+  },
   "task.case.correctPayment.label": {
     "text": "更正付款紀錄",
     "source": "22b058e234e0",
@@ -5689,6 +5719,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "需要第二重驗證",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "請登出，然後使用通行金鑰、驗證器應用程式或 ClaimGrind 接受的其他第二重驗證方式登入。如果您剛剛設定了其中一種，請用它重新登入。如果您沒有，請聯絡管理員。",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "已申請存取權限",
     "source": "119387f35ffc",
@@ -5904,14 +5944,29 @@
     "source": "c7f09f79feec",
     "machineMade": true
   },
-  "input.consistentSnapshot.label": {
-    "text": "維持相同的登記冊狀態",
-    "source": "1eee71db4a0b",
+  "input.traversal.label": {
+    "text": "清單發生變化時",
+    "source": "c06247305c98",
     "machineMade": true
   },
-  "input.consistentSnapshot.rule": {
-    "text": "如果載入更多結果時登記冊有更新，請從第一頁重新開始。",
-    "source": "6a6641f6f2ee",
+  "input.traversal.rule": {
+    "text": "選擇清單自第一頁後發生變化時後續頁面的行為。未設定時，分頁結束，需要重新開始。",
+    "source": "b288ea1dca98",
+    "machineMade": true
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "從第一頁重新開始",
+    "source": "7e234e2758e7",
+    "machineMade": true
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "從同一位置繼續",
+    "source": "a680bdae28ff",
+    "machineMade": true
+  },
+  "notice.listChanged": {
+    "text": "此清單已發生變化。",
+    "source": "7f5646f2bf06",
     "machineMade": true
   },
   "label.review.exactInstruction": {
@@ -6462,6 +6517,11 @@
   "task.people.recoverOwner.activity": {
     "text": "已恢復擁有者存取權限",
     "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "task.people.endAccess.activity": {
+    "text": "已結束帳戶先前的登入",
+    "source": "881149ecbe99",
     "machineMade": true
   },
   "label.accountName": {

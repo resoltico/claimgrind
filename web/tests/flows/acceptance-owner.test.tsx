@@ -2,6 +2,7 @@ import { Page } from "../../src/ui/Page";
 import { requesterLinks, activeRequester } from "../support/human-requester.fixtures";
 import { stubViewCounts } from "../support/dashboard-context.fixtures";
 import { beforeEach, expect, it, vi, afterEach } from "vitest";
+import { act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { render } from "../support/presentation-test-support";
 import { Dashboard } from "../../src/shell/Dashboard";
@@ -174,15 +175,38 @@ it("ignores a late acceptance callback after an owner transition", async () => {
   expect(location.href).toBe(before);
 });
 
-it("masks own acceptance through a read invalidation and restores identity feedback after fresh authorization", async () => {
+it("keeps that the change was recorded while access is confirmed again", async () => {
   const view = await start();
   const original = audit.context!;
   audit.context = null;
   view.rerender(shown("actor-a-token", 1));
-  expect(view.container.querySelector(".status-banner[data-tone=success]")).toBeNull();
+  expect(view.container.querySelector(".status-banner[data-tone=success]")).not.toBeNull();
   audit.context = { ...original };
   view.rerender(shown("actor-a-token", 1));
   expect(view.container.querySelector(".status-banner[data-tone=success]")).not.toBeNull();
+});
+
+it("moves the focus to a recorded change only once access is confirmed", async () => {
+  const view = await start();
+  const original = audit.context!;
+  const banner = () => view.container.querySelector(".status-banner[data-tone=success]");
+  const accept = view.getByRole("button", { name: "Simulate admitted acceptance" });
+  audit.context = null;
+  view.rerender(shown("actor-a-token", 1));
+  await act(async () => {
+    accept.focus();
+    audit.callbacks.at(-1)!(audit.receipt!, "10000000-0000-7000-8000-000000000002");
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+  });
+  expect(banner()).not.toBeNull();
+  expect(banner()).not.toHaveFocus();
+  audit.context = { ...original };
+  view.rerender(shown("actor-a-token", 1));
+  await waitFor(() => {
+    expect(banner()).toHaveFocus();
+  });
 });
 
 it("does not restore prior acceptance after known case access is removed and later returns", async () => {

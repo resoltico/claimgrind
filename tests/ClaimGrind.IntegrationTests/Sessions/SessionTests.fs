@@ -10,6 +10,7 @@ open ClaimGrind.Domain
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
 open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
 open ClaimGrind.Application.Storage
 open ClaimGrind.Application.Reads
 open ClaimGrind.Application.Execution
@@ -60,13 +61,13 @@ let private lifecycle (database: PostgresFixture.Database) =
             SessionStore(database.RuntimeSource, database.Installation) :> ISessionStore
 
         let! key = create first
-        let! read = (second.Retrieve(key, token) |> SessionResults.payload)
+        let! read = (second.Retrieve(key, None, token) |> SessionResults.payload)
         Expect.equal read (Some payload) "Another instance reads the committed session"
 
         let restarted =
             SessionStore(database.RuntimeSource, database.Installation) :> ISessionStore
 
-        let! restored = (restarted.Retrieve(key, token) |> SessionResults.payload)
+        let! restored = (restarted.Retrieve(key, None, token) |> SessionResults.payload)
         Expect.equal restored read "A newly constructed instance needs no startup load"
         let! beforeRenewal = lifetime database key
 
@@ -87,7 +88,7 @@ let private lifecycle (database: PostgresFixture.Database) =
             beforeRenewal
             "Renewal preserves the original absolute and idle settings"
 
-        let! renewed = (first.Retrieve(key, token) |> SessionResults.payload)
+        let! renewed = (first.Retrieve(key, None, token) |> SessionResults.payload)
         Expect.equal renewed (Some [| 4uy; 5uy |]) "Renewal replaces only the protected payload"
         do! (first.Remove(key, SessionEndReason.Logout, token) |> SessionResults.value)
 
@@ -101,7 +102,7 @@ let private lifecycle (database: PostgresFixture.Database) =
              )
              |> SessionResults.value)
 
-        let! removed = (restarted.Retrieve(key, token) |> SessionResults.payload)
+        let! removed = (restarted.Retrieve(key, None, token) |> SessionResults.payload)
         Expect.isNone removed "Renew never recreates a logged-out session"
     }
 
@@ -118,7 +119,7 @@ let private deadlines (database: PostgresFixture.Database) =
                 "UPDATE claimgrind.sessions SET last_activity=clock_timestamp()+interval '1 hour' WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex')"
                 [| box key |]
 
-        let! backward = (store.Retrieve(key, token) |> SessionResults.payload)
+        let! backward = (store.Retrieve(key, None, token) |> SessionResults.payload)
         Expect.isNone backward "A backward observation invalidates the session"
         let! idle = create store
 
@@ -128,7 +129,7 @@ let private deadlines (database: PostgresFixture.Database) =
                 "UPDATE claimgrind.sessions SET created_at=clock_timestamp()-interval '1 hour',last_activity=clock_timestamp()-interval '30 minutes' WHERE key_digest=encode(sha256(convert_to($1,'UTF8')),'hex')"
                 [| box idle |]
 
-        let! expired = (store.Retrieve(idle, token) |> SessionResults.payload)
+        let! expired = (store.Retrieve(idle, None, token) |> SessionResults.payload)
         Expect.isNone expired "The idle deadline refuses at equality and after"
         let! absolute = create store
 
@@ -148,8 +149,71 @@ let private deadlines (database: PostgresFixture.Database) =
              )
              |> SessionResults.value)
 
-        let! ended = (store.Retrieve(absolute, token) |> SessionResults.payload)
+        let! ended = (store.Retrieve(absolute, None, token) |> SessionResults.payload)
         Expect.isNone ended "Renew refuses expired absolute deadlines"
+    }
+
+let private digestOf = "key_digest=encode(sha256(convert_to($1,'UTF8')),'hex')"
+
+/// Only what a request says about the person moves the idle limit.
+let private statedActivity (database: PostgresFixture.Database) =
+    task {
+        let store =
+            SessionStore(database.RuntimeSource, database.Installation) :> ISessionStore
+
+        let left (minutes: float) =
+            fun (found: RetrievedSession option) limit message ->
+                let ends = (Expect.wantSome found message).End
+                Expect.equal ends.Limit limit message
+                Expect.isLessThanOrEqual ends.Remaining (TimeSpan.FromMinutes minutes) message
+
+                Expect.isGreaterThan
+                    ends.Remaining
+                    (TimeSpan.FromMinutes minutes - TimeSpan.FromSeconds 20.)
+                    message
+
+        let retrieve key (age: float option) =
+            store.Retrieve(key, age |> Option.map TimeSpan.FromMinutes, token)
+            |> SessionResults.value
+
+        let! key = create store
+
+        do!
+            sql
+                database
+                $"UPDATE claimgrind.sessions SET created_at=clock_timestamp()-interval '1 hour',last_activity=clock_timestamp()-interval '10 minutes' WHERE {digestOf}"
+                [| box key |]
+
+        let! silent = retrieve key None
+        left 20. silent SessionLimit.Idle "A request that says nothing about the person"
+        let! older = retrieve key (Some 15.)
+        left 20. older SessionLimit.Idle "Activity never moves back"
+        let! stated = retrieve key (Some 3.)
+        left 27. stated SessionLimit.Idle "Activity moves to the moment of the input"
+        let! later = retrieve key None
+        left 27. later SessionLimit.Idle "The stated moment is stored"
+        let! now = retrieve key (Some 0.)
+        left 30. now SessionLimit.Idle "Input just now gives the whole limit"
+
+        do!
+            sql
+                database
+                $"UPDATE claimgrind.sessions SET absolute_expiry=clock_timestamp()+interval '5 minutes' WHERE {digestOf}"
+                [| box key |]
+
+        let! signIn = retrieve key (Some 0.)
+        left 5. signIn SessionLimit.SignIn "Input cannot move the end of the sign-in"
+
+        let! over = create store
+
+        do!
+            sql
+                database
+                $"UPDATE claimgrind.sessions SET created_at=clock_timestamp()-interval '1 hour',last_activity=clock_timestamp()-interval '31 minutes' WHERE {digestOf}"
+                [| box over |]
+
+        let! revived = retrieve over (Some 0.)
+        Expect.isNone revived "Input reported after the end does not bring the session back"
     }
 
 let private deadlineAfterLock (database: PostgresFixture.Database) =
@@ -175,7 +239,7 @@ let private deadlineAfterLock (database: PostgresFixture.Database) =
                 [| box key |]
                 token
 
-        let retrieval = (store.Retrieve(key, token) |> SessionResults.payload)
+        let retrieval = (store.Retrieve(key, None, token) |> SessionResults.payload)
         do! Task.Delay 400
         do! transaction.CommitAsync()
         let! result = retrieval
@@ -239,7 +303,7 @@ let private logoutRace (database: PostgresFixture.Database) =
              )
              |> SessionResults.value)
 
-        let retrieval = (first.Retrieve(key, token) |> SessionResults.payload)
+        let retrieval = (first.Retrieve(key, None, token) |> SessionResults.payload)
         do! Task.Delay 100
         Expect.isFalse renewal.IsCompleted "Renew waits for the row lock"
         Expect.isFalse retrieval.IsCompleted "Retrieve waits for the row lock"
@@ -269,8 +333,8 @@ let private independentRows (database: PostgresFixture.Database) =
                 token
 
         let creation = create store
-        let blocked = (store.Retrieve(blockedKey, token) |> SessionResults.payload)
-        let other = (store.Retrieve(otherKey, token) |> SessionResults.payload)
+        let blocked = (store.Retrieve(blockedKey, None, token) |> SessionResults.payload)
+        let other = (store.Retrieve(otherKey, None, token) |> SessionResults.payload)
         let! completed = Task.WhenAny(other :> Task, Task.Delay 3000)
 
         Expect.isTrue
@@ -280,7 +344,7 @@ let private independentRows (database: PostgresFixture.Database) =
         let! _ = creation.WaitAsync(TimeSpan.FromSeconds 3.)
         Expect.isFalse blocked.IsCompleted "The selected ticket remains locked"
 
-        let! another = (store.Retrieve(otherKey, token) |> SessionResults.payload)
+        let! another = (store.Retrieve(otherKey, None, token) |> SessionResults.payload)
         Expect.isSome another "Session lookup does not acquire the ledger head"
         do! transaction.RollbackAsync()
         let! _ = blocked
@@ -307,7 +371,7 @@ let private boundedWait (database: PostgresFixture.Database) =
         let mutable timedOut = false
 
         try
-            let! _ = (store.Retrieve(key, token) |> SessionResults.payload)
+            let! _ = (store.Retrieve(key, None, token) |> SessionResults.payload)
             ()
         with :? Npgsql.PostgresException as failure when failure.SqlState = "55P03" ->
             timedOut <- true
@@ -323,14 +387,14 @@ let private boundedWait (database: PostgresFixture.Database) =
         let mutable aborted = false
 
         try
-            let! _ = (store.Retrieve(key, cancelled.Token) |> SessionResults.payload)
+            let! _ = (store.Retrieve(key, None, cancelled.Token) |> SessionResults.payload)
             ()
         with :? OperationCanceledException ->
             aborted <- true
 
         Expect.isTrue aborted "Caller cancellation interrupts actual database waiting"
         do! transaction.RollbackAsync()
-        let! recovered = (store.Retrieve(key, token) |> SessionResults.payload)
+        let! recovered = (store.Retrieve(key, None, token) |> SessionResults.payload)
 
         Expect.isSome
             recovered
@@ -389,7 +453,7 @@ let private capacity (database: PostgresFixture.Database) =
                 [||]
 
         let! key = create store
-        let! found = (store.Retrieve(key, token) |> SessionResults.payload)
+        let! found = (store.Retrieve(key, None, token) |> SessionResults.payload)
         Expect.isSome found "Bounded cleanup permits new active sessions after expiry"
         use! connection = database.OwnerSource.OpenConnectionAsync()
 
@@ -413,7 +477,7 @@ let private storeFailure (database: PostgresFixture.Database) =
         let mutable failed = false
 
         try
-            let! _ = (store.Retrieve(key, token) |> SessionResults.payload)
+            let! _ = (store.Retrieve(key, None, token) |> SessionResults.payload)
             ()
         with :? ObjectDisposedException ->
             failed <- true
@@ -430,6 +494,7 @@ let private suite () =
             do! SessionHosts.run database
             do! lifecycle database
             do! deadlines database
+            do! statedActivity database
             do! deadlineAfterLock database
             exactDeadline ()
             do! logoutRace database
@@ -439,6 +504,7 @@ let private suite () =
             do! storeFailure database
             do! SessionDrain.run database
             do! SessionCapRace.run database
+            do! PersonSessionLimit.run database
         finally
             database.Fixture.Dispose()
     }

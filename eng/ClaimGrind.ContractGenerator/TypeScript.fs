@@ -213,6 +213,7 @@ module TypeScript =
                        preconditionMoved = properties.PreconditionMoved
                        correctsInput = properties.CorrectsInput
                        requestsAccess = properties.RequestsAccess
+                       requestsApproval = properties.RequestsApproval
                        guidanceKey = RecommendedAction.guidanceKey action
                    |})
                |> Map.ofList
@@ -252,6 +253,18 @@ module TypeScript =
             "export type DataResponseByEndpoint = {readonly [E in EndpointId]:ResponseFor<E,\"DATA\">};"
             "export type OutcomeByEndpoint = { readonly [E in keyof ResponseByEndpoint]: ResponseByEndpoint[E][\"outcome\"] };"
             "export const representationHeader = " + quote Representation.HeaderName + ";"
+            "export const approvalIdHeader = " + quote Approval.IdHeaderName + ";"
+            "export const approvalProofHeader = " + quote Approval.ProofHeaderName + ";"
+            "export const sessionActivityHeader = " + quote SessionActivity.HeaderName + ";"
+            "export const sessionEndHeader = " + quote SessionActivity.EndHeaderName + ";"
+            "export const maximumActivityAgeMs = "
+            + string (int64 SessionActivity.maximumAge.TotalMilliseconds)
+            + ";"
+            "export type SessionLimit = "
+            + (Vocabulary.all SessionActivity.limits
+               |> List.map (Vocabulary.token SessionActivity.limits >> quote)
+               |> String.concat " | ")
+            + ";"
             "export type Representation = "
             + (Vocabulary.all Representation.vocabulary
                |> List.map (Representation.token >> quote)
@@ -273,6 +286,7 @@ module TypeScript =
                     mediaType = ExportTransport.successMediaType
                     filenames = ExportTransport.filenamesByQuery
                     installationHeader = ExportTransport.installationHeader
+                    requesterHeader = ExportTransport.requesterHeader
                     completeHeader = ExportTransport.completeHeader
                     completeValue = ExportTransport.completeValue
                     nextHeader = ExportTransport.nextHeader
@@ -312,6 +326,7 @@ module TypeScript =
                     digestHeader = AttachmentTransport.digestHeader
                     caseHeader = AttachmentTransport.caseHeader
                     attachmentHeader = AttachmentTransport.attachmentHeader
+                    requesterHeader = AttachmentTransport.requesterHeader
                     maximumFileBytes = AttachmentLimits.FileBytes
                     deadlineMilliseconds =
                         int AttachmentTransport.transferDeadline.TotalMilliseconds

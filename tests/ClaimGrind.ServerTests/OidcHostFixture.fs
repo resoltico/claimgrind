@@ -33,6 +33,7 @@ let private configure
     configuration
     root
     (idToken: string option ref)
+    (sessions: ISessionStore option)
     (builder: WebApplicationBuilder)
     =
     builder.Logging.ClearProviders() |> ignore
@@ -69,6 +70,26 @@ let private configure
     )
     |> ignore
 
+    sessions
+    |> Option.iter (fun storage ->
+        builder.Services
+            .AddOptions<Cookies.CookieAuthenticationOptions>(
+                Cookies.CookieAuthenticationDefaults.AuthenticationScheme
+            )
+            .Configure<IDataProtectionProvider>(fun options protection ->
+                options.SessionStore <-
+                    OidcTicketStore(
+                        configuration.Issuer,
+                        configuration.AcceptedMethods,
+                        TimeSpan.FromMinutes 30.,
+                        TimeSpan.FromHours 8.,
+                        storage,
+                        SessionResults.providerSessionTag,
+                        protection,
+                        ignore
+                    ))
+        |> ignore)
+
     builder.Services.AddAuthorization() |> ignore
 
     builder.Services.AddAntiforgery(fun options -> options.HeaderName <- "X-ClaimGrind-Antiforgery")
@@ -104,7 +125,9 @@ type Host
         root: X509Certificate2,
         forActor,
         stage: string -> unit,
-        ?handlers: ActorEndpoint -> ClaimGrind.Server.Route
+        ?handlers: ActorEndpoint -> ClaimGrind.Server.Route,
+        ?installation: Guid,
+        ?sessions: ISessionStore
     ) =
     let assets = Directory.CreateTempSubdirectory("claimgrind-oidc-host-").FullName
     do TestServerFixture.publishedInventory assets []
@@ -119,7 +142,7 @@ type Host
 
     do
         stage "host services"
-        configure configuration root idToken builder
+        configure configuration root idToken sessions builder
         builder.Services.AddSingleton files |> ignore
 
     let application =
@@ -140,7 +163,9 @@ type Host
 
         application.Use(
             Func<HttpContext, RequestDelegate, Task>(
-                RouteSupport.handleFailures sink application.Lifetime.ApplicationStopping
+                RouteSupport.handleFailures
+                    (RequestLog.reportException sink)
+                    application.Lifetime.ApplicationStopping
             )
         )
         |> ignore
@@ -167,7 +192,7 @@ type Host
 
         HostRoutes.mapApplication
             web
-            HandlerStub.operationId
+            (defaultArg installation HandlerStub.operationId)
             None
             (defaultArg handlers ClaimGrind.Server.ApiRoutes.route)
             (fun principal _ _ action ->

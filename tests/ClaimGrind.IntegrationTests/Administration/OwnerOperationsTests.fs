@@ -137,7 +137,7 @@ let private actionState (database: PostgresFixture.Database) =
                 "case.open"
                 (ClaimGrind.TestSupport.Submissions.fields (RegistrationInput.values (registration)))))
 
-        let! opening = Service.executeSubmission actor pending token
+        let! opening = ApprovedService.executeSubmission actor pending token
         accepted opening |> ignore
 
         let close =
@@ -165,7 +165,7 @@ let private actionState (database: PostgresFixture.Database) =
                     System.Guid.Parse "10000000-0000-4000-8000-000000000099"
                 ))
 
-        let! refused = Service.executeSubmission actor close token
+        let! refused = ApprovedService.executeSubmission actor close token
 
         Expect.equal
             refused.Outcome
@@ -189,7 +189,7 @@ let private actionState (database: PostgresFixture.Database) =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (actor) submission (token)
+                return! ApprovedService.executeSubmission (actor) submission (token)
             })
 
         Expect.equal
@@ -228,7 +228,7 @@ let private actionState (database: PostgresFixture.Database) =
         Expect.isTrue context.Maintenance.Active "Context exposes register maintenance"
 
         Expect.isEmpty context.Offers "Context offers are read-only during maintenance"
-        let! replay = Service.executeSubmission actor pending token
+        let! replay = ApprovedService.executeSubmission actor pending token
 
         let replayed =
             match replay.Outcome with
@@ -274,10 +274,10 @@ let private actionState (database: PostgresFixture.Database) =
                 token
             )
 
-        let! ticket = sessions.Retrieve(session.Value, token)
+        let! ticket = sessions.Retrieve(session.Value, None, token)
 
         Expect.equal
-            (ticket.Value |> Option.map _.Payload)
+            (ticket.Value |> Option.map _.Ticket.Payload)
             (Some [| 1uy |])
             "Operational authentication storage remains available"
 
@@ -298,7 +298,7 @@ let private actionState (database: PostgresFixture.Database) =
                     |> Option.get
                 ))
 
-        let! recorded = Service.executeSubmission actor close token
+        let! recorded = ApprovedService.executeSubmission actor close token
 
         Expect.equal
             (accepted recorded |> caseReceipt |> _.Revision)
@@ -391,10 +391,10 @@ let private pruning (database: PostgresFixture.Database) =
         Expect.equal report.SessionsDeleted 2L "Housekeeping deletes only the bounded locked batch"
         Expect.equal report.AccessRequestsDeleted 0L "No access hints were expired"
 
-        let! returned = sessions.Retrieve(live.Value, token)
+        let! returned = sessions.Retrieve(live.Value, None, token)
 
         Expect.equal
-            (returned.Value |> Option.map _.Payload)
+            (returned.Value |> Option.map _.Ticket.Payload)
             (Some [| 1uy |])
             "Live ticket remains available"
 
@@ -450,7 +450,7 @@ let private entryWaitsForAcceptance (database: PostgresFixture.Database) =
         let delayed = { actor with Store = store }
 
         let writing =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 delayed
                 (((request
                     (database.Fixture)
@@ -511,7 +511,7 @@ let private entryWaitsForAcceptance (database: PostgresFixture.Database) =
             "Maintenance observes the previous acceptance's committed head"
 
         let! paused =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)
@@ -584,7 +584,7 @@ let private pruneConcurrency (database: PostgresFixture.Database) =
             8L
             "Concurrent owner batches delete disjoint expired rows"
 
-        let! ticket = sessions.Retrieve(live.Value, token)
+        let! ticket = sessions.Retrieve(live.Value, None, token)
         Expect.isNone ticket.Value "Concurrent renewal cannot resurrect a logged-out ticket"
         let! status = inspectSchemaStatus database
 
@@ -619,7 +619,7 @@ let private recoverPausedOwner (database: PostgresFixture.Database) =
                         taskName
                         values
 
-                return! Service.executeSubmission owner submission token
+                return! ApprovedService.executeSubmission owner submission token
             }
 
         let! registered =

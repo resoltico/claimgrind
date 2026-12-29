@@ -205,8 +205,10 @@ module SessionKeys =
         (directory: DirectoryInfo)
         (keyRing: KeyRingSeal)
         issuer
+        methods
         idle
         (sessions: ISessionStore)
+        (providerSessionTag: string -> string)
         (services: IServiceCollection)
         =
         protection directory keyRing services
@@ -228,9 +230,11 @@ module SessionKeys =
                     options.SessionStore <-
                         OidcTicketStore(
                             issuer,
+                            methods,
                             idle,
                             options.ExpireTimeSpan,
                             sessions,
+                            providerSessionTag,
                             protection,
                             diagnose
                         )

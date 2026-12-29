@@ -263,6 +263,8 @@ test("a lost compound acknowledgement retries the identical pair without another
   await fillBusinessField(page, "reminderAction", "Replacement after uncertainty");
   await fillBusinessField(page, "reminderDueDate", "9999-12-31");
   const reviewed = await reviewDraft(page);
+  // The page also asks for the outcome by itself, which would settle the change before the replay.
+  await page.route("**/api/operation.get", (route) => route.abort("connectionfailed"));
   const captured: string[] = [];
   let interrupted = false;
   await page.route("**/api/operation.execute", async (route) => {
@@ -813,7 +815,7 @@ test("published reminder rows show server timing in case and queue views across 
     });
     expect(accepted.outcome.kind).toBe("ACCEPTED");
   }
-  await page.clock.setFixedTime(new Date("2031-06-15T12:00:00Z"));
+  await page.clock.setSystemTime(new Date("2031-06-15T12:00:00Z"));
   await page.reload();
   for (const language of ["en", "lv", "ar"] as const) {
     await selectLanguage(page, language);

@@ -87,6 +87,10 @@ export const recordedTime = (
     timeZone: zone,
   }).format(new Date(value));
 
+/** A moment of today, as the person's own clock shows it. */
+export const clockTime = (wall: number, locale: DisplayLocale): string =>
+  new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(wall);
+
 const displayDates = new Map<DisplayLocale, Intl.DateTimeFormat>();
 const calendarFormatter = (locale: DisplayLocale): Intl.DateTimeFormat => {
   const existing = displayDates.get(locale);

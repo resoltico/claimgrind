@@ -1,4 +1,9 @@
 @layer views {
+  /* While a page waits to return to its place, the browser may not move it to hold on to its text. */
+  html[data-cc-keeps-place] {
+    overflow-anchor: none;
+  }
+
   .task-field-grid {
     display: grid;
     grid-template-columns: repeat(var(--task-field-columns, 1), minmax(0, 1fr));

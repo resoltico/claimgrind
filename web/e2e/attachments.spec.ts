@@ -52,6 +52,24 @@ const pdfName = "coloured-pages.pdf";
 const documentPanel = (page: Page) =>
   page.getByRole("region", { name: "Attachments", exact: true });
 
+/**
+ * Takes the session away from the page and holds its other requests until the returned release. The
+ * page may check anything at any time, and the first refused request ends the session on screen.
+ */
+const loseSessionBefore = async (page: Page, path: string) => {
+  const refused = Promise.withResolvers<void>();
+  await page.route(
+    ({ pathname }) => pathname.startsWith("/api/") && pathname !== path,
+    async (route) => {
+      await refused.promise;
+      // The page gives up its other requests once the session ended.
+      await route.continue().catch(() => undefined);
+    },
+  );
+  await page.context().clearCookies({ name: "__Host-ClaimGrindSession" });
+  return refused.resolve;
+};
+
 const attachmentInFreshDisplay = async (
   page: Page,
   marker: string,
@@ -915,7 +933,7 @@ for (const [transfer, key] of [
   });
 }
 
-test("private display expiry drops a held preview and a fresh admission restores it @engine", async ({
+test("a preview held under a mask opens once the case is confirmed again @engine", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -929,10 +947,14 @@ test("private display expiry drops a held preview and a fresh admission restores
   );
   const preview = attachmentMenu(row);
   const frame = page.locator(`.case-workspace iframe[src="${viewerPath}"]`);
-  const { isTransfer, heldStatus, release, aborted } = await holdAttachmentTransferResponse(
+  const { isTransfer, heldStatus, release } = await holdAttachmentTransferResponse(
     page,
     "/api/attachment.preview",
   );
+  let requests = 0;
+  page.on("request", (request) => {
+    requests += isTransfer(request) ? 1 : 0;
+  });
   const freshCaseRequested = Promise.withResolvers<void>();
   const admitFreshCase = Promise.withResolvers<void>();
   const path = "**/api/case.get";
@@ -949,19 +971,15 @@ test("private display expiry drops a held preview and a fresh admission restores
 
     await page.clock.fastForward(16_000);
     await freshCaseRequested.promise;
-    await aborted;
+    await expect(page.locator("body")).not.toContainText(name);
+    release();
     await expect(page.locator("body")).not.toContainText(name);
     await expect(frame).toHaveCount(0);
-    release();
 
     admitFreshCase.resolve();
-    await expect(preview).toBeEnabled();
-    await expect(frame).toHaveCount(0);
-    const freshPreview = page.waitForResponse((response) => isTransfer(response.request()));
-    await chooseAttachmentAction(row, "Try preview");
-    expect((await freshPreview).status()).toBe(200);
     await expect(frame).toHaveCount(1);
     await expect(row.getByRole("status")).toHaveText("Page 1 of 1");
+    expect(requests).toBe(1);
   } finally {
     release();
     admitFreshCase.resolve();
@@ -1514,16 +1532,48 @@ test("a rejected session masks the previously disclosed attachments", async ({ p
   const panel = page.getByRole("region", { name: "Attachments", exact: true });
   const name = "session-canary.png";
   const { row } = await upload(page, panel, name, name, "image/png", png);
-  await page.context().clearCookies({ name: "__Host-ClaimGrindSession" });
-  const refusal = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/api/attachment.download",
-  );
+  const release = await loseSessionBefore(page, "/api/attachment.download");
+  // The page goes by the status and drops the body, so it is read on its way there.
+  const refusal = Promise.withResolvers<Readonly<{ status: number; body: unknown }>>();
+  await page.route("**/api/attachment.download", async (route) => {
+    const response = await route.fetch();
+    refusal.resolve({ status: response.status(), body: await response.json() });
+    await route.fulfill({ response });
+  });
   await chooseAttachmentAction(row, "Download");
-  const response = await refusal;
-  expect(response.status()).toBe(401);
-  expect(await response.json()).toMatchObject({ hostFailure: { code: "SESSION_REJECTED" } });
+  expect(await refusal.promise).toMatchObject({
+    status: 401,
+    body: { hostFailure: { code: "SESSION_REJECTED" } },
+  });
+  release();
   await expect(row).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your session ended" })).toBeVisible();
+});
+
+test("a large upload after the session ended asks for a new sign-in and leaves nothing unconfirmed @engine", async ({
+  page,
+}) => {
+  await openAuthenticated(page);
+  await openCase(page, `ATTACH-ENDED-${randomUUID().slice(0, 8)}`);
+  const panel = page.getByRole("region", { name: "Attachments", exact: true });
+  const pick = panel.locator('input[type="file"]');
+  await expect(pick).toBeEnabled();
+  const buffer = Buffer.alloc(26_214_400, 7);
+  await pick.setInputFiles({ name: "large.bin", mimeType: "application/octet-stream", buffer });
+  const consent = page.getByRole("dialog").locator("button[data-confirm-operation]");
+  await expect(consent).toBeEnabled();
+  const release = await loseSessionBefore(page, "/api/attachment.upload");
+  const refusal = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/attachment.upload",
+  );
+  await consent.click();
+  const response = await refusal;
+  expect(response.status()).toBe(401);
+  release();
+  await expect(page.getByRole("heading", { name: "Your session ended" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+  await expect.poll(() => recoveryRecords(page)).toEqual([]);
+  await expect(page.getByText(/unconfirmed/iu)).toHaveCount(0);
 });
 
 const holdPreviewDigest = async (page: Page) => {
@@ -1681,6 +1731,7 @@ test("withdrawal closes a pending PDF frame and discards its queued page reply @
   await independent.close();
   await page.bringToFront();
   await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
     window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
   });
   await expect(panel.locator("iframe")).toHaveCount(0);
@@ -1699,6 +1750,7 @@ test("masks the case workspace when an admitted attachment list rejects the sess
   await openCase(page, `ATTACH-LIST-${randomUUID().slice(0, 8)}`);
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
+  let releaseOthers: (() => void) | null = null;
   const upstream = Promise.withResolvers<unknown>();
   await page.route("**/api/case.attachments", async (route) => {
     entered.resolve();
@@ -1721,12 +1773,13 @@ test("masks the case workspace when an admitted attachment list rejects the sess
   await entered.promise;
   try {
     await expect(facts).toBeVisible();
-    await page.context().clearCookies({ name: "__Host-ClaimGrindSession" });
+    releaseOthers = await loseSessionBefore(page, "/api/case.attachments");
   } finally {
     release.resolve();
   }
   const refusal = await attempt;
   expect(refusal.status()).toBe(401);
+  releaseOthers?.();
   expect(await upstream.promise).toMatchObject({ hostFailure: { code: "SESSION_REJECTED" } });
   await expect(facts).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your session ended" })).toBeVisible();

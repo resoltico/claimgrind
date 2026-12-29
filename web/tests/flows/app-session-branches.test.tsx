@@ -9,7 +9,12 @@ const useSession = vi.hoisted(() => vi.fn());
 
 vi.mock("../../src/session/useSession", () => ({ useSession }));
 
-const actions = () => ({ logout: vi.fn(), refreshAfterTermination: vi.fn(), refresh: vi.fn() });
+const actions = () => ({
+  logout: vi.fn(),
+  refreshAfterTermination: vi.fn(),
+  refresh: vi.fn(),
+  end: { phase: { kind: "OPEN" }, confirm: vi.fn() },
+});
 
 it("renders the loading shell before local session discovery completes", () => {
   useSession.mockReturnValue({ state: { kind: "loading", epoch: 0 }, ...actions() });

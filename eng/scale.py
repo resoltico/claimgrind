@@ -22,6 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 BATCH = 200
 SCALE_SIZES = (2000, 12000, 20200)
 REPEATS = 5
+# One account's changes have a budget that holds 1,024 small ones and refills slowly. Only the writer's
+# memory keeps it, so a restart before each group times the register and not the budget.
+CHANGES_PER_START = 1000
 # The stdlib reader accepts quotes inside unquoted fields even in strict mode.
 CSV_FIELD = rb'(?:[^",\r\n]*|"(?:[^"]|"")*")'
 CSV_RECORD = re.compile(CSV_FIELD + rb'(?:,' + CSV_FIELD + rb')*(?:\r\n|[\r\n]|\Z)')
@@ -67,11 +70,34 @@ def seed(cli, environment, start, count):
             raise ValueError("The synthetic batch did not record every requested case.")
 
 
+def compose(config):
+    return ["docker", "compose", "--env-file", str(config / "compose.env"),
+            "-f", str(ROOT / "deployment/compose.yaml")]
+
+
+def restart_writer(config, environment):
+    run([*compose(config), "restart", "writer"], env=environment)
+    run([*compose(config), "up", "--detach", "--no-build", "--no-deps", "--no-recreate",
+         "--wait", "--wait-timeout", "240", "writer", "web"], env=environment)
+
+
+def grow(config, cli, environment, public_environment, previous, size):
+    """Seeds up to size and returns the seconds of the last batch, which follows a warm-up."""
+    # A shorter group comes first, so the last one always warms the writer before the timing.
+    for last in reversed(range(size, previous, -CHANGES_PER_START)):
+        restart_writer(config, public_environment)
+        first = max(previous, last - CHANGES_PER_START)
+        timed = max(first, last - BATCH)
+        seed(cli, environment, first, timed - first)
+        _, seconds = elapsed(lambda: seed(cli, environment, timed, last - timed))
+    return seconds
+
+
 def request(origin, tls, path, headers, body):
     target = urlsplit(origin)
-    if target.scheme != "https" or target.hostname not in ("localhost", "identity.localhost"):
+    if target.scheme != "https" or target.hostname not in ("claimgrind.localhost", "identity.localhost"):
         raise ValueError("The probe requires a loopback HTTPS evaluation installation.")
-    # The evaluation identity listens on the local port and presents an identity.localhost SAN.
+    # Both evaluation services listen on local ports and present their own names.
     with_connection = http.client.HTTPSConnection(target.hostname, target.port, context=tls, timeout=300)
     try:
         with_connection.request("POST", target.path + path, body=body, headers=headers)
@@ -280,7 +306,6 @@ def measure(config, cli, profile, environment, public_environment, size, write_s
     probes = [(f"list/{view}", "case.list", {**page, "view": view}) for view in views]
     probes.extend([
         ("list/search", "case.list", {**page, "view": "ALL", "text": "synthetic claimant"}),
-        ("list/snapshot", "case.list", {**page, "view": "NEEDS_ATTENTION", "consistentSnapshot": True}),
         ("summary", "case.summary", page),
         ("views", "work.views", {}),
     ])
@@ -305,10 +330,8 @@ def measure(config, cli, profile, environment, public_environment, size, write_s
     )
     check_csv_cases(content, size)
 
-    compose = ["docker", "compose", "--env-file", str(config / "compose.env"),
-               "-f", str(ROOT / "deployment/compose.yaml")]
-    indexed = page_plans(compose, sql, public_environment)
-    administration = [*compose, "run", "--rm", "--no-deps", "-T", "administration"]
+    indexed = page_plans(compose(config), sql, public_environment)
+    administration = [*compose(config), "run", "--rm", "--no-deps", "-T", "administration"]
     _, verify_seconds = elapsed(lambda: run([*administration, "verify"], env=public_environment))
     row = dict(cases=size, writeSeconds=write_seconds, writesPerSecond=BATCH / write_seconds,
                pagePlans=indexed, requestSeconds=timings, signInSeconds=sign_in,
@@ -339,15 +362,14 @@ def benchmark(config, cli, browser, seed_only):
     if next(count["count"] for count in counts if count["view"] == "ALL") != 0:
         raise ValueError("Use a fresh evaluation installation with no cases.")
     if seed_only is not None:
-        _, seconds = elapsed(lambda: seed(cli, environment, 0, seed_only))
+        _, seconds = elapsed(lambda: grow(config, cli, environment, public_environment, 0, seed_only))
         print(json.dumps({"cases": seed_only, "seedSeconds": seconds}))
         return
     sql = page_sql()
     previous = 0
     measurements = []
     for size in SCALE_SIZES:
-        seed(cli, environment, previous, size - previous - BATCH)
-        _, write_seconds = elapsed(lambda: seed(cli, environment, size - BATCH, BATCH))
+        write_seconds = grow(config, cli, environment, public_environment, previous, size)
         previous = size
 
         row = measure(config, cli, profile, environment, public_environment, size, write_seconds, browser, sql)

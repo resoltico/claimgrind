@@ -285,7 +285,11 @@ let private withPressureHost body =
                                 ClaimGrind.TestSupport.DomainInputs.actorProfile
                             ))
 
-                    return! Service.executeSubmission (actor) submission (CancellationToken.None)
+                    return!
+                        ApprovedService.executeSubmission
+                            (actor)
+                            submission
+                            (CancellationToken.None)
                 })
 
             acceptedPeople registered
@@ -304,7 +308,7 @@ let private withPressureHost body =
             acceptedPeople granted
 
             let! opened =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (((request
                         (database.Fixture)

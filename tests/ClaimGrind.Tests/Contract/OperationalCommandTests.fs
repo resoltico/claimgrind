@@ -20,6 +20,7 @@ let private requestPage key =
     AccessRequestsScreen.document
         {
             Basis = DomainInputs.workBasis
+            ListChanged = false
             NextCursor = None
             Items =
                 [

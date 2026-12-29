@@ -226,6 +226,7 @@ module CaseListScreen =
             Screen.withRegions
                 (screen.Regions @ [ entryRegion RegionRole.Facts None [ order ] ])
                 screen
+            |> withListChange reply.ListChanged
 
         let screen =
             match reply.ExactReference with

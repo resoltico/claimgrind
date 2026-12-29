@@ -42,7 +42,7 @@ let tests =
                 acceptedPeople stewardship
 
                 let write n revision taskName values =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         actor
                         (((request fixture n "STAGES-1" revision taskName values)))
                         token
@@ -171,7 +171,7 @@ let tests =
                     "Latest fact act is reinstatement"
 
                 let! changed =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         actor
                         ((ClaimGrind.TestSupport.Submissions.createRaw)
                             "work.update"

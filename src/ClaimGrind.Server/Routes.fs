@@ -14,7 +14,7 @@ open ClaimGrind.Json
 [<RequireQualifiedAccess; NoComparison>]
 type RouteBody =
     | Json of ClassifiedReply
-    | Csv of Released<ExportBody> * filename: string * installation: System.Guid
+    | Csv of Released<ReleasedExport> * filename: string * installation: System.Guid
     | Attachment of AttachmentTransfer * Released<AttachmentContent> * installation: System.Guid
 
 [<NoComparison>]
@@ -35,13 +35,20 @@ type RouteReply =
         | RouteBody.Csv _
         | RouteBody.Attachment _ -> ReplyKind.Succeeded
 
+/// For whom a route runs: a proven requester's service, or a person whose sign-in stated no accepted
+/// method, for whom no service exists.
+[<RequireQualifiedAccess; NoEquality; NoComparison>]
+type RouteRequester =
+    | Proven of ServiceContext
+    | Unproven
+
 [<NoEquality; NoComparison>]
 type PreparedRoute =
     {
         OperationId: System.Guid option
         Invoke:
             Representation
-                -> ServiceContext option
+                -> RouteRequester
                 -> CancellationToken
                 -> (unit -> unit)
                 -> Task<RouteReply>
@@ -77,52 +84,20 @@ module Route =
                         })
         }
 
-    /// Input, handler and output meet here while their types are still known to the compiler.
-    let bind
-        (endpoint: Endpoint<'Input, 'Output>)
-        (invoke: ServiceContext -> 'Input -> CancellationToken -> Task<'Output>)
-        =
-        prepare endpoint (fun input _representation context cancellation completed ->
-            task {
-                match context with
-                | None ->
-                    return
-                        {
-                            Response =
-                                RouteBody.Json(
-                                    Endpoint.reply endpoint (endpoint.Unavailable input)
-                                )
-                        }
-                | Some context ->
-                    let! reply = invoke context input cancellation
-                    completed ()
-
-                    return
-                        {
-                            Response = RouteBody.Json(Endpoint.reply endpoint reply)
-                        }
-            })
-
-    let read endpoint describe invoke =
-        bind endpoint (fun context input token ->
-            task {
-                let! outcome = invoke context input token
-                return Presented.outcome describe outcome
-            })
-
     /// Select a declared projection before paging when its rows differ by representation.
     let private representedUsing
         (endpoint: Endpoint<'input, RepresentationReply<'human, 'data>>)
-        (unavailable: 'input -> 'data)
+        (unproven: 'input -> 'data)
         (describe: 'input -> 'data -> 'human)
         (invoke: Representation -> ServiceContext -> 'input -> CancellationToken -> Task<'data>)
         =
-        prepare endpoint (fun input representation context cancellation completed ->
+        prepare endpoint (fun input representation requester cancellation completed ->
             task {
                 let! outcome =
-                    match context with
-                    | Some services -> invoke representation services input cancellation
-                    | None -> Task.FromResult(unavailable input)
+                    match requester with
+                    | RouteRequester.Proven services ->
+                        invoke representation services input cancellation
+                    | RouteRequester.Unproven -> Task.FromResult(unproven input)
 
                 // Completion belongs to the use case, before presentation or encoding can fail.
                 completed ()
@@ -138,13 +113,13 @@ module Route =
                     }
             })
 
-    let represented endpoint unavailable describe invoke =
-        representedUsing endpoint unavailable describe (fun _ -> invoke)
+    let represented endpoint unproven describe invoke =
+        representedUsing endpoint unproven describe (fun _ -> invoke)
 
     let representedReadWithInput endpoint describe invoke =
         represented
             endpoint
-            (fun _ -> Outcome.Failed CoreFault.StoreUnavailable)
+            (fun _ -> (Service.Disclosure.unprovenRead ()).Value)
             (fun input outcome -> HumanReplies.read (describe input) outcome)
             invoke
 
@@ -154,7 +129,7 @@ module Route =
 
     let private protectedUsing
         endpoint
-        (unavailable: 'input -> Released<'data>)
+        (unproven: 'input -> Released<'data>)
         describe
         (invoke:
             Representation -> ServiceContext -> 'input -> CancellationToken -> Task<Released<'data>>)
@@ -162,7 +137,7 @@ module Route =
         let route =
             representedUsing
                 endpoint
-                (fun input -> (unavailable input).Value)
+                (fun input -> (unproven input).Value)
                 describe
                 (fun representation context input token ->
                     task {
@@ -172,13 +147,13 @@ module Route =
 
         { route with RequiresDisclosure = true }
 
-    let protectedReply endpoint unavailable describe invoke =
-        protectedUsing endpoint unavailable describe (fun _ -> invoke)
+    let protectedReply endpoint unproven describe invoke =
+        protectedUsing endpoint unproven describe (fun _ -> invoke)
 
     let protectedReadUsing endpoint describe invoke =
         protectedUsing
             endpoint
-            (fun _ -> Service.Disclosure.unavailableRead ())
+            (fun _ -> Service.Disclosure.unprovenRead ())
             (fun input outcome -> HumanReplies.read (describe input) outcome)
             invoke
 

@@ -60,7 +60,7 @@ let private actualPayments () =
                 StoreFixtures.requestAs fixture identity "FIN-SERVICE-51" expected taskName values
 
             let reply =
-                Service.executeSubmission actor input CancellationToken.None
+                ApprovedService.executeSubmission actor input CancellationToken.None
                 |> fun pending -> pending.GetAwaiter().GetResult()
 
             input, reply
@@ -139,7 +139,7 @@ let private actualPayments () =
         let otherOperation = Guid.CreateVersion7()
 
         let other =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 ((ClaimGrind.TestSupport.Submissions.createRaw
                     "case.open"
@@ -312,7 +312,7 @@ let private actualPayments () =
         |> ignore
 
         let replay =
-            Service.executeSubmission actor original CancellationToken.None
+            ApprovedService.executeSubmission actor original CancellationToken.None
             |> fun pending -> pending.GetAwaiter().GetResult()
 
         match replay.Outcome with
@@ -358,7 +358,8 @@ let private actualPayments () =
             ] do
             sql damage
 
-            let recovered = Service.executeSubmission actor original token |> awaitResult
+            let recovered =
+                ApprovedService.executeSubmission actor original token |> awaitResult
 
             match recovered.Outcome with
             | ExecuteResult.AlreadyAccepted _ -> ()
@@ -518,7 +519,7 @@ let private lockedBounds () =
 
         let accept services identity taskName values =
             let reply =
-                Service.executeSubmission services (request identity taskName values) token
+                ApprovedService.executeSubmission services (request identity taskName values) token
                 |> awaitResult
 
             match reply.Outcome with
@@ -579,7 +580,7 @@ let private lockedBounds () =
             }
 
         let refused =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 rolledBack
                 (request (Guid.CreateVersion7()) "case.recordPayment" (payment "2026-08-08"))
                 token
@@ -619,7 +620,7 @@ let private lockedBounds () =
                 (SubmissionValue.Text "2026-08-07")
 
         let refusedCorrection =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 rolledBack
                 (request (Guid.CreateVersion7()) "case.correctPayment" future)
                 token
@@ -640,7 +641,8 @@ let private lockedBounds () =
             entries
             |> List.map (fun (id, date) -> (if id = selected then corrected else id), date)
 
-        let retry = Service.executeSubmission rolledBack correction token |> awaitResult
+        let retry =
+            ApprovedService.executeSubmission rolledBack correction token |> awaitResult
 
         match retry.Outcome with
         | ExecuteResult.AlreadyAccepted receipt ->
@@ -686,7 +688,7 @@ let private lockedBounds () =
                 Service.list
                     actor
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         Page = { AfterCursor = None; Limit = 50 }
                         Filter = CaseListFilter.empty<string>
                     }
@@ -710,7 +712,7 @@ let private lockedBounds () =
         let pending =
             selected
             |> List.map (fun identity ->
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     actor
                     (request
                         ((Guid.CreateVersion7()))
@@ -793,7 +795,7 @@ let private closedFinancialExceptions () =
             let request = StoreFixtures.requestAs fixture id name revision task fields
 
             let result =
-                Service.executeSubmission actor request token
+                ApprovedService.executeSubmission actor request token
                 |> fun pending -> pending.GetAwaiter().GetResult()
 
             match result.Outcome with
@@ -820,7 +822,7 @@ let private closedFinancialExceptions () =
                 Service.list
                     actor
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         Page = { AfterCursor = None; Limit = 50 }
                         Filter =
                             { CaseListFilter.empty<string> with
@@ -910,7 +912,7 @@ let private concurrentPosting () =
         StoreFixtures.requestAs fixture (Guid.CreateVersion7()) reference revision name values
 
     let post submission =
-        Service.executeSubmission actor submission token
+        ApprovedService.executeSubmission actor submission token
 
     let opened =
         request "case.open" 0L Map.empty

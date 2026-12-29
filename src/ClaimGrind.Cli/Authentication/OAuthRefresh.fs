@@ -47,6 +47,7 @@ module internal OAuthRefresh =
                                     Timestamp = dispatch.Timestamp
                                 }
                                 grant.Endpoint
+                                grant.Subject
                                 grant.Refresh
                                 response
                 with

@@ -287,6 +287,8 @@ let tests =
                     "claimgrind-format-7-signed-disclosure-link"
                     // The development identity whose witness administration was the owner's login.
                     "claimgrind-format-8-keyed-witness"
+                    // Releases 0.3.0 and 0.4.0, which cannot read the record of ended access.
+                    "claimgrind-format-9-witness-administration"
                 ] do
                 testCaseAsync
                     ($"witness identity {identity} refuses runtime enrollment and restore without mutation")
@@ -338,6 +340,10 @@ let tests =
 
                  refusedInstallation identity (int16 InstallationFormat.Current) (fun () ->
                      baselineWithIdentity identity |> Encoding.UTF8.GetBytes))
+            testCaseAsync
+                "format 3 of releases 0.3.0 and 0.4.0 refuses without mutation"
+                (let identity = "claimgrind-format-9-witness-administration"
+                 refusedInstallation identity 3s (historicalBaseline identity 3s))
             testCaseAsync
                 "the earlier attachment-preview format 14 identity refuses without mutation"
                 (let identity = "claimgrind-format-14-attachment-preview-projection"

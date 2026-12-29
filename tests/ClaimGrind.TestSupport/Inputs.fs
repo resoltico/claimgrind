@@ -82,7 +82,7 @@ let caseAdvice state =
 
 let caseListPage page =
     {
-        ConsistentSnapshot = None
+        Traversal = None
         CaseListRequest.Page = page
         Filter = CaseListFilter.empty<string>
     }

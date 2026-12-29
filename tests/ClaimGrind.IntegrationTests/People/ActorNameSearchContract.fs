@@ -76,7 +76,7 @@ let internal lookup fixture =
                             "people.register"
                             (ClaimGrind.TestSupport.Submissions.profile (profile))
 
-                    return! Service.executeSubmission (owner) submission (token)
+                    return! ApprovedService.executeSubmission (owner) submission (token)
                 })
 
             acceptedPeople result
@@ -180,7 +180,7 @@ let internal lookup fixture =
                         "people.eraseProfile"
                         (Map.empty)
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople erased
@@ -208,7 +208,7 @@ let internal lookup fixture =
                             }
                         ))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople restored
@@ -258,7 +258,7 @@ let internal contactAndRole fixture =
                                     }
                                 ))
 
-                        return! Service.executeSubmission (owner) submission (token)
+                        return! ApprovedService.executeSubmission (owner) submission (token)
                     })
 
                 acceptedPeople reply
@@ -364,7 +364,7 @@ let internal contactAndRole fixture =
                         "people.eraseProfile"
                         (Map.empty)
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople erased
@@ -399,7 +399,7 @@ let internal contactAndRole fixture =
                             }
                         ))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople reprofiled

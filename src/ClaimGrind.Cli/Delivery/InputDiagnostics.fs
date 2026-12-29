@@ -19,6 +19,7 @@ type CliSetting =
     | ServiceUrl
     | Issuer
     | ClientId
+    | ApprovalClientId
     | AuthMode
     | SecretFile
     | OidcTrustRoot
@@ -43,6 +44,8 @@ type ConfigurationIssue =
     | AuthModeUnknown
     | AbsolutePathRequired
     | PrivateInputRefused
+    | TrustRootUnreadable
+    | TrustRootChangeable
     | TrustRootInvalid
     | TrustRootRequiresLocalEndpoint
     | LanguageUnknown
@@ -78,6 +81,7 @@ module InputDiagnostics =
         | CliSetting.ServiceUrl -> "CLAIMGRIND_SERVICE_URL"
         | CliSetting.Issuer -> "CLAIMGRIND_OIDC_ISSUER"
         | CliSetting.ClientId -> "CLAIMGRIND_OIDC_CLIENT_ID"
+        | CliSetting.ApprovalClientId -> "CLAIMGRIND_OIDC_APPROVAL_CLIENT_ID"
         | CliSetting.AuthMode -> "CLAIMGRIND_CLI_AUTH_MODE"
         | CliSetting.SecretFile -> "CLAIMGRIND_OIDC_CLIENT_SECRET_FILE"
         | CliSetting.OidcTrustRoot -> "CLAIMGRIND_CLI_OIDC_TRUST_ROOT_FILE"

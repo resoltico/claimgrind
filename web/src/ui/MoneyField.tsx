@@ -22,9 +22,16 @@ export const MoneyField = ({
   presence: string;
   hint: string;
   rule: string;
-  amount: { id: string; fieldName: string; value: string; onChange: (value: string) => void };
+  amount: {
+    id: string;
+    readOnlyReason: string | undefined;
+    fieldName: string;
+    value: string;
+    onChange: (value: string) => void;
+  };
   currency: {
     id: string;
+    readOnlyReason: string | undefined;
     label: string;
     hint: string;
     value: string;
@@ -41,6 +48,10 @@ export const MoneyField = ({
   const currencyHintId = `${id}-currency-hint`;
   const presenceId = `${id}-presence`;
   const invalid = error !== undefined;
+  const describedBy = (ownHintId: string, readOnlyReason: string | undefined) =>
+    [ownHintId, presenceId, invalid ? errorId : undefined, readOnlyReason]
+      .filter((part) => part !== undefined)
+      .join(" ");
   return (
     <FieldGroup>
       <div
@@ -64,9 +75,8 @@ export const MoneyField = ({
             dir="ltr"
             disabled={disabled}
             aria-invalid={invalid || undefined}
-            aria-describedby={
-              invalid ? `${hintId} ${presenceId} ${errorId}` : `${hintId} ${presenceId}`
-            }
+            readOnly={amount.readOnlyReason !== undefined}
+            aria-describedby={describedBy(hintId, amount.readOnlyReason)}
             onChange={(event) => {
               amount.onChange(event.currentTarget.value);
             }}
@@ -77,11 +87,8 @@ export const MoneyField = ({
             inputName={currency.id}
             label={currency.label}
             invalid={invalid}
-            describedBy={
-              invalid
-                ? `${currencyHintId} ${presenceId} ${errorId}`
-                : `${currencyHintId} ${presenceId}`
-            }
+            readOnly={currency.readOnlyReason !== undefined}
+            describedBy={describedBy(currencyHintId, currency.readOnlyReason)}
             value={currency.value}
             items={currency.options.filter(
               (item) =>

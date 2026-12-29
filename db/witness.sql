@@ -2,7 +2,7 @@
 -- This database and its backups are independent of the ClaimGrind register.
 BEGIN;
 CREATE SCHEMA claimgrind_witness;
-COMMENT ON SCHEMA claimgrind_witness IS 'claimgrind-format-9-witness-administration';
+COMMENT ON SCHEMA claimgrind_witness IS 'claimgrind-format-10-ended-access';
 REVOKE ALL ON SCHEMA claimgrind_witness FROM PUBLIC;
 -- Functions created by the witness owner grant PUBLIC nothing.
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;

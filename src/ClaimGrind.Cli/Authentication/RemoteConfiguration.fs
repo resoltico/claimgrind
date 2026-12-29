@@ -17,6 +17,8 @@ type RemoteConfiguration =
         Service: Uri
         Issuer: Uri
         ClientId: string
+        /// Signs in only to approve one change. Without it the CLI cannot make a change that needs one.
+        ApprovalClientId: string option
         Mode: RemoteClientMode
         SecretFile: string option
         OidcTrustRootFile: string option
@@ -71,17 +73,20 @@ module RemoteConfiguration =
         | Some path -> absolutePath setting path |> Result.map Some
         | None -> Ok None
 
-    let private clientId read =
-        required read CliSetting.ClientId
-        |> Result.bind (fun value ->
-            if String.IsNullOrWhiteSpace value then
-                refuse CliSetting.ClientId ConfigurationIssue.ClientIdBlank
-            elif value <> value.Trim() then
-                refuse CliSetting.ClientId ConfigurationIssue.ClientIdPadded
-            elif value.Length > CliConfigurationLimits.MaximumClientIdCodeUnits then
-                refuse CliSetting.ClientId ConfigurationIssue.ClientIdTooLong
-            else
-                Ok value)
+    let private clientId setting (value: string) =
+        if String.IsNullOrWhiteSpace value then
+            refuse setting ConfigurationIssue.ClientIdBlank
+        elif value <> value.Trim() then
+            refuse setting ConfigurationIssue.ClientIdPadded
+        elif value.Length > CliConfigurationLimits.MaximumClientIdCodeUnits then
+            refuse setting ConfigurationIssue.ClientIdTooLong
+        else
+            Ok value
+
+    let private approvalClientId read =
+        match read CliSetting.ApprovalClientId with
+        | Some value -> clientId CliSetting.ApprovalClientId value |> Result.map Some
+        | None -> Ok None
 
     let private mode read =
         required read CliSetting.AuthMode
@@ -95,7 +100,8 @@ module RemoteConfiguration =
         |> Result.bind (fun service ->
             url read CliSetting.Issuer
             |> Result.bind (fun issuer ->
-                clientId read
+                required read CliSetting.ClientId
+                |> Result.bind (clientId CliSetting.ClientId)
                 |> Result.bind (fun id ->
                     mode read |> Result.map (fun mode -> service, issuer, id, mode))))
 
@@ -129,17 +135,20 @@ module RemoteConfiguration =
 
             secret
             |> Result.bind (fun secret ->
-                trustPaths read
-                |> Result.map (fun (oidcRoot, serviceRoot) ->
-                    {
-                        Service = service
-                        Issuer = issuer
-                        ClientId = id
-                        Mode = mode
-                        SecretFile = secret
-                        OidcTrustRootFile = oidcRoot
-                        ServiceTrustRootFile = serviceRoot
-                    })))
+                approvalClientId read
+                |> Result.bind (fun approvals ->
+                    trustPaths read
+                    |> Result.map (fun (oidcRoot, serviceRoot) ->
+                        {
+                            Service = service
+                            Issuer = issuer
+                            ClientId = id
+                            ApprovalClientId = approvals
+                            Mode = mode
+                            SecretFile = secret
+                            OidcTrustRootFile = oidcRoot
+                            ServiceTrustRootFile = serviceRoot
+                        }))))
 
     let internal validatePublic values =
         let read setting = Map.tryFind setting values
@@ -161,7 +170,8 @@ module RemoteConfiguration =
                 Ok values
 
         presentation read
-        |> Result.bind (fun () -> admittedConnection ())
+        |> Result.bind (fun () -> approvalClientId read)
+        |> Result.bind (fun _ -> admittedConnection ())
         |> Result.bind (fun values -> trustPaths read |> Result.map (fun _ -> values))
 
     let internal settingSources environment profile =

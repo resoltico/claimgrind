@@ -1,3 +1,4 @@
+import { reviewStep } from "../../src/operation/reviewStep";
 import { operationAffordance } from "../support/affordances.fixtures";
 import type { ComponentProps } from "react";
 import { expect, it, vi } from "vitest";
@@ -14,6 +15,7 @@ type Model = ComponentProps<typeof ReviewDialog>["model"];
 const model = (input: OperationSubmission, review: HumanReview): Model => ({
   prepared: prepareRequest("operation.execute", input),
   review,
+  reviewStep: reviewStep(review),
   phase: "REVIEWING",
   busy: false,
   confirmed: false,

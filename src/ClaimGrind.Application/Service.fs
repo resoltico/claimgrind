@@ -31,6 +31,13 @@ type ExportBody =
         NextCursor: string option
     }
 
+/// What leaves the application, and for whom it was authorized.
+type ReleasedExport =
+    {
+        Body: ExportBody
+        AuthorizedFor: ActorId
+    }
+
 /// A transport candidate carries its ordered subject and encoded-content fingerprint.
 type ExportCandidate =
     {
@@ -77,6 +84,8 @@ module Service =
             Store = store
             Calendar = calendar
             Claims = RequesterClaims.empty
+            Approval = PresentedApproval.Missing
+            ReadApproval = PresentedReadApproval.missing
             Principal = principal
             RequesterResolved = requesterResolved
         }
@@ -361,7 +370,15 @@ module Service =
                     }
 
                 return!
-                    DisclosureReads.release services token (Outcome.Succeeded body, Some disclosure)
+                    DisclosureReads.release
+                        services
+                        token
+                        (Outcome.Succeeded
+                            {
+                                ReleasedExport.Body = body
+                                AuthorizedFor = after.Actor
+                            },
+                         Some disclosure)
         }
 
     /// Prepare and re-observe within application-owned snapshots, then require durable evidence
@@ -442,6 +459,15 @@ module Service =
 
     let withClaims claims (services: ServiceContext) = { services with Claims = claims }
 
+    /// What came with this one request as its approval.
+    let withApproval approval (services: ServiceContext) = { services with Approval = approval }
+
+    /// What came with this one read to show that it was approved.
+    let withReadApproval approval (services: ServiceContext) =
+        { services with
+            ReadApproval = approval
+        }
+
     let withCredential proof (services: ServiceContext) =
         let evidence = Some(services.Principal, proof)
 
@@ -490,23 +516,36 @@ module Service =
 
     /// This transport port only binds inputs. Query producers must supply release evidence.
     module Disclosure =
-        let unavailableRead () =
-            DisclosureReads.safeOutcome (Outcome.Failed CoreFault.StoreUnavailable)
+        /// The one answer to a sign-in that stated no accepted method. It is made without a
+        /// service, so it can depend on nothing about the person.
+        let unprovenRefusal =
+            Refusal.Access(AccessRefusal.RequesterNotActive RequesterKind.SecondFactorRequired)
 
-        let unavailableLookup (input: OperationLookup) =
-            DisclosureReads.lookup input.OperationId (unavailableRead ())
+        let unprovenRead () =
+            DisclosureReads.safeOutcome (Outcome.Rejected unprovenRefusal)
 
-        let unavailablePreview (input: OperationSubmission) =
-            DisclosureReads.preview input.OperationId (unavailableRead ())
+        let unprovenContext () =
+            DisclosureReads.safeContext (
+                Outcome.Succeeded
+                    {
+                        ContextReply.Requester = RequesterState.SecondFactorRequired
+                        TerminationScope = None
+                        SignInRetryAt = None
+                    }
+            )
 
-        let unavailableExecute (input: OperationSubmission) =
-            DisclosureReads.safeExecute (ExecuteResult.Failed CoreFault.StoreUnavailable)
+        let unprovenLookup (input: OperationLookup) =
+            DisclosureReads.lookup input.OperationId (unprovenRead ())
+
+        let unprovenPreview (input: OperationSubmission) =
+            DisclosureReads.preview input.OperationId (unprovenRead ())
+
+        let unprovenExecute (input: OperationSubmission) =
+            DisclosureReads.safeExecute (ExecuteResult.Rejected unprovenRefusal)
             |> DisclosureReads.execute input.OperationId
 
-        let unavailableTermination () =
-            DisclosureReads.safeTermination (
-                SessionTerminationResult.Failed CoreFault.StoreUnavailable
-            )
+        let unprovenTermination () =
+            DisclosureReads.safeTermination (SessionTerminationResult.Rejected unprovenRefusal)
 
         let context services () token =
             RequesterContextQueries.context services token

@@ -9,11 +9,13 @@ import {
   type OperationState,
   type EffectIdentity,
   operationReducer,
+  type OperationAction,
 } from "../../src/operation/operationState";
+import type { AnswerCredential, DirectAction } from "../../src/operation/operationTypes";
 
 import { valuesFor, preparedFor, current } from "./operation-form.fixtures";
 import { closeReview } from "./operation-documents.fixtures";
-export { firstId, secondId } from "./operation-form.fixtures";
+export { secondId } from "./operation-form.fixtures";
 export const effect = (id = "preview"): EffectIdentity => ({
   owner,
   id,
@@ -48,23 +50,28 @@ export const initial = (): OperationState => {
       },
       dateEntries: {},
       values: valuesFor(),
+      entered: new Set<string>(),
       baseline: valuesFor(),
       generation: 0,
       pendingDiscard: null,
       affordance: null,
       caseBasis: null,
+      openedAt: null,
+      released: null,
+      withdrawn: false,
     },
     disclosed: {
       review: null,
       receipt: null,
+      replied: null,
       context,
-      confirmedContext: context,
       caseObservation: current,
       rejection: null,
       read: null,
       conflict: null,
       refused: false,
       revision: 0,
+      readNotice: null,
       notice: null,
       fieldErrors: {},
     },
@@ -79,9 +86,15 @@ export const initial = (): OperationState => {
     },
   };
 };
+/** A reply as useOperation passes it on. The time and mask of its request matter only to the lease. */
+export const answered = (
+  answer: DirectAction,
+  credential: AnswerCredential = { sent: { monotonic: 0, wall: 0 }, display: 0 },
+): OperationAction => ({ type: "ANSWERED", answer, credential });
 export const begin = (state = initial()) =>
   operationReducer(state, {
     type: "PREVIEW",
+    painted: true,
     source: {
       prepared: preparedFor(),
       submittedRows: {},
@@ -102,13 +115,13 @@ export const refused = (state = begin()) =>
   });
 export const reviewed = () =>
   operationReducer(
-    operationReducer(begin(), {
-      type: "REVIEW",
-      review: closeReview,
-      identity: effect(),
-    }),
+    operationReducer(
+      begin(),
+      answered({ type: "REVIEW", review: closeReview, identity: effect() }),
+    ),
     {
       type: "CONFIRM",
       value: true,
+      painted: true,
     },
   );

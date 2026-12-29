@@ -8,15 +8,17 @@ import { useInlineNoteDraft, type NoteIntent } from "./InlineNoteDraft";
 
 import type { RegionRow, HumanResponseByEndpoint, Screen } from "@contracts/client";
 import { TaskControls } from "../../ui/TaskControls";
-import { useCallback, useId, useLayoutEffect, useState } from "react";
+import { useCallback, useId, useLayoutEffect } from "react";
 
 import type { CurrentCase } from "../../protocol/types";
-import { useEndpointPage } from "../../hooks/useEndpointPage";
+import { useListOpening, type ListOpening } from "../../hooks/useListOpening";
+import { useEndpointPage, useNewRefusal } from "../../hooks/useEndpointPage";
 import { usePresentation } from "../../presentation/context";
 import { renderCatalogKey } from "../../presentation/messages";
 import { PresentedValue } from "../../components/PresentedValue";
 import { NoticeView } from "../../presentation/Message";
 import { Button } from "../../ui/Button";
+import { PageMoves } from "../../ui/PageMoves";
 import {} from "./notes.css";
 
 type NoteRow = RegionRow;
@@ -115,10 +117,14 @@ const NoteRows = ({
   );
 };
 const AllNotes = ({
+  titleId,
+  opening,
   current,
   onRemove,
   onDisclosureRefused,
 }: {
+  titleId: string;
+  opening: number;
   current: CurrentCase;
   onRemove?: (action: OperationAffordance) => void;
   onDisclosureRefused: () => void;
@@ -136,7 +142,10 @@ const AllNotes = ({
     apiEndpoints.caseNotes,
     input,
     select,
-    onDisclosureRefused,
+    useNewRefusal(onDisclosureRefused),
+    undefined,
+    undefined,
+    opening,
   );
   const { page: latestPage } = result;
   const matches =
@@ -152,64 +161,55 @@ const AllNotes = ({
   }
   return (
     <>
-      {result.views.map((page) => (
+      {result.view === null ? null : (
         <NoteRows
-          key={pageKey(page.view)}
-          view={page.view}
-          zone={page.basis.timeZone}
+          key={pageKey(result.view.view)}
+          view={result.view.view}
+          zone={result.view.basis.timeZone}
           {...(onRemove === undefined ? {} : { onRemove })}
         />
-      ))}
+      )}
       {result.message === null ? null : (
-        <p role="alert">
-          <NoticeView value={result.message} />
-        </p>
+        <>
+          <p role="alert">
+            <NoticeView value={result.message} />
+          </p>
+          <Button variant="secondary" onPress={result.retry}>
+            {p.text("ui.tryAgain")}
+          </Button>
+        </>
       )}
       {result.loading ? <p role="status">{p.text("ui.loading")}</p> : null}
-      {result.cursor === null && result.message === null ? null : (
-        <Button
-          variant="secondary"
-          isDisabled={result.loading}
-          onPress={() => {
-            void result.load(result.cursor);
-          }}
-        >
-          {p.text(result.message === null ? "ui.moreNotes" : "ui.tryAgain")}
-        </Button>
-      )}
+      <PageMoves moves={result.moves} top={titleId} />
     </>
   );
 };
-const useCaseNoteComposer = (current: CurrentCase) => {
+const useCaseNoteComposer = (caseId: string) => {
   const { draft, observe, edit, capture } = useInlineNoteDraft();
-  const { caseId } = current.subject;
   useLayoutEffect(() => {
     observe(caseId);
   }, [observe, caseId]);
   const text = draft?.caseId === caseId ? draft.text : "";
-  return { text, edit, capture, caseId };
+  return { text, edit, capture };
 };
 const NoteDisclosure = ({
+  titleId,
+  opening,
   current,
   editing,
   onRemove,
   onDisclosureRefused,
 }: {
+  titleId: string;
+  opening: ListOpening;
   current: CurrentCase;
   editing: boolean;
   onRemove: (action: OperationAffordance) => void;
   onDisclosureRefused: () => void;
 }) => {
   const p = usePresentation();
-  const [expanded, setExpanded] = useState(false);
   const { total, shown } = noteCounts(current.screen);
-  return expanded ? (
-    <AllNotes
-      current={current}
-      onDisclosureRefused={onDisclosureRefused}
-      {...(editing ? {} : { onRemove })}
-    />
-  ) : (
+  return opening.number === null ? (
     <>
       <NoteRows
         view={current.screen}
@@ -217,20 +217,78 @@ const NoteDisclosure = ({
         {...(editing ? {} : { onRemove })}
       />
       {(total ?? 0) > shown ? (
-        <Button
-          variant="secondary"
-          onPress={() => {
-            setExpanded(true);
-          }}
-        >
+        <Button variant="secondary" onPress={opening.open}>
           {p.text("ui.showAllNotes")}
         </Button>
       ) : null}
     </>
+  ) : (
+    <AllNotes
+      opening={opening.number}
+      titleId={titleId}
+      current={current}
+      onDisclosureRefused={onDisclosureRefused}
+      {...(editing ? {} : { onRemove })}
+    />
   );
 };
 
+const NoteComposer = ({
+  caseId,
+  editing,
+  available,
+  canAdd,
+  onAdd,
+}: {
+  caseId: string;
+  editing: boolean;
+  available: boolean;
+  canAdd: boolean;
+  onAdd: (intent: NoteIntent) => void;
+}) => {
+  const p = usePresentation();
+  const id = useId();
+  const { text, edit, capture } = useCaseNoteComposer(caseId);
+  return (
+    <div
+      className="note-composer"
+      data-expanded={text.length > 0 || undefined}
+      hidden={!available}
+      inert={!available}
+    >
+      <label htmlFor={`${id}-text`}>{p.fieldLabel("noteText")}</label>
+      <TextArea
+        id={`${id}-text`}
+        rows={1}
+        value={text}
+        placeholder={p.text("ui.notePlaceholder")}
+        disabled={editing}
+        onChange={(event) => {
+          edit(caseId, event.target.value);
+        }}
+      />
+      <Button
+        variant="secondary"
+        isDisabled={editing || !canAdd || text.length === 0}
+        onPress={() => {
+          const intent = capture(caseId);
+          if (intent !== null) {
+            onAdd(intent);
+          }
+        }}
+      >
+        {p.text("task.note.add.label")}
+      </Button>
+    </div>
+  );
+};
+const notesRegion = (current: CurrentCase | null) =>
+  current?.screen.regions.find((item) => item.role === "NOTES");
+const mayAddNote = (current: CurrentCase | null) =>
+  current === null ||
+  current.actions.some((action) => isNarrativeCreationId(action.task) && action.blocked === null);
 export const CaseNotes = ({
+  caseId,
   current,
   editing,
   onAdd,
@@ -243,7 +301,9 @@ export const CaseNotes = ({
   disclosureAvailable?: boolean;
   authoringAvailable?: boolean;
   refresh?: number;
-  current: CurrentCase;
+  caseId: string;
+  /** Null while access is checked. The note being written stays. */
+  current: CurrentCase | null;
   editing: boolean;
   onAdd: (intent: NoteIntent) => void;
   onRemove: (action: OperationAffordance) => void;
@@ -251,9 +311,11 @@ export const CaseNotes = ({
 }) => {
   const p = usePresentation();
   const id = useId();
-  const { text, edit, capture, caseId } = useCaseNoteComposer(current);
-  const region = current.screen.regions.find((item) => item.role === "NOTES");
-  if (region === undefined) {
+  // A note recorded here folds the list, which then begins with it.
+  const opening = useListOpening(`${caseId}:${refresh}`);
+  const readable = disclosureAvailable ? current : null;
+  const region = notesRegion(current);
+  if (current !== null && region === undefined) {
     return null;
   }
   return (
@@ -261,52 +323,28 @@ export const CaseNotes = ({
       id={`${id}-title`}
       className="case-notes"
       data-region="NOTES"
-      title={renderCatalogKey(p, region.titleId ?? "section.notes.label")}
-      count={region.count}
+      title={renderCatalogKey(p, region?.titleId ?? "section.notes.label")}
+      count={region?.count}
     >
-      {current.actions.some(
-        (action) => isNarrativeCreationId(action.task) && action.blocked === null,
-      ) ? (
-        <div
-          className="note-composer"
-          data-expanded={text.length > 0 || undefined}
-          hidden={!authoringAvailable}
-          inert={!authoringAvailable}
-        >
-          <label htmlFor={`${id}-text`}>{p.fieldLabel("noteText")}</label>
-          <TextArea
-            id={`${id}-text`}
-            rows={1}
-            value={text}
-            placeholder={p.text("ui.notePlaceholder")}
-            disabled={editing}
-            onChange={(event) => {
-              edit(caseId, event.target.value);
-            }}
-          />
-          <Button
-            variant="secondary"
-            isDisabled={editing || !disclosureAvailable || text.length === 0}
-            onPress={() => {
-              const intent = capture(caseId);
-              if (intent !== null) {
-                onAdd(intent);
-              }
-            }}
-          >
-            {p.text("task.note.add.label")}
-          </Button>
-        </div>
+      {mayAddNote(current) ? (
+        <NoteComposer
+          caseId={caseId}
+          editing={editing}
+          available={authoringAvailable}
+          canAdd={disclosureAvailable}
+          onAdd={onAdd}
+        />
       ) : null}
-      {disclosureAvailable ? (
+      {readable === null ? null : (
         <NoteDisclosure
-          key={refresh}
-          current={current}
+          titleId={`${id}-title`}
+          opening={opening}
+          current={readable}
           editing={editing}
           onRemove={onRemove}
           onDisclosureRefused={onDisclosureRefused}
         />
-      ) : null}
+      )}
     </Section>
   );
 };

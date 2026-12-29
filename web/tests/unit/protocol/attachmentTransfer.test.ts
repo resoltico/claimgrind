@@ -1,3 +1,4 @@
+import { attachmentTransport } from "@contracts/client";
 import { expect, test, vi, afterEach } from "vitest";
 import {
   attachmentCaptureBusy,
@@ -29,6 +30,7 @@ const response = (headers: Readonly<Record<string, string>> = {}, body = "abc") 
       "content-encoding": "identity",
       "content-disposition": "attachment; filename*=UTF-8''evidence.j%C5%9Bs",
       "ClaimGrind-Installation": installation,
+      [attachmentTransport.requesterHeader]: owner.actorId,
       "ClaimGrind-Case": selector.target.caseId,
       "ClaimGrind-Attachment": selector.attachmentId,
       "cache-control": "no-store, no-transform",
@@ -36,7 +38,7 @@ const response = (headers: Readonly<Record<string, string>> = {}, body = "abc") 
       ...headers,
     },
   });
-const request = (currentOwner: () => OwnerScope | null = () => owner) =>
+const request = (signal = new AbortController().signal) =>
   requestAttachment(
     "DOWNLOAD",
     selector,
@@ -47,8 +49,7 @@ const request = (currentOwner: () => OwnerScope | null = () => owner) =>
     },
     "cookie-token",
     owner,
-    currentOwner,
-    new AbortController().signal,
+    signal,
   );
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -79,7 +80,9 @@ test("requires exact verified binary success before releasing download bytes", a
 test.each([
   ["wrong case", { "ClaimGrind-Case": selector.attachmentId }, "abc"],
   ["wrong attachment", { "ClaimGrind-Attachment": selector.target.caseId }, "abc"],
-  ["wrong owner", { "ClaimGrind-Installation": "wrong" }, "abc"],
+  ["wrong installation", { "ClaimGrind-Installation": "wrong" }, "abc"],
+  ["another person's reply", { [attachmentTransport.requesterHeader]: "wrong" }, "abc"],
+  ["a reply for nobody", { [attachmentTransport.requesterHeader]: "" }, "abc"],
   ["malformed digest", { "Content-Digest": "sha-256=:not-an-hash:" }, "abc"],
   [
     "wrong digest",
@@ -109,17 +112,17 @@ test.each([
   vi.stubGlobal("fetch", () => Promise.resolve(response(headers, body)));
   await expect(request()).resolves.toMatchObject({ kind: "deliveryFailure" });
 });
-test("drops data after hashing if its owner changes", async () => {
+test("drops data after hashing if its transfer ended", async () => {
   const hash = Promise.withResolvers<ArrayBuffer>();
   const digest = vi.fn(() => hash.promise);
   vi.stubGlobal("crypto", { subtle: { digest } });
   vi.stubGlobal("fetch", () => Promise.resolve(response()));
-  let current: OwnerScope | null = owner;
-  const read = request(() => current);
+  const transfer = new AbortController();
+  const read = request(transfer.signal);
   await vi.waitFor(() => {
     expect(digest).toHaveBeenCalledTimes(1);
   });
-  current = null;
+  transfer.abort();
   hash.resolve(independentlyHashed.buffer);
   await expect(read).resolves.toMatchObject({
     kind: "deliveryFailure",

@@ -1,3 +1,4 @@
+import { entryIdentities } from "./entryControls";
 import { caseLinkTarget } from "../routing/coreLinks";
 import { allActions, isOperationAffordance, type OperationAffordance } from "./affordances";
 import type { CurrentCase } from "../protocol/types";
@@ -56,6 +57,7 @@ export const conflictFromCaseChange = (
     erased: false,
     diagnostic: null,
     latest: null,
+    refused: false,
   };
 };
 export const conflictFromRefusal = (
@@ -91,6 +93,7 @@ export const conflictFromRefusal = (
     erased: false,
     diagnostic: action.rejection,
     latest: null,
+    refused: false,
   };
 };
 export const rebasedOperationBinding = (
@@ -124,25 +127,18 @@ export const rebasedOperationBinding = (
     ? { ...binding, target, expectedRevision: revision }
     : binding;
 };
+/** A binding without an entry of its own matches every binding of its kind. */
 export const sameChild = (left: OperationBinding, right: OperationBinding): boolean => {
-  if ("partyId" in left) {
-    return "partyId" in right && left.partyId === right.partyId;
-  }
-  if ("reminderId" in left) {
-    return "reminderId" in right && left.reminderId === right.reminderId;
-  }
-  if ("linkId" in left) {
-    return "linkId" in right && left.linkId === right.linkId;
-  }
-  if ("noteId" in left) {
-    return "noteId" in right && left.noteId === right.noteId;
-  }
-  if ("paymentId" in left) {
-    return "paymentId" in right && left.paymentId === right.paymentId;
-  }
-  return true;
+  const selected: Readonly<Record<string, unknown>> = left;
+  const other: Readonly<Record<string, unknown>> = right;
+  return entryIdentities.every(
+    (identity) => selected[identity] === undefined || selected[identity] === other[identity],
+  );
 };
-export const sameCaseAction = (selected: OperationAffordance, action: Affordance): boolean =>
+export const sameCaseAction = (
+  selected: Readonly<{ task: string; binding: OperationBinding }>,
+  action: Affordance,
+): action is OperationAffordance =>
   action.task === selected.task &&
   isOperationAffordance(action) &&
   action.binding.kind === selected.binding.kind &&

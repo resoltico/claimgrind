@@ -45,6 +45,13 @@ type internal MemoryTokenSession
         |> Option.ofObj
         |> Option.exists (fun grant -> obj.ReferenceEquals(grant.Access, access) && access.CanUse)
 
+    /// Who signed in for this access token, as the provider named them.
+    member _.Subject(access: AccessToken) =
+        Volatile.Read(&current)
+        |> Option.ofObj
+        |> Option.filter (fun grant -> obj.ReferenceEquals(grant.Access, access))
+        |> Option.bind _.Subject
+
     member _.Token(token: CancellationToken) =
         task {
             do! gate.WaitAsync token

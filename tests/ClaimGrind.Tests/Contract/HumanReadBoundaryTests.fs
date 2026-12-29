@@ -228,7 +228,7 @@ let tests =
                     let! human =
                         prepared.Invoke
                             Representation.Human
-                            (Some services)
+                            (ClaimGrind.Server.RouteRequester.Proven services)
                             CancellationToken.None
                             ignore
                         |> Async.AwaitTask
@@ -259,7 +259,7 @@ let tests =
                     let! data =
                         prepared.Invoke
                             Representation.Data
-                            (Some services)
+                            (ClaimGrind.Server.RouteRequester.Proven services)
                             CancellationToken.None
                             ignore
                         |> Async.AwaitTask

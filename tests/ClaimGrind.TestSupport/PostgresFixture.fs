@@ -156,6 +156,7 @@ let private witnessContainer () =
         .WithTmpfsMount("/var/lib/postgresql")
         .WithCommand("-c", "fsync=on")
         .WithLabel("claimgrind.test", "independent-disclosure-witness")
+        .WithCreateParameterModifier(FixturePorts.publish)
         .WithWaitStrategy(PostgresReadiness.strategy ())
         .Build()
 
@@ -312,6 +313,7 @@ let private builder () =
         .WithEnvironment("POSTGRES_INITDB_ARGS", initdbArguments)
         .WithLabel("claimgrind.test", "ledger-store")
         .WithLabel("claimgrind.test-run", Guid.NewGuid().ToString("D"))
+        .WithCreateParameterModifier(FixturePorts.publish)
         .WithWaitStrategy(ClaimGrind.TestSupport.PostgresReadiness.strategy ())
 
 let private fixtureContainer (configure: PostgreSqlBuilder -> PostgreSqlBuilder) =

@@ -296,9 +296,16 @@ module internal InteractiveReview =
         |> Result.defaultWith (fun () ->
             invalidOp "A supplied affordance and acquired values form a declared submission.")
 
-    let private unavailable console (draft: InteractiveDraft) =
-        MessageCatalogs.renderCli draft.Language CliMessage.NotRecorded
-        |> fun text -> console.Write(Encoding.UTF8.GetBytes(text + "\n"))
+    let private unavailable console (draft: InteractiveDraft) refusal action =
+        let reason =
+            match action with
+            | Some action -> ControlHints.action draft.Rendering action
+            | None ->
+                let input = draft.Input
+                [ ControlHints.notOffered draft.Rendering input.Task input.Binding refusal ]
+
+        for line in reason @ [ MessageCatalogs.renderCli draft.Language CliMessage.NotRecorded ] do
+            console.Write(Encoding.UTF8.GetBytes(line + "\n"))
 
         ExitCode.value ExitCode.Rejected
 
@@ -313,7 +320,14 @@ module internal InteractiveReview =
                 installation
                 (HumanReview.observedCase document)
                 token
-        | _ -> Task.FromResult(unavailable console draft)
+        | action ->
+            let refusal =
+                match draft.Input.Binding, document.Subject with
+                | OperationBinding.CaseNew _, DocumentSubject.Requester requester ->
+                    requester.CaseOpenRefusal
+                | _ -> None
+
+            Task.FromResult(unavailable console draft refusal action)
 
     let rec private readPages
         newId
@@ -352,7 +366,7 @@ module internal InteractiveReview =
                                 (withCursor input cursor)
                                 withCursor
                                 token
-                    | None -> return unavailable console draft
+                    | None -> return unavailable console draft None None
             | _ ->
                 transport.Deliver frame response
                 return response.ExitCode
@@ -455,7 +469,7 @@ module internal InteractiveReview =
                 (fun request _ -> request)
                 token
         | OperationBinding.CaseNew _
-        | OperationBinding.People(None, _) -> Task.FromResult(unavailable console draft)
+        | OperationBinding.People(None, _) -> Task.FromResult(unavailable console draft None None)
 
     let private runValidated newId console transport (draft: InteractiveDraft) token =
         task {

@@ -244,7 +244,26 @@ verify_database_network() {
     printf 'Only the identity provider may reach its database, on an internal network.\n' >&2
     return 1
   fi
+  # The front and the provider meet on a network of their own, and nobody else is on it.
+  local sign_out_network sign_out_internal sign_out_members expected_members
+  sign_out_network="$(grep -Fx "${web_networks}" <<<"${identity_networks}" || true)"
+  sign_out_internal=false
+  if [[ "${sign_out_network}" =~ ^[0-9a-f]{64}$ ]]; then
+    sign_out_internal="$(docker network inspect --format '{{.Internal}}' "${sign_out_network}")"
+  fi
+  if [[ "${sign_out_internal}" != true ]]; then
+    printf 'The front and the identity provider must share exactly one network, an internal one.\n' >&2
+    return 1
+  fi
+  sign_out_members="$(docker network inspect --format '{{range $id, $value := .Containers}}{{println $id}}{{end}}' \
+    "${sign_out_network}" | sed '/^$/d' | sort)"
+  expected_members="$(printf '%s\n' "${web}" "${identity}" | sort)"
+  if [[ "${sign_out_members}" != "${expected_members}" ]]; then
+    printf 'Only the front and the identity provider may join the sign-out network.\n' >&2
+    return 1
+  fi
   echo 'The storage network is internal; only the writer joins it beside the databases.'
+  echo 'The identity provider reaches the front on an internal network that nobody else joins.'
   echo 'The identity database is on its own internal network with the identity provider alone.'
   database_image="$(docker inspect --format '{{.Config.Image}}' "${database}")"
   # The probe runs as postgres so it can read the private password bind. Only its CA is public.
@@ -362,7 +381,7 @@ verify_front_isolation() {
   web_user="$(docker inspect --format '{{.Config.User}}' "${web}")"
   [[ "${web_user}" == "${front_uid}:"* ]]
   settings="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "${web}")"
-  if grep -E '^CLAIMGRIND_(CONNECTION|WITNESS_CONNECTION|DATA_KEY|LEDGER_KEY|OIDC_CLIENT_SECRET|DIGEST_SMTP_CREDENTIALS)_FILE=|^CLAIMGRIND_WEB_KEY_RING_DIRECTORY=' <<<"${settings}"; then
+  if grep -E '^CLAIMGRIND_(CONNECTION|WITNESS_CONNECTION|DATA_KEY|LEDGER_KEY|OIDC_CLIENT_SECRET|OIDC_WEB_APPROVAL_CLIENT_SECRET|DIGEST_SMTP_CREDENTIALS)_FILE=|^CLAIMGRIND_WEB_KEY_RING_DIRECTORY=' <<<"${settings}"; then
     printf 'The Web front was given a secret setting.\n' >&2
     return 1
   fi
@@ -389,16 +408,23 @@ verify_owner_commands() {
 # The front's network gives no route out. Docker Desktop does not apply the masquerade option, so
 # only a Linux engine can show it; the Compose configuration test checks the option everywhere.
 verify_front_egress() {
-  local engine web edge reach answer
+  local engine web networks network internal edge reach answer
   engine="$(docker info --format '{{.OperatingSystem}}')"
   if [[ "${engine}" == *"Docker Desktop"* ]]; then
     echo 'Front egress not checked: Docker Desktop does not apply the masquerade option.'
     return 0
   fi
   web="$("${compose[@]}" ps --quiet web)"
-  edge="$(docker inspect --format '{{range $name, $value := .NetworkSettings.Networks}}{{println $name}}{{end}}' \
-    "${web}" | sed '/^$/d')"
-  [[ "${edge}" != *$'\n'* && -n "${edge}" ]]
+  networks="$(networks_of "${web}")"
+  edge=""
+  while IFS= read -r network; do
+    internal="$(docker network inspect --format '{{.Internal}}' "${network}")"
+    if [[ "${internal}" != true ]]; then
+      [[ -z "${edge}" ]]
+      edge="${network}"
+    fi
+  done <<<"${networks}"
+  [[ -n "${edge}" ]]
   reach=(docker run --rm --pull never --read-only --user 65534 --cap-drop ALL "${probe_image}" python -c '
 import socket, sys
 try:
@@ -446,7 +472,7 @@ wait_for_writer() {
 public_readiness() {
   local status
   status="$(curl --silent --show-error --max-time 12 --cacert "${config}/ca.pem" \
-    --output "${work}/public-ready.response" --write-out '%{http_code}' "https://localhost:${web_port}/health/ready" || true)"
+    --output "${work}/public-ready.response" --write-out '%{http_code}' "https://claimgrind.localhost:${web_port}/health/ready" || true)"
   if [[ -s "${work}/public-ready.response" ]]; then
     printf '%s body\n' "${status}"
   else
@@ -524,7 +550,7 @@ verify_witness_readiness() {
   "${compose[@]}" restart web
   for _ in $(seq 1 30); do
     status="$(curl --silent --max-time 12 --cacert "${config}/ca.pem" --output /dev/null \
-      --write-out '%{http_code}' "https://localhost:${web_port}/health/live" || true)"
+      --write-out '%{http_code}' "https://claimgrind.localhost:${web_port}/health/live" || true)"
     [[ "${status}" == 200 ]] && break
     sleep 2
   done
@@ -795,11 +821,6 @@ chmod 0644 "${build_source}/deployment/postgres-hba.conf" \
 chmod 0755 "${build_source}/deployment/postgres-roles.sh" "${build_source}/deployment/witness-roles.sh" \
   "${build_source}/deployment/identity-db-roles.sh"
 bash "${build_source}/deployment/configure-local.sh" "${config}" "Smoke owner" Etc/UTC "${web_port}" "${identity_port}"
-# The first import deletes the realm file; verify_prior_realm_updated needs it once more.
-(umask 077; docker run --rm --network none --user 0 --entrypoint cat \
-  --mount "type=bind,source=${config}/identity-import,target=/import,readonly" \
-  "${postgres_image}" /import/claimgrind.json >"${work}/realm.json")
-
 evaluation_project="$(sed -n 's/^CLAIMGRIND_COMPOSE_PROJECT=//p' "${config}/compose.env")"
 [[ "${evaluation_project}" =~ ^claimgrind-[a-f0-9]{16}$ ]]
 # Only remove tags that this invocation starts with unassigned.
@@ -817,7 +838,7 @@ compose=(docker compose --project-name "${evaluation_project}"
 # Preflight the production database provisioning before building the candidate runtime image.
 export CLAIMGRIND_SERVER_SHA256=0000000000000000000000000000000000000000000000000000000000000000
 export CLAIMGRIND_BIND_ADDRESS=127.0.0.1
-export CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN="https://localhost:${web_port}"
+export CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN="https://claimgrind.localhost:${web_port}"
 production=(docker compose --project-name "claimgrind-smoke-$(basename "${work}" | tr '[:upper:]_.' '[:lower:]--')" \
   --env-file "${config}/compose.env" --env-file "${config}/writer.env" -f "${build_source}/deployment/production/compose.yaml")
 verify_interrupted_bootstrap "${production[@]}"
@@ -834,33 +855,33 @@ if [[ -n "${administration}" ]]; then
 fi
 bash "${root}/eng/check-server-image.sh" "${evaluation_project}-runtime"
 curl --fail --silent --show-error --max-time 15 --cacert "${config}/ca.pem" \
-  "https://localhost:${web_port}/SOURCE.tar.gz" -o "${work}/served-source.tar.gz"
+  "https://claimgrind.localhost:${web_port}/SOURCE.tar.gz" -o "${work}/served-source.tar.gz"
 "${compose[@]}" exec -T web cat /app/wwwroot/SOURCE.tar.gz >"${work}/packaged-source.tar.gz"
 cmp "${work}/served-source.tar.gz" "${work}/packaged-source.tar.gz"
 # The Linux front negotiates TLS 1.3, or TLS 1.2 with forward-secret AEAD suites only, and sends
 # COEP and no HSTS for its local origin. OpenSSL, which setup requires, can pin each version and
 # suite; some system curl builds cannot.
 front_handshake() {
-  openssl s_client -connect "localhost:${web_port}" -servername localhost -CAfile "${config}/ca.pem" \
+  openssl s_client -connect "localhost:${web_port}" -servername claimgrind.localhost -CAfile "${config}/ca.pem" \
     -verify_return_error -brief "$@" </dev/null 2>&1
 }
 # The transcript of a handshake the front must refuse: OpenSSL's failing exit is that refusal, so
 # only a transcript that shows a negotiated protocol fails the check.
 front_refusal() {
-  openssl s_client -connect "localhost:${web_port}" -servername localhost -CAfile "${config}/ca.pem" \
+  openssl s_client -connect "localhost:${web_port}" -servername claimgrind.localhost -CAfile "${config}/ca.pem" \
     -verify_return_error -brief "$@" </dev/null 2>&1 || true
 }
 # One TLS 1.2 request for /health/live; "R" first asks openssl to renegotiate before sending it.
 front_live_tls12() {
   {
     [[ "$1" == renegotiate ]] && { printf 'R\n'; sleep 2; }
-    printf 'GET /health/live HTTP/1.1\r\nHost: localhost:%s\r\nConnection: close\r\n\r\n' "${web_port}"
+    printf 'GET /health/live HTTP/1.1\r\nHost: claimgrind.localhost:%s\r\nConnection: close\r\n\r\n' "${web_port}"
     sleep 3
-  } | openssl s_client -connect "localhost:${web_port}" -servername localhost -CAfile "${config}/ca.pem" \
+  } | openssl s_client -connect "localhost:${web_port}" -servername claimgrind.localhost -CAfile "${config}/ca.pem" \
     -verify_return_error -tls1_2 -ign_eof 2>&1 | grep -c '^HTTP/1.1 200' || true
 }
 verify_front_tls() {
-  local url="https://localhost:${web_port}" handshake answer refusal=0
+  local url="https://claimgrind.localhost:${web_port}" handshake answer refusal=0
   front_handshake -tls1_3 | grep -F 'Protocol version: TLSv1.3' >/dev/null
   front_handshake -tls1_2 -cipher ECDHE-RSA-AES256-GCM-SHA384 | grep -F 'Protocol version: TLSv1.2' >/dev/null
   handshake="$(front_refusal -tls1_2 -cipher ECDHE-RSA-AES128-SHA)"
@@ -902,16 +923,16 @@ verify_front_tls() {
   echo 'The front served TLS 1.3 and AEAD TLS 1.2, refused CBC, TLS 1.1, renegotiation and other server names, and sent COEP and no HSTS.'
 }
 
-# One host holding hundreds of slow requests takes only its own share of the front, which drops
-# them for their data rate, while another client keeps being answered.
+# While one host holds slow requests and sends hundreds more, the front refuses the surplus and drops
+# the held ones for their data rate, and another client keeps being answered.
 # GET /api/session without a contract header: the route's own answer, after the client share.
 session_answer() {
   curl --silent --output "$1" --write-out '%{http_code}' --max-time 5 \
-    --cacert "${config}/ca.pem" "https://localhost:${web_port}/api/session" || true
+    --cacert "${config}/ca.pem" "https://claimgrind.localhost:${web_port}/api/session" || true
 }
 
 verify_client_share() {
-  local web network summary status statuses=() attack index=0 contract body
+  local web network summary status statuses=() attack index=0 contract body token identity
   contract='{"hostFailure":{"code":"CONTRACT_MISMATCH","phase":"NOT_STARTED"}}'
   status="$(session_answer "${work}/session-baseline.json")"
   body="$(cat "${work}/session-baseline.json")"
@@ -923,10 +944,18 @@ verify_client_share() {
   network="$(networks_of "${web}" | head -n 1)"
   cp "${config}/ca.pem" "${work}/slow-ca.pem"
   chmod 0644 "${work}/slow-ca.pem"
-  docker run --rm --network "${network}" --read-only --user 65534 --cap-drop ALL \
+  # The secret and the token stay out of every argument list.
+  token="$(curl --fail --silent --show-error --max-time 15 --cacert "${config}/ca.pem" \
+    --data-urlencode grant_type=client_credentials --data-urlencode client_id=claimgrind-service \
+    --data-urlencode "client_secret@${config}/service-client.secret" \
+    "https://identity.localhost:${identity_port}/realms/claimgrind/protocol/openid-connect/token" |
+    python3 -I -c 'import json, sys; print(json.load(sys.stdin)["access_token"])')"
+  identity="$(sed -nE 's/^export const consumerContractIdentity = "([0-9a-f]{64})".*$/\1/p' "${root}/contracts/client.ts")"
+  printf '%s\n' "${token}" "${identity}" "${first_installation}" |
+    docker run --rm --interactive --network "${network}" --read-only --user 65534 --cap-drop ALL \
     --mount "type=bind,source=${root}/eng/slow-clients.py,target=/probe/slow-clients.py,readonly" \
     --mount "type=bind,source=${work}/slow-ca.pem,target=/probe/ca.pem,readonly" \
-    "${probe_image}" python3 -I /probe/slow-clients.py web 5443 /probe/ca.pem "localhost:${web_port}" 300 30 \
+    "${probe_image}" python3 -I /probe/slow-clients.py web "${web_port}" /probe/ca.pem "claimgrind.localhost:${web_port}" 300 30 \
     >"${work}/slow-clients.json" 2>"${work}/slow-clients.err" &
   attack=$!
   sleep 8
@@ -946,9 +975,10 @@ verify_client_share() {
       return 1
     fi
   done
-  # mostUnanswered counts requests the front admitted and held; its share per client is 32.
+  # mostUnanswered counts requests admitted and held. The writer's limit per account applies before the
+  # front's share per client, which ClientAdmissionTests covers.
   if ! python3 -I -c 'import json,sys; c=json.loads(sys.argv[1]); sys.exit(0 if c["refused"] > 0 and c["closed"] > 0 and c["other"] == 0 and 0 < c["mostUnanswered"] <= 32 else 1)' "${summary}"; then
-    printf 'The front must hold at most 32 of the slow host, refuse and drop the rest, and answer it nothing else: %s\n' "${summary}" >&2
+    printf 'The front must hold few requests of the slow host, refuse and drop others, and answer it nothing else: %s\n' "${summary}" >&2
     return 1
   fi
   echo "Another client was answered (${statuses[*]}) while one host held slow requests: ${summary}"
@@ -970,7 +1000,7 @@ verify_privileged_refusal() {
 }
 
 verify_cold_identity_dependency() {
-  local url="https://localhost:${web_port}" status
+  local url="https://claimgrind.localhost:${web_port}" status
   "${compose[@]}" stop identity
   "${compose[@]}" restart writer
   # Web's health status lags a writer restart; wait until readiness passes through the front again.
@@ -1129,28 +1159,185 @@ node "${build_source}/web/e2e/production-image-smoke.mjs" \
   "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${config}/owner-login.password"
 echo "Production template boot, session handshake, lazy entry and viewer checks passed."
 
-# The live realm's session maximum in seconds, and how many sessions it holds, offline ones included.
-session_maximum() {
-  "${compose[@]}" exec -T identity-db psql -XwAt -h /var/run/postgresql -U postgres -d keycloak \
-    -c "SELECT sso_max_lifespan FROM realm WHERE name='claimgrind'"
+# Someone new gets a password and a one-time code from the operator, and registers a passkey.
+node "${build_source}/deployment/reset-sign-in.mjs" "${config}" newcomer --create
+node "${build_source}/web/e2e/second-factor-smoke.mjs" "https://identity.localhost:${identity_port}" \
+  "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${config}"/sign-in-*.txt
+echo "ClaimGrind opens for a passkey and for an authenticator code, in the browser and with a CLI token, and never for a password or a one-time code alone."
+
+node "${build_source}/web/e2e/approval-smoke.mjs" "${config}" \
+  "https://identity.localhost:${identity_port}" "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}"
+
+# Runs one statement in the identity database as its administrator.
+identity_database() {
+  "${compose[@]}" exec -T identity-db psql -XqwAt -v ON_ERROR_STOP=1 -h /var/run/postgresql \
+    -U postgres -d keycloak -c "$1"
 }
 
-realm_sessions() {
-  "${compose[@]}" exec -T identity-db psql -XwAt -h /var/run/postgresql -U postgres -d keycloak \
-    -c "SELECT count(*) FROM offline_user_session s JOIN realm r ON r.id=s.realm_id WHERE r.name='claimgrind'"
+identity_event_rows() {
+  identity_database 'SELECT count(*) FROM event_entity'
 }
 
-require_session_maximum() {
-  local actual
-  actual="$(session_maximum)"
-  if [[ "${actual}" != "$1" ]]; then
-    printf '%s has a session maximum of %s seconds, not %s.\n' "$2" "${actual}" "$1" >&2
+identity_events=(node "${build_source}/deployment/list-identity-events.mjs" "${config}")
+
+# The provider's record of the sign-ins above, read by the command that operators use. It must fail
+# here when an upgrade changes the provider's tables.
+verify_identity_events() {
+  local events="${work}/identity-events.log" text status listed before after docker_path
+  "${identity_events[@]}" --user owner >"${events}"
+  # The first sign-in replaced the password and enrolled an authenticator app.
+  for text in ' LOGIN .*name="owner"' ' UPDATE_CREDENTIAL .*credential_type="password"' \
+      ' UPDATE_CREDENTIAL .*credential_type="otp"'; do
+    grep -Eq "${text}" "${events}" || {
+      printf 'The provider recorded no event like %s.\n' "${text}" >&2
+      cut -d ' ' -f 1,2 "${events}" >&2
+      return 1
+    }
+  done
+  # The reset above was an operator's change.
+  "${identity_events[@]}" --limit 10000 >"${events}"
+  if ! grep -Eq ' OPERATOR_[A-Z_]+ .*operatorClient="[^"]+".* changed="[^"]+"' "${events}"; then
+    printf 'The event list shows no change by an operator.\n' >&2
+    cut -d ' ' -f 1,2 "${events}" >&2
     return 1
   fi
+  # Failed sign-ins need no account, so they must leave nothing that could fill the database.
+  before="$(identity_event_rows)"
+  node "${build_source}/web/e2e/failed-sign-ins-smoke.mjs" \
+    "https://identity.localhost:${identity_port}" 50
+  after="$(identity_event_rows)"
+  if [[ "${before}" != "${after}" ]]; then
+    printf 'Failed sign-ins of unknown names left %s event rows, after %s.\n' "${after}" "${before}" >&2
+    return 1
+  fi
+  if "${identity_events[@]}" --user "x'; DROP TABLE event_entity; --" >"${events}" 2>&1 ||
+      ! grep -Fq 'The realm has nobody with that user name.' "${events}"; then
+    printf 'The event list did not take a hostile user name as a name.\n' >&2
+    cat "${events}" >&2
+    return 1
+  fi
+  "${identity_events[@]}" --limit 1 >"${events}" 2>&1
+  listed="$(grep -c '^20' "${events}" || true)"
+  if [[ "${listed}" != 1 ]] ||
+      ! grep -Fq 'Only the newest 1 events are listed; there are older ones.' "${events}"; then
+    printf 'The event list did not say that it was cut off.\n' >&2
+    cat "${events}" >&2
+    return 1
+  fi
+  "${identity_events[@]}" --since 2100-01-01 >"${events}" 2>&1
+  grep -Fxq 'No recorded event matches.' "${events}"
+  if grep -Fq 'they are off' "${events}"; then
+    printf 'The event list calls a recording realm silent.\n' >&2
+    return 1
+  fi
+  # What people choose must not reach the terminal as control characters.
+  identity_database "UPDATE event_entity SET details_json_long_value=json_build_object(
+      'credential_user_label', E'one\ntwo\u001b[2J\u202Ethree')::text
+    WHERE type='UPDATE_CREDENTIAL'" >/dev/null
+  "${identity_events[@]}" --user owner >"${events}"
+  if ! grep -Fq 'credential_user_label="one\ntwo\u001b[2J\u{202e}three"' "${events}"; then
+    printf 'The event list did not escape a label.\n' >&2
+    cat -v "${events}" >&2
+    return 1
+  fi
+  # The same command with a write for its statements: PostgreSQL itself must refuse.
+  mkdir "${work}/writing"
+  docker_path="$(command -v docker)"
+  printf '#!/usr/bin/env bash\nexec %q "$@" <<<"DELETE FROM event_entity;"\n' "${docker_path}" \
+    >"${work}/writing/docker"
+  chmod 700 "${work}/writing/docker"
+  if PATH="${work}/writing:${PATH}" "${identity_events[@]}" >"${events}" 2>&1 ||
+      ! grep -Fq 'cannot execute DELETE in a read-only transaction' "${events}"; then
+    printf 'The event list could have changed the identity database.\n' >&2
+    cat "${events}" >&2
+    return 1
+  fi
+  # A column that an upgrade renamed is named instead of read as nothing.
+  identity_database 'ALTER TABLE event_entity RENAME COLUMN ip_address TO address' >/dev/null
+  status=0
+  "${identity_events[@]}" >"${events}" 2>&1 || status=$?
+  identity_database 'ALTER TABLE event_entity RENAME COLUMN address TO ip_address' >/dev/null
+  if [[ "${status}" == 0 ]] ||
+      ! grep -Fq 'Missing or changed: event_entity.ip_address.' "${events}"; then
+    printf 'The event list did not refuse a changed table.\n' >&2
+    cat "${events}" >&2
+    return 1
+  fi
+  echo 'The provider records sign-ins and changed factors, no failed sign-in of an unknown name, and lists them escaped, bounded and by person.'
 }
 
-# Before the checks below remove the realm that the first import wrote.
-require_session_maximum 28800 "A new realm"
+verify_identity_events
+
+session_maximum="$(set -e; identity_database "SELECT sso_max_lifespan FROM realm WHERE name='claimgrind'")"
+if [[ "${session_maximum}" != 28800 ]]; then
+  printf 'A new realm has a session maximum of %s seconds, not 28800.\n' "${session_maximum}" >&2
+  exit 1
+fi
+
+node "${build_source}/web/e2e/changed-realm-smoke.mjs" "${config}" \
+  "https://identity.localhost:${identity_port}" "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}"
+echo 'A reset refuses a realm that an operator weakened and changes nothing; the checks above see a realm that lets a password alone in, and ClaimGrind refuses that password.'
+
+# The writer names why it refused each of the approvals above. It holds the second line for a minute.
+verify_approval_refusals() {
+  local log="${work}/approvals.log" cause
+  for _ in $(seq 1 45); do
+    "${production[@]}" logs --no-log-prefix writer 2>&1 | grep -F '"APPROVAL_REFUSED"' >"${log}" || true
+    ! grep -Fq '"SECOND_FACTOR_MISSING"' "${log}" || ! grep -Fq '"OTHER_REQUEST"' "${log}" || break
+    sleep 2
+  done
+  for cause in SECOND_FACTOR_MISSING OTHER_REQUEST; do
+    grep -Fq "\"${cause}\"" "${log}" || {
+      printf 'The writer refused no approval for %s.\n' "${cause}" >&2
+      cat "${log}" >&2
+      return 1
+    }
+  done
+  echo 'An approval with a one-time code is refused after a sign-in with an authenticator app, and so is one for another request.'
+}
+
+verify_approval_refusals
+
+setup_clients() {
+  identity_database "SELECT count(*) FROM client WHERE client_id LIKE 'claimgrind-setup-%'"
+}
+
+# A killed reset leaves its administration client in the provider. The next one removes it and finishes.
+verify_killed_reset_finished() {
+  local reset=(node "${build_source}/deployment/reset-sign-in.mjs" "${config}" password-only)
+  local log="${work}/killed-reset.log" killed left=0 status=0
+  "${reset[@]}" >"${log}" 2>&1 &
+  killed=$!
+  for _ in $(seq 1 300); do
+    left="$(setup_clients)"
+    [[ "${left}" == 0 ]] || break
+    sleep 0.1
+  done
+  kill -KILL "${killed}"
+  wait "${killed}" || status=$?
+  left="$(setup_clients)"
+  if [[ "${status}" == 0 || "${left}" != 1 ]]; then
+    printf 'The killed reset exited %s and left %s administration clients, not one.\n' "${status}" "${left}" >&2
+    return 1
+  fi
+  "${reset[@]}" >"${log}" 2>&1 || { cat "${log}" >&2; return 1; }
+  left="$(setup_clients)"
+  if [[ "${left}" != 0 ]] || ! grep -Fq ', which an interrupted run left.' "${log}"; then
+    printf 'The next reset left %s administration clients.\n' "${left}" >&2
+    cat "${log}" >&2
+    return 1
+  fi
+  echo 'The reset after a killed one finishes and removes its administration client.'
+}
+
+verify_killed_reset_finished
+
+# The evaluation stack serves again, as delivered: its provider alone knows where to report a sign-out.
+"${production[@]}" stop web writer
+start
+node "${build_source}/web/e2e/provider-sign-out-smoke.mjs" "${config}" \
+  "https://identity.localhost:${identity_port}" "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}"
+echo 'A sign-out at the provider ends that browser alone, also after an approval; signing out all devices on the account page of the imported owner ends every one.'
 
 # Last, because it discards the identity database: the realm file was consumed by the first
 # import, so an identity database lost under a kept configuration must keep the identity service,
@@ -1201,93 +1388,3 @@ verify_lost_realm_refused() {
 }
 
 verify_lost_realm_refused
-
-setup_clients() {
-  "${compose[@]}" exec -T identity-db psql -XwAt -h /var/run/postgresql -U postgres -d keycloak \
-    -c "SELECT count(*) FROM client WHERE client_id LIKE 'claimgrind-setup-%'"
-}
-
-# require-fresh-sign-in.sh corrects a live provider's realm. Start from the realm as releases up to
-# 0.3.0 wrote it, stop one run where it does most harm, with its administration client created, and
-# require the next run to finish the change and leave no such client.
-verify_prior_realm_updated() {
-  local prior="${work}/prior-owner" script="${build_source}/deployment/require-fresh-sign-in.sh"
-  local provider="https://identity.localhost:${identity_port}" interrupted status=0 left=0 run
-  mkdir -m 700 "${prior}"
-  python3 - "${work}/realm.json" "${prior}" <<'PYTHON'
-import json
-from pathlib import Path
-import sys
-
-realm = json.loads(Path(sys.argv[1]).read_bytes())
-prior = Path(sys.argv[2])
-del realm["authenticationFlows"], realm["ssoSessionMaxLifespan"]
-for client in realm["clients"]:
-    for key in ("authenticationFlowBindingOverrides", "defaultClientScopes", "optionalClientScopes"):
-        client.pop(key, None)
-(prior / "claimgrind.json").write_text(json.dumps(realm))
-login = prior / "owner-login.password"
-login.touch(mode=0o600)
-login.write_text(realm["users"][0]["credentials"][0]["value"] + "\n")
-PYTHON
-  "${compose[@]}" rm --stop --force identity identity-import identity-db >/dev/null
-  docker volume rm "${evaluation_project}_identity-data" >/dev/null
-  docker run --rm --network none --user 0 --entrypoint install \
-    --mount "type=bind,source=${prior},target=/prior,readonly" \
-    --mount "type=bind,source=${config}/identity-import,target=/import" \
-    "${postgres_image}" -o 1000 -g 1000 -m 600 /prior/claimgrind.json /import/claimgrind.json
-  "${compose[@]}" up --detach --wait --wait-timeout 300 identity >/dev/null
-  node "${build_source}/web/e2e/prior-realm-smoke.mjs" "${provider}" \
-    "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${prior}" reused
-  require_session_maximum 36000 "A realm from an earlier release"
-  left="$(realm_sessions)"
-  if [[ "${left}" == 0 ]]; then
-    printf 'The sign-in at the earlier realm left no session for the script to end.\n' >&2
-    return 1
-  fi
-
-  "${compose[@]}" exec -T identity bash -s <"${script}" >"${work}/interrupted.log" 2>&1 &
-  interrupted=$!
-  for _ in $(seq 1 300); do
-    left="$(setup_clients)"
-    [[ "${left}" == 0 ]] || break
-    sleep 0.1
-  done
-  # shellcheck disable=SC2016 # Expanded by the shell in the container.
-  "${compose[@]}" exec -T identity bash -c 'for process in /proc/[0-9]*; do
-    if [[ "$(tr "\0" " " <"${process}/cmdline" 2>/dev/null)" == "bash -s " ]]; then kill -KILL "${process#/proc/}"; fi
-  done'
-  wait "${interrupted}" || status=$?
-  left="$(setup_clients)"
-  if [[ "${status}" == 0 || "${left}" != 1 ]]; then
-    printf 'The interrupted run exited %s and left %s administration clients, not one.\n' "${status}" "${left}" >&2
-    return 1
-  fi
-
-  # The first run finishes the interrupted change. The second keeps a maximum the operator lowered.
-  for run in 28800 3600; do
-    if [[ "${run}" == 3600 ]]; then
-      "${compose[@]}" exec -T identity-db psql -XqwAt -h /var/run/postgresql -U postgres -d keycloak \
-        -c "UPDATE realm SET sso_max_lifespan=3600 WHERE name='claimgrind'"
-      "${compose[@]}" restart identity >/dev/null
-      "${compose[@]}" up --detach --wait --wait-timeout 300 identity >/dev/null
-    fi
-    "${compose[@]}" exec -T identity bash -s <"${script}"
-    require_session_maximum "${run}" "The updated realm"
-    left="$(realm_sessions)"
-    if [[ "${left}" != 0 ]]; then
-      printf 'The sign-in script left %s sessions in the realm.\n' "${left}" >&2
-      return 1
-    fi
-    left="$(setup_clients)"
-    if [[ "${left}" != 0 ]]; then
-      printf 'The sign-in script left %s administration clients.\n' "${left}" >&2
-      return 1
-    fi
-    node "${build_source}/web/e2e/prior-realm-smoke.mjs" "${provider}" \
-      "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${prior}" fresh
-  done
-  echo 'Once the script has run, a realm from an earlier release asks for credentials at every sign-in, ends sessions within 8 hours, gives no offline tokens and holds no earlier session.'
-}
-
-verify_prior_realm_updated

@@ -29,7 +29,7 @@ it.each([
   ["SUMMARY", true],
   ["ERASED", true],
 ] as const)(
-  "retains only authorized ordinary timeline pages after %s success (empty=%s)",
+  "shows only the authorized page of the timeline after %s success (empty=%s)",
   async (level, empty) => {
     const changed = vi.fn();
     const inputs: unknown[] = [];
@@ -71,27 +71,29 @@ it.each([
       />,
     );
     await screen.findByText("FULL_OLD_CANARY");
-    await user.click(screen.getByRole("button", { name: "Load more" }));
+    await user.click(screen.getByRole("button", { name: "Next page" }));
     if (empty) {
       await waitFor(() => {
-        expect(screen.getByRole("button", { name: "Load more" })).toBeEnabled();
+        expect(screen.queryByText("FULL_OLD_CANARY")).toBeNull();
+        expect(screen.getByRole("button", { name: "Next page" })).toBeEnabled();
       });
       expect(screen.queryByText("NEW_2")).toBeNull();
     } else {
       await screen.findByText("NEW_2");
     }
-    expect(screen.queryByText("FULL_OLD_CANARY") !== null).toBe(level === "FULL");
+    expect(screen.queryByText("FULL_OLD_CANARY")).toBeNull();
     expect(changed).toHaveBeenCalledTimes(level === "FULL" ? 0 : 1);
-    await user.click(screen.getByRole("button", { name: "Load more" }));
+    await user.click(screen.getByRole("button", { name: "Next page" }));
     if (empty) {
       await waitFor(() => {
-        expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+        expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+        expect(inputs).toHaveLength(3);
       });
       expect(screen.queryByText("NEW_3")).toBeNull();
     } else {
       await screen.findByText("NEW_3");
     }
-    expect(screen.queryByText("NEW_2") !== null).toBe(!empty);
+    expect(screen.queryByText("NEW_2")).toBeNull();
     expect(inputs).toEqual([
       { target: { kind: "REFERENCE", caseReference: "CC-55KW-SSJ4-8HMS-G1BH-73" }, limit: 50 },
       {
@@ -145,7 +147,7 @@ it("ignores an obsolete owner's successful downgrade without clearing the replac
     />,
   );
   await screen.findByText("OLD_OWNER_FULL");
-  await user.click(screen.getByRole("button", { name: "Load more" }));
+  await user.click(screen.getByRole("button", { name: "Next page" }));
   view.rerender(
     <CaseTimeline
       target={{ kind: "REFERENCE", caseReference: "CC-6XBX-RTDQ-XE13-CG4W-91" }}

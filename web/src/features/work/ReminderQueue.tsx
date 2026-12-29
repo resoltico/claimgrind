@@ -376,7 +376,7 @@ const ReminderViewTabs = ({
   return (
     <ViewTabs
       items={tabs}
-      selected={tabs.find(({ id }) => id === query.view)?.id ?? ""}
+      selected={query.view ?? ""}
       label={p.text("input.reminderView.label")}
       loading={loading && counts === null}
       onSelect={(view) => {

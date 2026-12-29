@@ -23,11 +23,12 @@ let private stages =
             "qualified"
         ]
 
-let private deploymentStage owned =
+/// One line of ASCII that the script wrote about its run, if `admitted` accepts it.
+let private evidence owned (name: string) limit admitted =
     try
         use source =
             new FileStream(
-                Path.Combine(owned, "deployment.progress"),
+                Path.Combine(owned, name),
                 FileMode.Open,
                 FileAccess.Read,
                 FileShare.ReadWrite
@@ -35,25 +36,38 @@ let private deploymentStage owned =
 
         let length = source.Length
 
-        if length > 32L then
+        if length > limit then
             "unknown"
         else
             let bytes = Array.zeroCreate<byte>(int length)
             source.ReadExactly bytes
             let value = System.Text.Encoding.ASCII.GetString bytes
-            let stage = value.TrimEnd '\n'
+            let line = value.TrimEnd '\n'
 
-            if stages.Contains stage && value = stage + "\n" then
-                stage
+            if admitted line && value = line + "\n" then
+                line
             else
                 "unknown"
     with
     | :? IOException
     | :? System.UnauthorizedAccessException -> "unavailable"
 
+let private deploymentStage owned =
+    evidence owned "deployment.progress" 32L stages.Contains
+
+let private placePattern =
+    System.Text.RegularExpressions.Regex @"\A[a-z-]{1,40}\.mjs:[0-9]{1,5}\z"
+
+/// The lines of the script that failed, innermost first.
+let private deploymentPlace owned =
+    evidence owned "deployment.place" 320L (fun line ->
+        line.Split ' ' |> Array.forall placePattern.IsMatch)
+
 let private reportStage (diagnostics: TextWriter) owned =
     try
-        diagnostics.WriteLine($"Fresh Compose failure stage={deploymentStage owned}.")
+        diagnostics.WriteLine(
+            $"Fresh Compose failure stage={deploymentStage owned}; place={deploymentPlace owned}."
+        )
     with
     | :? IOException
     | :? System.ObjectDisposedException -> ()
@@ -122,7 +136,7 @@ let private freshDeployment () =
         Expect.equal
             result.ExitCode
             0
-            ($"Fresh Compose qualification must finish; stage={deploymentStage owned}; private evidence: {owned}")
+            ($"Fresh Compose qualification must finish; stage={deploymentStage owned}; place={deploymentPlace owned}; private evidence: {owned}")
 
         Expect.equal
             (deploymentStage owned)
@@ -158,12 +172,30 @@ let private stageControls () =
             FixtureFiles.text owned "deployment.progress" value |> ignore
             Expect.equal (deploymentStage owned) "unknown" "Private or malformed text never escapes"
 
+        Expect.equal (deploymentPlace owned) "unavailable" "A missing place is explicit"
+        let place = "deployment-qualification.mjs:432 identity-sign-in.mjs:71"
+        FixtureFiles.text owned "deployment.place" (place + "\n") |> ignore
+        Expect.equal (deploymentPlace owned) place "Lines of the scripts are reported"
+
+        for value in
+            [
+                "\n"
+                "PRIVATE_MARKER\n"
+                place + " PRIVATE_MARKER\n"
+                place + "\nPRIVATE_MARKER\n"
+                place
+                String.replicate 20 (place + " ")
+            ] do
+            FixtureFiles.text owned "deployment.place" value |> ignore
+            Expect.equal (deploymentPlace owned) "unknown" "Nothing else escapes"
+
         use diagnostics = new StringWriter()
         reportStage diagnostics owned
 
         Expect.equal
             (diagnostics.ToString())
-            ("Fresh Compose failure stage=unknown." + System.Environment.NewLine)
+            ("Fresh Compose failure stage=unknown; place=unknown."
+             + System.Environment.NewLine)
             "Only the admitted stage is logged"
 
         diagnostics.Dispose()

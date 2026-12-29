@@ -82,6 +82,7 @@ it("renders Core note text without history access and binds removal to the suppl
   const remove = vi.fn();
   render(
     <CaseNotes
+      caseId={view.subject.caseId}
       current={view}
       editing={false}
       onAdd={vi.fn()}
@@ -111,6 +112,7 @@ it("keeps the composed text exact for shared review and obeys current permission
   const user = userEvent.setup();
   const result = render(
     <CaseNotes
+      caseId={view.subject.caseId}
       current={view}
       editing={false}
       onAdd={add}
@@ -134,6 +136,7 @@ it("keeps the composed text exact for shared review and obeys current permission
   );
   result.rerender(
     <CaseNotes
+      caseId={view.subject.caseId}
       current={{
         ...view,
         actions: [],
@@ -188,6 +191,7 @@ it("refreshes the case when the first expanded notes page reports erasure", asyn
   const refused = vi.fn();
   render(
     <CaseNotes
+      caseId={view.subject.caseId}
       current={view}
       editing={false}
       onAdd={vi.fn()}
@@ -291,4 +295,57 @@ it("keeps the authoring node, selection and newer text through case reload count
   expect(await screen.findByRole("textbox", { name: "Note" })).toBe(field);
   expect(field).toHaveValue("abZef");
   expect(fetch.mock.calls.map((call) => call[0])).toEqual(Array(4).fill("/api/case.get"));
+});
+
+it("keeps all notes unfolded while access is checked, and folds them after a recorded note", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>().mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            representation: "HUMAN",
+            outcome: {
+              kind: "SUCCEEDED",
+              document: {
+                ...view,
+                nextCursor: "older",
+                links: [
+                  {
+                    rel: "OPEN_CASE",
+                    labelId: "field.caseReference.label",
+                    link: {
+                      endpoint: "case.get",
+                      input: { target: { kind: "ID", caseId: view.subject.caseId } },
+                    },
+                  },
+                ],
+              },
+            },
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    ),
+  );
+  const notes = (current: CurrentCase | null, refresh: number) => (
+    <CaseNotes
+      caseId={view.subject.caseId}
+      current={current}
+      refresh={refresh}
+      editing={false}
+      onAdd={vi.fn()}
+      onRemove={vi.fn()}
+      onDisclosureRefused={vi.fn()}
+    />
+  );
+  const result = render(notes(view, 0));
+  await userEvent.click(screen.getByRole("button", { name: "Show all notes" }));
+  await screen.findByRole("group", { name: "Pages" });
+  result.rerender(notes(null, 0));
+  expect(screen.queryByRole("group", { name: "Pages" })).toBeNull();
+  result.rerender(notes(view, 0));
+  await screen.findByRole("group", { name: "Pages" });
+  result.rerender(notes(view, 1));
+  expect(screen.getByRole("button", { name: "Show all notes" })).toBeVisible();
 });

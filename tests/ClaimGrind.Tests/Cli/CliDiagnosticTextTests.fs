@@ -147,6 +147,24 @@ let private assertOptionalTarget refusal identity code =
             (Ok(CliReplies.frameFacts (frame refusal)))
             "The structured diagnostic is unchanged"
 
+let private operationTimes () =
+    let at = System.DateTimeOffset(2026, 11, 9, 12, 0, 0, System.TimeSpan.Zero)
+
+    for refusal, code in
+        [
+            Refusal.OperationIdOutOfWindow(at, at.AddDays 1.0), "OPERATION_ID_OUT_OF_WINDOW"
+            Refusal.OperationClockUnavailable(at, at.AddDays -1.0), "OPERATION_CLOCK_UNAVAILABLE"
+        ] do
+        for language in LocalizationPolicy.languages do
+            let rendered =
+                ReplyText.bytes (RenderingContext.forLanguage language) (frame refusal)
+                |> Encoding.UTF8.GetString
+
+            Expect.stringContains
+                rendered
+                (MessageCatalogs.render language ("diagnostic." + code) Map.empty)
+                (code + " is readable in " + language)
+
 [<Tests>]
 let tests =
     testList
@@ -272,6 +290,9 @@ let tests =
                         (rendered.Split('\n')[0])
                         expected
                         "The localized field is part of the core sentence")
+            testCase
+                "refusals over the time of an operation are readable in every language"
+                operationTimes
             testCase "targetless refusal has no invented target" (fun () ->
                 assertOptionalTarget
                     (Refusal.Access AccessRefusal.ResourceUnavailable)

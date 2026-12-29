@@ -14,12 +14,33 @@ module internal AdmissionPolicy =
     /// One client's share of ingress, so a single host cannot hold every slot. Clients behind one
     /// address, such as a proxy or a NAT, share it.
     let perClient = 32
+    /// How long the front lets a refused request go on sending its body after the reply.
+    let refusedBodyWait = TimeSpan.FromSeconds 2.
+    /// Such requests in the process, and from one client or principal. Each holds an ingress slot, so
+    /// without a bound of their own a few of them could fill every slot with refusals.
+    let refusedBodies = 32
+    let refusedBodiesPerOwner = 4
     let inFlightPerPrincipal = 16
     let cookieAuthentication = 2
     let authenticationQueueWait = TimeSpan.FromSeconds 2.
     let bearerAuthentication = 2
     let interactiveAuthentication = 2
     let sessions = 4
+    /// Sign-outs that the provider reports take turns, because each orders itself against sign-ins.
+    /// Only a proven message waits, for less than the 5 seconds that Keycloak waits for its answer.
+    let providerSignOuts = 1
+    let queuedProviderSignOuts = 64
+    let providerSignOutWait = TimeSpan.FromSeconds 3.
+
+    /// Messages that name a signing key nobody knows and wait for the provider's keys.
+    let unknownSignOutKeys = 8
+
+    /// How long such a message waits for an answer that the provider gives after the message came: the
+    /// pause between two questions, one that is still running, and its own. Keycloak has given up by
+    /// then, but what its message said still holds. With the wait for the store it stays below the
+    /// front's `relayDeadline` and the example edge's `proxy_read_timeout`.
+    let signOutKeyWait = TimeSpan.FromSeconds 14.
+    let signOutMessageBytes = 16 * 1024
     let primaryObservation = 1
     let housekeeping = 1
     /// The writer's one ledger-anchor flight reads the primary's head.
@@ -59,7 +80,12 @@ module internal AdmissionPolicy =
 
     // The witness observes its own pool. This count covers primary work only.
     let minimumPoolCapacity permits =
-        2 * permits + sessions + primaryObservation + housekeeping + ledgerAnchor
+        2 * permits
+        + sessions
+        + providerSignOuts
+        + primaryObservation
+        + housekeeping
+        + ledgerAnchor
 
 /// Capacity rejection before an action must not be mistaken for an invalid or expired ticket.
 type internal AdmissionRejectedException() =
@@ -90,6 +116,8 @@ type internal AdmissionGate =
     | CsvDelivery
     | AttachmentTransfer
     | SessionStore
+    | ProviderSignOut
+    | SignOutKeys
 
 module internal AdmissionLease =
     let once release =
@@ -132,6 +160,8 @@ module internal AdmissionLease =
             AdmissionGate.CsvDelivery, "csv_delivery"
             AdmissionGate.AttachmentTransfer, "attachment_transfer"
             AdmissionGate.SessionStore, "session_store"
+            AdmissionGate.ProviderSignOut, "provider_sign_out"
+            AdmissionGate.SignOutKeys, "sign_out_keys"
         ]
         |> Seq.mapi (fun index (gate, name) ->
             gate, (index, KeyValuePair<string, obj>("gate", name)))
@@ -239,6 +269,38 @@ type internal ClientRequests() =
 
     /// Clients holding at least one slot.
     member _.Clients = lock sync (fun () -> counts.Count)
+
+/// Refused requests whose body is still received, within a bound of their own. The front counts them by
+/// client, and the writer by principal.
+type internal RefusedBodies<'Owner when 'Owner: comparison>() =
+    let sync = obj ()
+    let mutable counts: Map<'Owner, int> = Map.empty
+
+    member _.TryAcquire(owner: 'Owner) =
+        let accepted =
+            lock sync (fun () ->
+                let count = Map.tryFind owner counts |> Option.defaultValue 0
+
+                if
+                    count = AdmissionPolicy.refusedBodiesPerOwner
+                    || (counts |> Map.fold (fun total _ held -> total + held) 0) =
+                        AdmissionPolicy.refusedBodies
+                then
+                    false
+                else
+                    counts <- Map.add owner (count + 1) counts
+                    true)
+
+        if accepted then
+            Some(
+                AdmissionLease.once (fun () ->
+                    lock sync (fun () ->
+                        match counts[owner] with
+                        | 1 -> counts <- Map.remove owner counts
+                        | count -> counts <- Map.add owner (count - 1) counts))
+            )
+        else
+            None
 
 /// Authenticated requests own a slot from admission through response completion.
 type internal InFlightRequests() =

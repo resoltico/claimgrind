@@ -64,7 +64,8 @@ let internal peopleChanges fixture =
                         "people.disable"
                         (Map.empty)
 
-                return! Service.executeSubmission (owner) submission ((CancellationToken.None))
+                return!
+                    ApprovedService.executeSubmission (owner) submission ((CancellationToken.None))
             }))
 
         acceptedPeople disabled
@@ -96,7 +97,8 @@ let internal scopedHandler fixture (admin: ServiceContext) reference =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (admin) submission ((CancellationToken.None))
+                return!
+                    ApprovedService.executeSubmission (admin) submission ((CancellationToken.None))
             }))
 
         acceptedPeople registered
@@ -151,7 +153,7 @@ let internal advisedCase fixture reference =
         let! admin = caseWorker fixture
 
         let! opened =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 admin
                 (((request
                     (fixture)
@@ -175,7 +177,7 @@ let internal advisedCase fixture reference =
                 ])
 
         let! decided =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 admin
                 (((request
                     (fixture)
@@ -192,7 +194,8 @@ let internal advisedCase fixture reference =
 
 let internal refusedAdvice fixture (actor: ServiceContext) reference pending =
     task {
-        let! refused = (Service.executeSubmission actor ((pending)) (CancellationToken.None))
+        let! refused =
+            (ApprovedService.executeSubmission actor ((pending)) (CancellationToken.None))
 
         Expect.equal
             refused.Outcome
@@ -307,7 +310,8 @@ let internal scopedWorker fixture =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (admin) submission ((CancellationToken.None))
+                return!
+                    ApprovedService.executeSubmission (admin) submission ((CancellationToken.None))
             }))
 
         acceptedPeople registered
@@ -329,7 +333,7 @@ let internal scopedWorker fixture =
             let reference = $"SCOPE-{number}"
 
             let! opened =
-                (Service.executeSubmission
+                (ApprovedService.executeSubmission
                     admin
                     (((request
                         (fixture)
@@ -436,7 +440,8 @@ let internal scopedPeople fixture =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (admin) submission (CancellationToken.None)
+                return!
+                    ApprovedService.executeSubmission (admin) submission (CancellationToken.None)
             })
 
         acceptedPeople registered
@@ -460,7 +465,8 @@ let internal scopedPeople fixture =
                     taskName
                     Map.empty
 
-            let! changed = Service.executeSubmission admin submission CancellationToken.None
+            let! changed =
+                ApprovedService.executeSubmission admin submission CancellationToken.None
 
             acceptedPeople changed
             let! observed = inspectGlobal principal
@@ -494,7 +500,8 @@ let internal scopedPeople fixture =
                             ClaimGrind.TestSupport.DomainInputs.actorProfile
                         ))
 
-                return! Service.executeSubmission (admin) submission (CancellationToken.None)
+                return!
+                    ApprovedService.executeSubmission (admin) submission (CancellationToken.None)
             })
 
         acceptedPeople registeredService
@@ -586,7 +593,7 @@ let internal scopedPeople fixture =
                 ))
 
         let! conflict =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 (Service.create
                     ignore
                     BuildIdentity.current.Version

@@ -103,6 +103,32 @@ type private DeferredBody(release: Task, bytes: byte array) =
             }
         )
 
+/// A client that sends the first bytes at once and the end only when released.
+type private PausingBody(first: byte array, release: Task) =
+    inherit MemoryStream(first)
+
+    let awaited =
+        TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+
+    /// Ends once the service waits for the bytes after the first ones.
+    member _.Awaited = awaited.Task
+    override _.CanSeek = false
+
+    override this.ReadAsync(buffer: byte array, offset, count, token) =
+        this.ReadAsync(Memory<byte>(buffer, offset, count), token).AsTask()
+
+    override this.ReadAsync(buffer: Memory<byte>, token) =
+        ValueTask<int>(
+            task {
+                match this.Read buffer.Span with
+                | 0 ->
+                    awaited.TrySetResult() |> ignore
+                    do! release.WaitAsync token
+                    return 0
+                | count -> return count
+            }
+        )
+
 let private parse (value: string) token =
     task {
         use body = new ChunkedBody(Encoding.UTF8.GetBytes value)
@@ -224,6 +250,10 @@ let private csrf () =
                 ClientSecret = "synthetic-client-secret"
                 ApiAudience = "claimgrind-api"
                 CliClientId = "claimgrind-cli"
+                CliApprovalClientId = "claimgrind-cli-approval"
+                WebApprovalClientId = "claimgrind-web-approval"
+                WebApprovalClientSecret = "synthetic"
+                AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
                 ServiceClientIds = Set.singleton "service"
             }
 
@@ -245,7 +275,11 @@ let private csrf () =
                     let scheme = "Cookies"
                     let identity = ClaimsIdentity([ Claim("sub", "synthetic-upload") ], scheme)
                     let properties = AuthenticationProperties()
-                    BrowserTicket.bind properties BrowserCredential.StatusOnly
+
+                    BrowserTicket.bind
+                        properties
+                        (BrowserAdmission.Proven BrowserCredential.StatusOnly)
+
                     let ticket = AuthenticationTicket(ClaimsPrincipal identity, properties, scheme)
                     Task.FromResult(AuthenticateResult.Success ticket)
 
@@ -316,6 +350,12 @@ let private reserves () =
 let private delivery () =
     task {
         let installation = Guid.Parse "10000000-0000-7000-8000-000000000001"
+
+        let requester =
+            Guid.Parse "10000000-0000-7000-8000-000000000002"
+            |> ActorId.create
+            |> Option.get
+
         let name = AttachmentName.parse "Résumé.pdf" |> Option.get
 
         let intent =
@@ -324,7 +364,8 @@ let private delivery () =
 
         let content =
             {
-                AttachmentContent.CaseId = CaseId.create installation |> Option.get
+                AttachmentContent.AuthorizedFor = requester
+                CaseId = CaseId.create installation |> Option.get
                 AttachmentId = AttachmentId.create installation |> Option.get
                 Bytes =
                     VerifiedAttachment.verify
@@ -390,6 +431,11 @@ let private delivery () =
             (installation.ToString "D")
             "Confirmed installation"
 
+        Expect.equal
+            (header "ClaimGrind-Requester")
+            ((ActorId.value requester).ToString "D")
+            "The person whom the bytes were authorized for"
+
         let cache = nonNull response.Headers.CacheControl
         Expect.isTrue cache.NoStore "Private bytes are not cacheable"
         Expect.isTrue cache.NoTransform "Private bytes cannot be transformed"
@@ -426,6 +472,11 @@ let private delivery () =
                 (preview.Headers.GetValues("ClaimGrind-Installation") |> Seq.exactlyOne)
                 (header "ClaimGrind-Installation")
                 "Preview has its installation"
+
+            Expect.equal
+                (preview.Headers.GetValues("ClaimGrind-Requester") |> Seq.exactlyOne)
+                (header "ClaimGrind-Requester")
+                "Preview names its person"
 
             Expect.sequenceEqual
                 preview.Content.Headers.ContentEncoding
@@ -754,35 +805,127 @@ let private authenticatedTransferLimit () =
         do! waitForSlot secondKey true
     }
 
-let private oversizedDrain () =
+let private refusedSlowUpload () =
+    task {
+        use host = new TestServerFixture.Host(true)
+        let admission = host.Services.GetRequiredService<AttachmentTransferAdmission>()
+
+        let signedIn subject =
+            task {
+                let! browser = browserTransfer host subject
+
+                let key =
+                    PrincipalKey.human TestServerFixture.oidc.Issuer.AbsoluteUri subject
+                    |> Result.defaultWith (string >> failtest)
+
+                return key, browser
+            }
+
+        let! first = signedIn "refused-slow-first"
+        let! second = signedIn "refused-slow-second"
+        let! other = signedIn "refused-slow-other"
+        let server = host.Services.GetRequiredService<IServer>() :?> TestServer
+        let wait = TimeSpan.FromSeconds 5.
+
+        let released =
+            TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+
+        let invalid =
+            part "wrong" "manifest.json" "application/json" "" "{}"
+            |> Encoding.ASCII.GetBytes
+
+        /// Checks the refusal's status, and gives its body and its text once the exchange has ended.
+        let refuse (key, browser) =
+            task {
+                let mutable freeBeforeReply = false
+                let body = new PausingBody(invalid, released.Task)
+
+                let observeStart (request: HttpRequest) =
+                    request.HttpContext.Response.OnStarting(fun () ->
+                        match admission.TryAcquire key with
+                        | Some place ->
+                            place.Dispose()
+                            freeBeforeReply <- true
+                        | None -> ()
+
+                        Task.CompletedTask)
+
+                let! context =
+                    (directUpload server browser body observeStart CancellationToken.None).WaitAsync
+                        wait
+
+                Expect.equal context.Response.StatusCode 400 "The refusal precedes the body's end"
+                Expect.isTrue freeBeforeReply "The transfer place is free before the reply starts"
+
+                let text =
+                    task {
+                        use reader = new StreamReader(context.Response.Body)
+                        return! reader.ReadToEndAsync()
+                    }
+
+                return body, text
+            }
+
+        /// A refusal whose body the service still receives. It takes the place for that after its
+        /// reply, so the next upload could otherwise take it first.
+        let refuseReceiving browser =
+            task {
+                let! body, text = refuse browser
+                do! body.Awaited.WaitAsync wait
+                return text
+            }
+
+        try
+            let! refusedFirst = refuseReceiving first
+            let! refusedSecond = refuseReceiving second
+            // Two transfers are the whole process's places, and one is all that a person has.
+            let! refusedOther = refuseReceiving other
+            let received = ResizeArray [ refusedFirst; refusedSecond; refusedOther ]
+
+            for _ in 2 .. AdmissionPolicy.refusedBodiesPerOwner do
+                let! again = refuseReceiving first
+                received.Add again
+
+            let! _, beyond = refuse first
+            let! reply = beyond.WaitAsync wait
+            Expect.stringContains reply "INPUT_INVALID" "A person's further refusal ends at once"
+
+            for exchange in received do
+                Expect.isFalse exchange.IsCompleted "The service still receives this body"
+
+            released.TrySetResult() |> ignore
+
+            for exchange in received do
+                let! reply = exchange.WaitAsync wait
+                Expect.stringContains reply "INPUT_INVALID" "The reason"
+
+            let! _, after = refuse first
+            let! _ = after.WaitAsync wait
+            Expect.isEmpty host.HandlerStub.Calls "No refused upload was dispatched"
+        finally
+            released.TrySetResult() |> ignore
+    }
+
+let private oversizedUnread () =
     task {
         use host = new TestServerFixture.Host(true)
         let! browser = browserTransfer host "synthetic-oversized"
         let server = host.Services.GetRequiredService<IServer>() :?> TestServer
         let size = 1_048_577
 
-        let shape (request: HttpRequest) =
-            request.Path <- PathString "/api/case.list"
-            request.ContentType <- "application/json"
-            request.ContentLength <- Nullable(int64 size)
-
-        let send body configure token =
-            directUpload
-                server
-                browser
-                body
-                (fun request ->
-                    shape request
-                    configure request)
-                token
-
         for valid in [ false; true ] do
             use body = new CountedBody(Array.zeroCreate size)
 
             let! response =
-                send
+                directUpload
+                    server
+                    browser
                     body
                     (fun request ->
+                        request.Path <- PathString "/api/case.list"
+                        request.ContentType <- "application/json"
+                        request.ContentLength <- Nullable(int64 size)
+
                         if not valid then
                             request.Headers[RequestGate.antiforgeryHeader] <- "invalid")
                     CancellationToken.None
@@ -790,31 +933,70 @@ let private oversizedDrain () =
             use reply = response.Response.Body
             do! reply.CopyToAsync Stream.Null
             Expect.equal response.Response.StatusCode 413 "Oversize is refused in either case"
+            Expect.equal body.Position 0L "The declared length alone refuses it"
 
-            Expect.equal
-                body.Position
-                (if valid then 1_048_576L else 0L)
-                "Read budget requires a verified caller"
-
-        let withheld =
-            TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
-
-        use body = new DeferredBody(withheld.Task, Array.empty)
-        use cleanup = new CancellationTokenSource(TimeSpan.FromSeconds 5.)
-        let pending = send body ignore cleanup.Token
-        do! body.ReadStarted.WaitAsync cleanup.Token
-        Expect.isFalse pending.IsCompleted "The server is waiting for body bytes"
-        let! response = pending.WaitAsync cleanup.Token
-        use reply = response.Response.Body
-        do! reply.CopyToAsync(Stream.Null, cleanup.Token)
-
-        Expect.equal
-            response.Response.StatusCode
-            413
-            "A stalled drain reaches the refusal within the deadline"
-
-        Expect.isFalse withheld.Task.IsCompleted "The refusal does not require the rest of the body"
         Expect.isEmpty host.HandlerStub.Calls "Refused bodies never reach the handler"
+    }
+
+/// The front holds a body back until the writer asks for it, and sends it after an early success, which
+/// can fail. So no route may answer 2xx to a body that it has not read; a GET has none to read.
+let private bodiesReadBeforeSuccess () =
+    task {
+        use host = new TestServerFixture.Host(true)
+        let! browser = browserTransfer host "synthetic-reading"
+        let server = host.Services.GetRequiredService<IServer>() :?> TestServer
+        let mutable posts = 0
+
+        for path, method, route in ApiRouting.routes do
+            let shape (request: HttpRequest) =
+                request.Method <- method.Method
+                request.Path <- PathString path
+
+                if path <> AttachmentTransport.uploadPath then
+                    request.ContentType <- "application/json"
+
+                let representation =
+                    match route with
+                    | ApiRouting.Endpoint endpoint -> Api.requiresRepresentation endpoint
+                    | ApiRouting.Export -> false
+                    | ApiRouting.Attachment transfer -> transfer = AttachmentTransfer.Upload
+
+                if representation then
+                    request.Headers[Representation.HeaderName] <-
+                        Representation.token Representation.Data
+
+            use cleanup = new CancellationTokenSource(TimeSpan.FromSeconds 5.)
+
+            if method = HttpMethod.Get then
+                use body = new CountedBody(Array.zeroCreate 16)
+                let! response = directUpload server browser body shape cleanup.Token
+                Expect.equal response.Response.StatusCode 200 path
+                Expect.equal body.Reads 0 $"{path} ignores a body"
+            else
+                Expect.equal method HttpMethod.Post path
+                posts <- posts + 1
+
+                let withheld =
+                    TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+
+                use body = new DeferredBody(withheld.Task, Array.empty)
+                let pending = directUpload server browser body shape cleanup.Token
+                let! first = Task.WhenAny(body.ReadStarted, pending)
+
+                if obj.ReferenceEquals(first, pending) then
+                    let! response = pending
+                    failtest $"{path} answered {response.Response.StatusCode} without its body"
+
+                cleanup.Cancel()
+                withheld.TrySetResult() |> ignore
+
+                try
+                    let! _ = pending
+                    ()
+                with :? OperationCanceledException ->
+                    ()
+
+        Expect.isGreaterThan posts 10 "The declared routes were tried"
     }
 
 let private shutdownBody upload () =
@@ -946,6 +1128,7 @@ let private maximumKestrelFrame () =
                                     Claim("claimgrind_principal", "human")
                                     Claim("iat", "1800000000", ClaimValueTypes.Integer64)
                                     Claim("auth_time", "1800000000", ClaimValueTypes.Integer64)
+                                    ClaimGrind.TestSupport.SyntheticMethod.claim ()
                                 ],
                                 scheme
                             )
@@ -1093,6 +1276,8 @@ let private maximumKestrelFrame () =
             use oversized = new ByteArrayContent(Array.zeroCreate 1_048_576)
             oversized.Headers.ContentType <- MediaTypeHeaderValue.Parse "application/json"
             request.Content <- oversized
+            // The front asks before it sends, as every request to this server does.
+            request.Headers.ExpectContinue <- Nullable true
             use! refused = client.SendAsync(request, deadline.Token)
             let! reply = refused.Content.ReadAsByteArrayAsync deadline.Token
 
@@ -1813,13 +1998,19 @@ let tests =
             testCaseTask
                 "two authenticated uploads exclude a third until cancellation"
                 authenticatedTransferLimit
+            testCaseTask
+                "a refused upload that is still arriving takes no transfer place"
+                refusedSlowUpload
             testCaseTask "delivers exact bytes with complete-object HTTP headers" delivery
             testCaseTask
                 "ephemeral HTTPS Kestrel admits exact-max chunked payload and rejects over limits"
                 maximumKestrelFrame
             testCaseTask
-                "declared body drain is bounded and requires caller verification"
-                oversizedDrain
+                "a declared length over the limit is refused without reading the body"
+                oversizedUnread
+            testTask "no declared route succeeds before it reads its body" {
+                do! bodiesReadBeforeSuccess ()
+            }
             testCaseTask
                 "application shutdown replies 503 before dispatch during multipart body read"
                 (shutdownBody true)

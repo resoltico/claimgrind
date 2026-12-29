@@ -13,6 +13,7 @@ const correction = (values: FormValues): Props => ({
   task: operationTask("case.correct"),
   binding: { kind: "CASE", target, expectedRevision: 3 },
   current: null,
+  caseId: null,
   values,
   disabled: false,
   errors: {},
@@ -79,6 +80,7 @@ it("leaves grant scope unset when adding an editable collection row", async () =
       task={operationTask("people.admit")}
       binding={{ kind: "PEOPLE", expectedRevision: 0 }}
       current={null}
+      caseId={null}
       values={{ peopleGrants: { kind: "COLLECTION", rows: [{ key: "existing", values: {} }] } }}
       disabled={false}
       errors={{}}

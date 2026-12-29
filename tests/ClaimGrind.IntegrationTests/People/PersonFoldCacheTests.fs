@@ -119,7 +119,7 @@ let private kept (database: PostgresFixture.Database) =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! outcome = Service.executeSubmission owner submission token
+        let! outcome = ApprovedService.executeSubmission owner submission token
         acceptedPeople outcome
         let! person = find { owner with Principal = subject }
 
@@ -162,7 +162,7 @@ let private erasedProfileLeaves database =
         Expect.isSome (name before.Person) "The kept fold holds the profile"
 
         let! outcome =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (Submissions.create
                     "people.eraseProfile"

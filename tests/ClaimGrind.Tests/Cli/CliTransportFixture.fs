@@ -32,6 +32,8 @@ let frame endpoint =
     match route.Id with
     | EndpointId.Host HostEndpoint.Session -> Frames.create Api.session ()
     | EndpointId.Host HostEndpoint.Logout -> Frames.create Api.logout ()
+    | EndpointId.Host HostEndpoint.StartApproval ->
+        Frames.create Api.startApproval (RequestInputs.approvalStart ())
     | EndpointId.Actor(ActorEndpoint.Operation _) ->
         let input =
             Submissions.create

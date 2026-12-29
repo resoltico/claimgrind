@@ -21,6 +21,9 @@ type private Scenario =
     | ReadRefused
     | PreviewRefused
     | Stale
+    | Blocked
+    | NotOffered
+    | CreationRefused
 
 [<NoEquality; NoComparison>]
 type private Harness =
@@ -103,6 +106,32 @@ let private caseReply =
             )
     }
 
+/// The core offers the closing as blocked, or not at all.
+let private withoutClosing scenario =
+    let isClosing task = task = TaskId.ofLiteral "case.close"
+
+    let offers =
+        caseReply.Advice.Offers
+        |> List.choose (function
+            | TaskOffer.Available(task, _, _) when isClosing task && scenario = Scenario.NotOffered ->
+                None
+            | TaskOffer.Available(task, binding, availability) when
+                isClosing task && scenario = Scenario.Blocked
+                ->
+                TaskOffer.Available(
+                    task,
+                    binding,
+                    { availability with
+                        Blocked = Some(Refusal.Case(CaseRefusal.NotOffered CaseRequirement.Closed))
+                    }
+                )
+                |> Some
+            | offer -> Some offer)
+
+    { caseReply with
+        Advice = CaseAdvice.withOffers offers caseReply.Advice
+    }
+
 let private review =
     let after =
         { current with
@@ -130,6 +159,47 @@ let private review =
             Basis = DomainInputs.workBasis
         }
 
+let private withoutActions reply =
+    match reply with
+    | RepresentationReply.Human {
+                                    Outcome = HumanReadOutcome.Succeeded document
+                                } ->
+        { document with
+            Actions = []
+            Screen =
+                document.Screen.Regions
+                |> List.map (fun region -> { region with Actions = [] })
+                |> Screen.create
+        }
+    | _ -> invalidOp "A document that was read is required."
+
+/// The registrar's account has no right to open a case, and the core says so or does not.
+let private withoutCreation scenario =
+    let document = withoutActions (ResponseExamples.defaultHuman Api.context)
+
+    match document.Subject with
+    | DocumentSubject.Requester requester ->
+        { document with
+            Subject =
+                DocumentSubject.Requester
+                    { requester with
+                        CaseOpenRefusal =
+                            if scenario = Scenario.CreationRefused then
+                                Refusal.Access(AccessRefusal.NotAuthorized Capability.Register)
+                                |> TaskAffordances.availability
+                                |> Some
+                            else
+                                None
+                    }
+        }
+    | _ -> invalidOp "A requester is required."
+
+let private human document =
+    RepresentationReply.Human
+        {
+            Outcome = HumanReadOutcome.Succeeded document
+        }
+
 let private harness language answer scenario =
     let calls = ResizeArray<Invocation>()
     let text = ResizeArray<string>()
@@ -147,7 +217,16 @@ let private harness language answer scenario =
         let reply =
             match (Frames.endpoint frame).Token with
             | "context" ->
-                response frame Api.context.Output (ResponseExamples.defaultHuman Api.context)
+                (if scenario = Scenario.NotOffered || scenario = Scenario.CreationRefused then
+                     human (withoutCreation scenario)
+                 else
+                     ResponseExamples.defaultHuman Api.context)
+                |> response frame Api.context.Output
+            | "people.grants" ->
+                ResponseExamples.defaultHuman Api.peopleGrants
+                |> withoutActions
+                |> human
+                |> response frame Api.peopleGrants.Output
             | "case.get" ->
                 let acceptedOpen =
                     calls
@@ -187,7 +266,7 @@ let private harness language answer scenario =
                                               Revision = Revision.first
                                           }
                                   })
-                              |> Option.defaultValue caseReply
+                              |> Option.defaultValue (withoutClosing scenario)
                           ))
                      |> HumanReplies.read HumanCaseDocument.ofCore
                      |> RepresentationReply.Human)
@@ -637,6 +716,80 @@ let tests =
 
                 Expect.equal (h.Generated()) 0 "No reviewed operation was created"
                 Expect.equal (h.ReadCount()) 0 "A refusal cannot invite consent")
+            testCase "an unavailable action says why before nothing is recorded" (fun () ->
+                for language, scenario, reason in
+                    [
+                        "en",
+                        Scenario.Blocked,
+                        "Close the case: This action is unavailable. The case must be closed. Review the latest case."
+                        "en",
+                        Scenario.NotOffered,
+                        "Close the case: This action is not currently offered for this case."
+                    ] do
+                    let h = harness (RenderingContext.forLanguage language) (Some "y") scenario
+
+                    Expect.equal
+                        (run
+                            [ "case"; "close"; "--outcome"; "other"; "CC-5NRH-CGNQ-4TR4-80B2-30" ]
+                            h)
+                        2
+                        "It is a refusal"
+
+                    // The console of a review is stdout. Without a terminal there is no review: the
+                    // command then needs a revision and ends as a usage error on stderr.
+                    Expect.sequenceEqual
+                        h.Prompts
+                        [ reason + "\n"; "Not recorded.\n" ]
+                        "The reason of the core comes first"
+
+                    Expect.isEmpty h.Text "No reply is printed as an answer to the command"
+
+                    Expect.equal
+                        (endpoints h)
+                        [ "context"; "case.get" ]
+                        "Nothing is sent to learn the reason"
+
+                    Expect.equal (h.ReadCount()) 0 "Nothing can be confirmed")
+            testCase
+                "an action on no case says why before nothing is recorded, and names no case"
+                (fun () ->
+                    let creation =
+                        [ "case"; "open" ]
+                        @ CliExamples.registrationArguments DomainInputs.registration
+
+                    let disabling = [ "people"; "disable"; "10000000-0000-4000-8000-000000000001" ]
+
+                    for language, scenario, arguments, reason, reads in
+                        [
+                            "en",
+                            Scenario.NotOffered,
+                            creation,
+                            "Open a case: This action is not currently offered.",
+                            [ "context" ]
+                            "en",
+                            Scenario.CreationRefused,
+                            creation,
+                            "Open a case: You need one of these roles: Case registrar or Case handler.",
+                            [ "context" ]
+                            "en",
+                            Scenario.NotOffered,
+                            disabling,
+                            "Disable account: This action is not currently offered.",
+                            [ "context"; "people.grants" ]
+                            "de",
+                            Scenario.NotOffered,
+                            disabling @ [ "--language=de" ],
+                            "Diese Aktion wird derzeit nicht angeboten.",
+                            [ "context"; "people.grants" ]
+                        ] do
+                        let h = harness (RenderingContext.forLanguage language) (Some "y") scenario
+
+                        Expect.equal (run arguments h) 2 "It is a refusal"
+                        Expect.hasLength h.Prompts 2 "A reason, and that nothing was recorded"
+                        Expect.stringContains h.Prompts[0] reason "The reason of the core"
+                        Expect.isEmpty h.Text "No reply is printed as an answer to the command"
+                        Expect.equal (endpoints h) reads "Nothing is sent to learn the reason"
+                        Expect.equal (h.ReadCount()) 0 "Nothing can be confirmed")
             testCase "a refused preview stops before confirmation or execute" (fun () ->
                 let h =
                     harness (RenderingContext.forLanguage "en") (Some "y") Scenario.PreviewRefused

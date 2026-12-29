@@ -14,6 +14,21 @@
     "source": "dfb0a6878428",
     "machineMade": true
   },
+  "cli.approvalSignIn": {
+    "text": "この変更には承認が必要です。この要求だけを承認するには、ブラウザーでもう一度サインインしてください：{request}",
+    "source": "0dacd8bb4874",
+    "machineMade": true
+  },
+  "cli.readApprovalSignIn": {
+    "text": "これを読むにはあなたの承認が必要です。ブラウザーで再度サインインし、この要求だけを承認してください: {request}",
+    "source": "c0e4c3ea0983",
+    "machineMade": true
+  },
+  "cli.approvalOutsideBatch": {
+    "text": "この要求には承認が必要ですが、バッチでは承認を求められません。個別に送信してください：{command}",
+    "source": "5ae2c82ecf00",
+    "machineMade": true
+  },
   "cli.callbackAccepted": {
     "text": "サインインしました。このタブを閉じて端末に戻れます。",
     "source": "1fccb6eb38a8",
@@ -77,6 +92,16 @@
   "cli.configuration.privateInputRefused": {
     "text": "ClaimGrind は {setting} で指定されたファイルを非公開入力ファイルとして読み取れませんでした。",
     "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind は {setting} で指定された CA 証明書ファイルを読み取れませんでした。",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "{setting} で指定された CA 証明書ファイルに、ほかの人も書き込めます。ファイルのグループとその他全員の書き込み権限を外してください。",
+    "source": "f63f364de90b",
     "machineMade": true
   },
   "cli.configuration.trustRootInvalid": {
@@ -335,8 +360,8 @@
     "machineMade": true
   },
   "cli.help.liveTraversal": {
-    "text": "テキストと JSON のページではアクセス権を再確認し、最初のページからのやり直しが必要な場合があります。--consistent-snapshot が利用できる場合は、台帳の状態が変わっていないことを要求できます。\nCSV は専用の継続カーソルを検証します。--consistent-snapshot は併用できません。--all --format csv で後続ページが拒否された場合、stdout に出力済みのデータは残り、エクスポートが不完全であることを通知して終了します。",
-    "source": "446bd2885523",
+    "text": "テキストと JSON のページではアクセス権を再確認します。最初のページ以降に一覧が変わった場合はそこで終了し、最初からやり直します。--traversal KEEP_POSITION が利用できる場合は、同じ位置から続行し、一覧が変わったことを知らせます。\nCSV は専用の継続カーソルを検証します。--traversal は併用できません。--all --format csv で後続ページが拒否された場合、stdout に出力済みのデータは残り、エクスポートが不完全であることを通知して終了します。",
+    "source": "d8bc50120168",
     "machineMade": true
   },
   "cli.help.recovery": {

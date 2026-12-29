@@ -105,6 +105,7 @@ export const observe = async (
             authenticated,
             contractIdentity: consumerContractIdentity,
             antiforgeryToken: authenticated ? "synthetic-presentation" : null,
+            sessionName: authenticated ? "a".repeat(64) : null,
           },
         },
       },

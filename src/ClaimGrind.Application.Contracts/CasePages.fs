@@ -78,6 +78,8 @@ type CaseSummaryPage =
         Items: CaseSummary list
         Offers: InstallationOffer list
         NextCursor: string option
+        /// The list changed, as `ListTraversal` defines it. Always false on a first page.
+        ListChanged: bool
         ExactReference: ExactCaseReference option
         WrongReferenceCheckDigits: bool
         AuthorizedScopeEmpty: bool

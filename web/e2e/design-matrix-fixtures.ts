@@ -1,3 +1,4 @@
+import { approveRequest } from "./approvals";
 import { taskScalar } from "../src/protocol/taskCatalog";
 import { reviewedPeopleBinding } from "./people-revision";
 import { selectedActor, applyPeople, syntheticPrincipals } from "./people-setup";
@@ -50,6 +51,7 @@ const request = async <K extends EndpointId>(
   return endpointReply;
 };
 const execute = async (page: Page, body: RequestByEndpoint["operation.execute"]) => {
+  await approveRequest(page, body);
   const reply = await request(page, "operation.execute", body);
   if (reply.outcome.kind !== "ACCEPTED") {
     const detail = reply.outcome.kind === "REJECTED" ? ` ${reply.outcome.rejection.code}` : "";
@@ -203,7 +205,7 @@ const worklistRoutes = (marker: string, mineReference: string): MatrixRoute[] =>
     ready: "#case-list-title",
     endpoint: "case.list",
     expectedInput: {
-      consistentSnapshot: true,
+      traversal: "KEEP_POSITION",
       limit: 50,
       view: "MINE",
     },
@@ -214,7 +216,7 @@ const worklistRoutes = (marker: string, mineReference: string): MatrixRoute[] =>
     ready: "#case-list-title",
     endpoint: "case.list",
     expectedInput: {
-      consistentSnapshot: true,
+      traversal: "KEEP_POSITION",
       limit: 50,
       view: "ALL",
       order: "RECEIVED",
@@ -238,7 +240,7 @@ const worklistRoutes = (marker: string, mineReference: string): MatrixRoute[] =>
     ready: "#case-list-title",
     endpoint: "case.list" as const,
     expectedInput: {
-      consistentSnapshot: true,
+      traversal: "KEEP_POSITION",
       limit: 50,
       ...view.input,
       text: marker,
@@ -257,7 +259,7 @@ const worklistRoutes = (marker: string, mineReference: string): MatrixRoute[] =>
     ready: "#case-list-title",
     endpoint: "case.list",
     expectedInput: {
-      consistentSnapshot: true,
+      traversal: "KEEP_POSITION",
       view: "ALL",
       lifecycle: ["ACTIVE"],
       status: ["OPENED"],

@@ -165,7 +165,8 @@ module RemoteServiceCall =
 
         if unwitnessed first && not settles then first else resent
 
-    let private sendOnce
+    let rec private sendAsking
+        ask
         (client: HttpClient)
         (access: Access)
         frame
@@ -194,6 +195,16 @@ module RemoteServiceCall =
             request.Headers.Accept.Add(MediaTypeWithQualityHeaderValue "application/json")
             request.Headers.Add("ClaimGrind-Contract", ContractIdentity.value)
 
+            Frames.approval frame
+            |> Option.iter (fun approval ->
+                request.Headers.Add(Approval.HeaderName, approval.Value))
+
+            Frames.approvalId frame
+            |> Option.iter (fun id -> request.Headers.Add(Approval.IdHeaderName, id.ToString("D")))
+
+            Frames.approvalProof frame
+            |> Option.iter (fun proof -> request.Headers.Add(Approval.ProofHeaderName, proof))
+
             if Api.requiresRepresentation endpoint then
                 request.Headers.Add(
                     Representation.HeaderName,
@@ -201,7 +212,11 @@ module RemoteServiceCall =
                 )
 
             match upload with
-            | Some bytes -> request.Content <- multipart frame bytes
+            | Some bytes ->
+                request.Content <- multipart frame bytes
+                // The server can refuse from the headers alone; a file on its way would hide why.
+                // HttpClient waits a second at most, because a proxy may never answer the question.
+                request.Headers.ExpectContinue <- Nullable ask
             | None when Api.method endpoint = HttpMethod.Post ->
                 let content = new ByteArrayContent(Frames.inputBytes frame)
                 content.Headers.ContentType <- MediaTypeHeaderValue "application/json"
@@ -215,15 +230,27 @@ module RemoteServiceCall =
                 use! response =
                     client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline)
 
-                let! reply = readResponse frame response deadline
+                if ask && response.StatusCode = HttpStatusCode.ExpectationFailed then
+                    // Something on the way cannot pass the question on, and has acted on nothing.
+                    return! sendAsking false client access frame beforeSend cancelled deadline
+                else
+                    let! reply = readResponse frame response deadline
 
-                match reply.Frame.Result with
-                | FrameResult.Reply _ when
-                    upload.IsSome
-                    && not (access.InstallationId |> Option.exists (fun id -> confirms id response))
-                    ->
-                    return invalid frame, None
-                | _ -> return reply, retryDelay reply response
+                    let reply =
+                        reply
+                        |> CliReply.withApprovalProof (
+                            singleton Approval.ProofHeaderName response.Headers
+                        )
+
+                    match reply.Frame.Result with
+                    | FrameResult.Reply _ when
+                        upload.IsSome
+                        && not (
+                            access.InstallationId |> Option.exists (fun id -> confirms id response)
+                        )
+                        ->
+                        return invalid frame, None
+                    | _ -> return reply, retryDelay reply response
             with
             | :? OperationCanceledException when cancelled.IsCancellationRequested ->
                 return
@@ -244,7 +271,14 @@ module RemoteServiceCall =
             use deadline = HttpRequestDeadline.link client cancelled
 
             let send () =
-                sendOnce client access frame beforeSend cancelled deadline.Token
+                sendAsking
+                    (Frames.upload frame).IsSome
+                    client
+                    access
+                    frame
+                    beforeSend
+                    cancelled
+                    deadline.Token
 
             let! first, retry = send ()
 
@@ -275,9 +309,40 @@ module RemoteServiceCall =
         else
             sendBound client access frame beforeSend cancelled
 
+    /// Whether the service would record the request once the person approves it.
+    let reviewed (reply: CliReply) =
+        match reply.Frame.Result with
+        | FrameResult.Reply value ->
+            match ServiceReply.value Api.operationPreview value with
+            | Some(RepresentationReply.Data {
+                                                Outcome = Outcome.Succeeded(Previewed.Reviewed _)
+                                            }) -> true
+            | _ -> false
+        | _ -> false
+
+    /// Whether the service refused a request only because nobody approved it.
+    let approvalRequired (reply: CliReply) =
+        match reply.Frame.Result with
+        | FrameResult.Reply value ->
+            match ServiceReply.value Api.operationExecute value with
+            | Some(RepresentationReply.Data {
+                                                Outcome = ExecuteResult.Rejected Refusal.ApprovalRequired
+                                            }) -> true
+            | Some(RepresentationReply.Human {
+                                                 Outcome = HumanExecuteResult.Rejected(HumanRejection.Refused advice)
+                                             }) -> advice.Action = RecommendedAction.Approve
+            | _ ->
+                match ServiceReply.value Api.disclosureTrail value with
+                | Some(RepresentationReply.Data(Outcome.Rejected Refusal.ApprovalRequired)) -> true
+                | Some(RepresentationReply.Human {
+                                                     Outcome = HumanReadOutcome.Rejected(HumanRejection.Refused advice)
+                                                 }) -> advice.Action = RecommendedAction.Approve
+                | _ -> false
+        | _ -> false
+
     let private signInCause =
         function
-        | PreparationCause.Requester RequesterKind.SignInRequired
+        | PreparationCause.Requester(RequesterKind.SignInRequired | RequesterKind.SecondFactorRequired)
         | PreparationCause.LocalFailure CliFailure.AuthenticationFailed -> true
         | PreparationCause.HostFailure failure -> failure.Code = HostFailureCode.SessionRejected
         | _ -> false
@@ -290,13 +355,15 @@ module RemoteServiceCall =
         | FrameResult.Reply value ->
             match ServiceReply.value Api.context value with
             | Some(RepresentationReply.Data(Outcome.Succeeded {
-                                                                  Requester = RequesterState.SignInRequired
+                                                                  Requester = RequesterState.SignInRequired | RequesterState.SecondFactorRequired
                                                               })) -> true
             | Some(RepresentationReply.Human {
                                                  Outcome = HumanReadOutcome.Succeeded document
                                              }) ->
                 match document.Subject with
-                | DocumentSubject.Requester subject -> subject.State = RequesterKind.SignInRequired
+                | DocumentSubject.Requester subject ->
+                    subject.State = RequesterKind.SignInRequired
+                    || subject.State = RequesterKind.SecondFactorRequired
                 | _ -> false
             | _ -> false
         | _ -> false

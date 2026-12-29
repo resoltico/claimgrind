@@ -59,6 +59,7 @@ it("renders only work inputs permitted by Core and preserves explicit clear", as
     task: operationTask("work.update"),
     binding: { kind: "WORK", target, expectedRevision: 2 } as const,
     current,
+    caseId: current.subject.caseId,
     disabled: false,
     errors: {},
     onChange: change,
@@ -94,6 +95,7 @@ it("consumes the current correction choices instead of offering the declaration'
     task: operationTask("case.correct"),
     binding: { kind: "CASE", target, expectedRevision: 7 } as const,
     current: correction,
+    caseId: correction.subject.caseId,
     values: {},
     disabled: false,
     errors: {},
@@ -142,6 +144,7 @@ it("binds collection controls and errors to row keys and consumes Domain role ad
       task={task}
       binding={{ kind: "PEOPLE", expectedRevision: 0 }}
       current={null}
+      caseId={null}
       values={{
         "input:principal.kind": "SERVICE",
         peopleGrants: {
@@ -197,6 +200,7 @@ it("renders representative control shapes across the declared subjects", () => {
         task={task}
         binding={binding}
         current={null}
+        caseId={null}
         values={{}}
         disabled={false}
         errors={{}}
@@ -213,6 +217,7 @@ it("preserves a selected correction choice when current Core choices stop offeri
   const change = vi.fn();
   render(
     <TaskInputs
+      caseId={current.subject.caseId}
       affordance={operationAffordance(
         "case.correct",
         { kind: "CASE", target, expectedRevision: 7 },
@@ -260,6 +265,7 @@ it("keeps reminder identity and revision bound while editing only authored actio
         expectedRevision: 1,
       }}
       current={current}
+      caseId={current.subject.caseId}
       values={{ "input:reminderAction": "Retained action", "input:reminderDueDate": "2026-11-05" }}
       disabled={false}
       errors={{}}
@@ -299,6 +305,7 @@ const AuthoredInputs = ({ id }: { id: "case.open" | "people.admit" }) => {
             : { kind: "PEOPLE", expectedRevision: 0 }
         }
         current={null}
+        caseId={null}
         values={values}
         disabled={false}
         errors={{}}
@@ -397,6 +404,7 @@ it.each([
     const fields = vi.fn();
     const view = render(
       <TaskInputs
+        caseId={current.subject.caseId}
         affordance={operationAffordance(
           task,
           { kind: "CASE", target, expectedRevision: 7 },

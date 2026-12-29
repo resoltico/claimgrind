@@ -1,3 +1,4 @@
+import { within } from "@testing-library/react";
 import { humanReadReply } from "../support/human-read-reply.fixtures";
 import { workBasis } from "../support/inputs";
 import userEvent from "@testing-library/user-event";
@@ -122,7 +123,8 @@ it("focuses the selected person dialog and restores its originating control on r
   await user.click(await screen.findByRole("link", { name: "Accounts and access" }));
   const origin = (await screen.findAllByRole("link", { name: "focus-origin" }))[0]!;
   await user.click(origin);
-  const heading = await screen.findByRole("dialog", { name: "focus-origin" });
+  const dialog = await screen.findByRole("dialog", { name: "focus-origin" });
+  const heading = within(dialog).getByRole("heading", { name: "focus-origin" });
   await waitFor(() => {
     expect(heading).toHaveFocus();
   });

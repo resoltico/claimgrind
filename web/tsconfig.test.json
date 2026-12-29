@@ -8,5 +8,12 @@
     "types": ["node", "vite/client", "vitest/globals"],
     "resolveJsonModule": true
   },
-  "include": ["src", "tests", "e2e", "../contracts/*.ts"]
+  "include": [
+    "src",
+    "tests",
+    "e2e",
+    "../contracts/*.ts",
+    "browser-transport-lint.config.ts",
+    "private-facts-lint.config.ts"
+  ]
 }

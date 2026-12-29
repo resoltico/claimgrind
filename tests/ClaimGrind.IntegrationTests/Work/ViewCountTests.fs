@@ -62,7 +62,7 @@ let tests =
 
             for number in [ 3; 4 ] do
                 let result =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         (core adminPrincipal)
                         ((ClaimGrind.TestSupport.Submissions.createRaw
                             "case.open"
@@ -80,7 +80,7 @@ let tests =
 
             for number in [ 3; 4 ] do
                 let result =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         (core adminPrincipal)
                         ((ClaimGrind.TestSupport.Submissions.createRaw)
                             "reminder.create"
@@ -113,7 +113,11 @@ let tests =
                             "people.register"
                             (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.actorProfile))
 
-                    return! Service.executeSubmission (admin) submission (CancellationToken.None)
+                    return!
+                        ApprovedService.executeSubmission
+                            (admin)
+                            submission
+                            (CancellationToken.None)
                 })
                 |> fun pending -> pending.GetAwaiter().GetResult()
 
@@ -232,7 +236,11 @@ let tests =
                             "people.register"
                             (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.actorProfile))
 
-                    return! Service.executeSubmission (admin) submission (CancellationToken.None)
+                    return!
+                        ApprovedService.executeSubmission
+                            (admin)
+                            submission
+                            (CancellationToken.None)
                 })
                 |> get
 

@@ -7,7 +7,7 @@ import { useEndpoint } from "../../../src/hooks/useEndpoint";
 import { useEndpointPage } from "../../../src/hooks/useEndpointPage";
 import { TestProviders } from "../../support/presentation-test-support";
 type ListResponse = ServiceResponse<"case.list">;
-const result = (reference: string): ApiResult<ListResponse> => ({
+const result = (reference: string, nextCursor: string | null = null): ApiResult<ListResponse> => ({
   kind: "outcome",
   status: 200,
   value: {
@@ -51,7 +51,7 @@ const result = (reference: string): ApiResult<ListResponse> => ({
         actions: [],
         links: [],
         history: null,
-        nextCursor: null,
+        nextCursor,
         basis: { kind: "SNAPSHOT", observation: workBasis },
         disclosure: "CURRENT",
       },
@@ -118,13 +118,14 @@ it("discards an aborted keyed read instead of replacing its newer response", asy
     ).toEqual(["new"]);
   });
 });
-it("aborts a stale page load before appending a newer cursor page", async () => {
+it("aborts a page still under way when the person returns to the first one", async () => {
   let finish: (value: ApiResult<ListResponse>) => void = () => undefined;
   const first = new Promise<ApiResult<ListResponse>>((resolve) => {
     finish = resolve;
   });
   const request = vi
     .fn<(cursor: string | null, signal: AbortSignal) => Promise<ApiResult<ListResponse>>>()
+    .mockResolvedValueOnce(result("first", "next"))
     .mockReturnValueOnce(first)
     .mockResolvedValueOnce(result("new"));
   connect(request);
@@ -138,10 +139,13 @@ it("aborts a stale page load before appending a newer cursor page", async () => 
     { wrapper: TestProviders },
   );
   await waitFor(() => {
-    expect(request).toHaveBeenCalledOnce();
+    expect(view.result.current.items).toEqual(["first"]);
   });
-  await act(async () => {
-    await view.result.current.load("next");
+  act(() => {
+    view.result.current.moves.next!();
+  });
+  act(() => {
+    view.result.current.moves.first();
   });
   finish(result("old"));
   await waitFor(() => {
@@ -167,17 +171,14 @@ it("coalesces duplicate page loads for one in-flight cursor", async () => {
   await waitFor(() => {
     expect(request).toHaveBeenCalledOnce();
   });
-  let first = Promise.resolve();
-  let second = Promise.resolve();
   act(() => {
-    first = view.result.current.load(null);
-    second = view.result.current.load(null);
+    view.result.current.retry();
+    view.result.current.retry();
   });
-  expect(first).toBe(second);
   expect(request).toHaveBeenCalledOnce();
   await act(async () => {
     finish(result("same"));
-    await first;
+    await pending;
   });
   expect(view.result.current.items).toEqual(["same"]);
 });

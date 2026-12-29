@@ -1,16 +1,24 @@
-import { apiEndpoints, isCurrentCase, type CurrentCase } from "../../../api/service";
+import { apiEndpoints, isCurrentCase } from "../../../api/service";
+import { isDisclosureRefused } from "../../../api/outcomes";
 import type { MutationLockChange } from "../../../hooks/useWorkspaceMutationLock";
 import { useState } from "react";
+import type { TaskId } from "@contracts/client";
 import type { OperationReceipt } from "../../../protocol/types";
-import type { CaseListControl } from "../CaseList";
 import { useEndpoint } from "../../../hooks/useEndpoint";
 
 import { usePresentation } from "../../../presentation/context";
 import { NoticeView } from "../../../presentation/Message";
 import { WorkDialog } from "../../../ui/WorkDialog";
-import { WorkOperation } from "../WorkOperation";
+import { OpenedWorkOperation } from "../WorkOperation";
+import type { OperationOpening } from "../../../operation/opening";
+import { useOpenings } from "../../../hooks/EndpointProvider";
 
-export type ReassignmentSelection = { row: CaseListControl; readId: string };
+export type ReassignmentSelection = {
+  caseId: string;
+  task: TaskId;
+  readId: string;
+  opening: OperationOpening;
+};
 /** Read one selected parent for disclosure and assignee lookup; freeze the work revision from its list row. */
 export const CaseReassignment = ({
   selection,
@@ -18,18 +26,15 @@ export const CaseReassignment = ({
   close,
   recorded,
   onLockChange,
-  refused,
 }: {
   selection: ReassignmentSelection;
   disclosureAvailable: boolean;
   close: () => void;
   recorded: (receipt: OperationReceipt) => void;
   onLockChange: MutationLockChange;
-  refused: () => void;
 }) => {
   const p = usePresentation();
-  const { row } = selection;
-  const caseId = row.binding.target.kind === "ID" ? row.binding.target.caseId : "";
+  const { caseId } = selection;
   const query = useEndpoint(
     apiEndpoints.caseGet,
     { target: { kind: "ID", caseId } },
@@ -37,12 +42,14 @@ export const CaseReassignment = ({
     selection.readId,
   );
   const observed = query.value?.outcome.kind === "SUCCEEDED" ? query.value.outcome.document : null;
-  const [parent, setParent] = useState<CurrentCase | null>(null);
+  const [opening, setOpening] = useState(selection.opening);
+  const openings = useOpenings();
+  const waiting = openings.read(opening, ({ current }) => current === null) === true;
   const admitted = isCurrentCase(observed) ? observed : null;
-  if (parent === null && admitted !== null) {
-    setParent(admitted);
+  if (waiting && admitted !== null) {
+    setOpening(openings.inCase(opening, admitted));
   }
-  if (parent === null) {
+  if (waiting) {
     return (
       <WorkDialog
         title={p.text("label.assignmentAction")}
@@ -66,20 +73,17 @@ export const CaseReassignment = ({
     );
   }
   return (
-    <WorkOperation
-      current={parent}
+    <OpenedWorkOperation
+      opening={opening}
       observedCase={admitted}
+      caseRefused={query.result !== null && isDisclosureRefused(query.result)}
       subject="WORK"
-      kind={row.task}
+      kind={selection.task}
       targetIdentity={selection.readId}
-      affordance={row}
-      binding={row.binding}
-      prefill={{ "field:responsibleActor": row.seeds["field:responsibleActor"] ?? "" }}
       disclosureAvailable={disclosureAvailable}
       onClose={close}
       onRecorded={recorded}
       onLockChange={onLockChange}
-      onDisclosureRefused={refused}
     />
   );
 };

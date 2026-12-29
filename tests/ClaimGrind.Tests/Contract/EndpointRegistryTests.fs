@@ -317,8 +317,8 @@ let handlerCallTypes =
             |> Array.find (fun methodInfo ->
                 let parameters = methodInfo.GetParameters()
 
-                methodInfo.Name = "bind"
-                && parameters.Length = 2
+                methodInfo.Name = "represented"
+                && parameters.Length = 4
                 && parameters[0].ParameterType.IsGenericType
                 && parameters[0].ParameterType.GetGenericTypeDefinition() =
                     typedefof<Endpoint<_, _>>)
@@ -348,9 +348,18 @@ let handlerCallTypes =
         Expect.equal unavailable[0] endpointTypes[0] "Unavailable receives this exact input"
         Expect.equal unavailable[1] endpointTypes[1] "Unavailable returns this exact output"
         let arguments (kind: Type) = kind.GetGenericArguments()
-        let invocation = parameters[1].ParameterType |> arguments
+        let data = (arguments endpointTypes[1])[1]
+        let unproven = parameters[1].ParameterType |> arguments
+
+        Expect.equal
+            unproven[0]
+            endpointTypes[0]
+            "An unproven sign-in's answer receives this input"
+
+        Expect.equal unproven[1] data "An unproven sign-in's answer has this output"
+        let invocation = parameters[3].ParameterType |> arguments
         let input = invocation[1] |> arguments
         Expect.equal input[0] endpointTypes[0] "Invocation receives this exact input"
         let cancellation = input[1] |> arguments
         let output = cancellation[1] |> arguments
-        Expect.equal output[0] endpointTypes[1] "Invocation returns this exact output")
+        Expect.equal output[0] data "Invocation returns this exact output")

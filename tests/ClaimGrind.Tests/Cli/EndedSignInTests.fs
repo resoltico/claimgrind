@@ -166,6 +166,7 @@ let private retirements stillValid accepted answer run =
                         retired <- retired + 1
                         Task.FromResult()
                 Clock = TimeProvider.System
+                Approve = None
                 JournalDirectory = (fun () -> failtest "A read keeps no recovery record")
             },
             token ()

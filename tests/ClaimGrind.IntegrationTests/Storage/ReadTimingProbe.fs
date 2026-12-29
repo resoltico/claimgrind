@@ -45,7 +45,7 @@ let tests =
 
                 for index in 1..128 do
                     let! reply =
-                        Service.executeSubmission
+                        ApprovedService.executeSubmission
                             actor
                             (((request
                                 (database.Fixture)
@@ -65,7 +65,7 @@ let tests =
                         Service.list
                             actor
                             {
-                                ConsistentSnapshot = None
+                                Traversal = None
                                 Page = { AfterCursor = None; Limit = 50 }
                                 Filter = CaseListFilter.empty
                             }
@@ -107,7 +107,7 @@ let tests =
                             Service.list
                                 actor
                                 {
-                                    ConsistentSnapshot = None
+                                    Traversal = None
                                     Page = { AfterCursor = None; Limit = 50 }
                                     Filter = CaseListFilter.empty
                                 }
@@ -128,7 +128,7 @@ let tests =
                         Service.reminders
                             actor
                             {
-                                ConsistentSnapshot = None
+                                Traversal = None
                                 View = None
                                 Target = None
                                 State = None

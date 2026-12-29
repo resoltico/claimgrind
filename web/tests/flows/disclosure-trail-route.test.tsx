@@ -126,9 +126,9 @@ it("submits the applied trail filters on all pages and replaces results when fil
 
   await screen.findByText("selected-case");
   expect(screen.queryByText("unfiltered-case")).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Load more" }));
+  await user.click(screen.getByRole("button", { name: "Next page" }));
   expect(await screen.findByText("older-case")).toBeVisible();
-  expect(screen.getByText("selected-case")).toBeVisible();
+  expect(screen.queryByText("selected-case")).toBeNull();
 
   const actual = fetch.mock.calls.map(([path, options]) => {
     expect(path, requestText(options?.body)).toBe("/api/disclosure.trail");

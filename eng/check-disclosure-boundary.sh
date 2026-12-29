@@ -69,7 +69,7 @@ from pathlib import Path
 
 source = Path("src/ClaimGrind.Server/ApiRoutes.fs")
 text = source.read_text()
-original = "Service.Disclosure.unavailableLookup"
+original = "Service.Disclosure.unprovenLookup"
 assert text.count(original) == 1, "Operation lookup fallback must be identified uniquely"
 source.write_text(text.replace(original, "Api.operationGetUnavailable"))
 PYTHON

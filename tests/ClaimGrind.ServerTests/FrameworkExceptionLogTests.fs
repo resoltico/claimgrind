@@ -13,7 +13,7 @@ let tests =
         "framework error diagnostics exclude category, state, formatter and exception text"
         (fun () ->
             use sink = new StringWriter()
-            use provider = new FrameworkExceptionLog(sink)
+            use provider = new FrameworkExceptionLog(RequestLog.reportException sink)
             let logger = (provider :> ILoggerProvider).CreateLogger "PRIVATE_CATEGORY_CANARY"
             let failure = InvalidOperationException "PRIVATE_EXCEPTION_CANARY"
 

@@ -6,7 +6,7 @@ import {
 import { operationAffordance } from "../support/affordances.fixtures";
 
 import { requestAddress, endpointResponse } from "../support/transport-response.fixtures";
-import { act } from "@testing-library/react";
+import { act, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { render, screen, TestSession, waitFor } from "../support/presentation-test-support";
@@ -109,7 +109,8 @@ it("masks the prior session work draft and waits for a fresh read before offerin
   const view = render(detail("before"));
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Edit handling summary" }));
-  expect(screen.getByRole("dialog", { name: "Update case work" })).toHaveFocus();
+  const dialog = screen.getByRole("dialog", { name: "Update case work" });
+  expect(within(dialog).getByRole("heading", { name: "Update case work" })).toHaveFocus();
   const field = screen.getByRole("textbox", { name: "Handling summary" });
   await user.type(field, "private work draft{Enter}ثانٍ");
   expect(field).toHaveValue("private work draft\nثانٍ");

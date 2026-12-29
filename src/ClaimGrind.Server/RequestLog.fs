@@ -203,6 +203,33 @@ module internal RequestLog =
                 stack = stack
             |}
 
+    /// Reports a failure that requests can repeat. Its kind is the exception's type and the method
+    /// that raised it, so only the code decides how many kinds there are.
+    let reportRequestException (log: BoundedLog) (error: exn) =
+        let exceptionType = error.GetType().FullName
+
+        let method =
+            match StackTrace(error, false).GetFrame 0 |> Option.ofObj with
+            | None -> ""
+            | Some frame ->
+                match frame.GetMethod() |> Option.ofObj with
+                | None -> ""
+                | Some method -> string method.DeclaringType + "." + method.Name
+
+        log.Write(
+            LineGroup.Failure,
+            struct (exceptionType, method),
+            exceptionLine error,
+            fun held ->
+                JsonSerializer.Serialize
+                    {|
+                        kind = "repeatedException"
+                        count = held.Count
+                        exceptionType = exceptionType
+                        method = method
+                    |}
+        )
+
     let reportException (sink: TextWriter) error =
         try
             sink.WriteLine(exceptionLine error)
@@ -253,7 +280,7 @@ module internal RequestLog =
     let middlewareWith
         (upstream: Upstream)
         (requestId: HttpContext -> string option)
-        (sink: TextWriter)
+        (log: BoundedLog)
         (context: HttpContext)
         (next: RequestDelegate)
         : Task =
@@ -348,18 +375,61 @@ module internal RequestLog =
                                     |> Option.toNullable
                             |}
 
-                    try
-                        sink.WriteLine line
-                    with _ ->
-                        ()
+                    let hostCode = value.HostReason |> Option.map HostFailureReason.code
+                    let gate = value.Gate |> Option.map GateFailure.token
+                    let outcome = LoggedOutcome.token value.Outcome
+
+                    let group =
+                        match value.PrincipalTag with
+                        | Some tag -> LineGroup.SignedIn tag
+                        | None when value.HostReason.IsSome -> LineGroup.Refused
+                        | None -> LineGroup.Anonymous
+
+                    log.Write(
+                        group,
+                        struct (value.Endpoint, outcome, hostCode, gate),
+                        line,
+                        fun held ->
+                            // Without a sign-in there is nobody to name, so the fields are left out.
+                            if group.IsSignedIn then
+                                JsonSerializer.Serialize
+                                    {|
+                                        kind = "repeatedRequest"
+                                        count = held.Count
+                                        endpoint = value.Endpoint
+                                        outcome = outcome
+                                        hostCode = hostCode |> Option.toObj
+                                        gate = gate |> Option.toObj
+                                        principals =
+                                            held.Principals
+                                            |> List.map (fun (tag, count) ->
+                                                {| principalTag = tag; count = count |})
+                                        otherPrincipals = held.OtherPrincipals
+                                        unattributed = held.Unattributed
+                                    |}
+                            else
+                                JsonSerializer.Serialize
+                                    {|
+                                        kind = "repeatedRequest"
+                                        count = held.Count
+                                        endpoint = value.Endpoint
+                                        outcome = outcome
+                                        hostCode = hostCode |> Option.toObj
+                                        gate = gate |> Option.toObj
+                                    |}
+                    )
         }
 
-    let middleware sink context next =
-        middlewareWith Upstream.Edge (fun _ -> None) sink context next
+    /// Writes this request's line whatever came before it: a request has the log to itself.
+    let middleware (sink: TextWriter) context next : Task =
+        task {
+            use log = new BoundedLog(TimeProvider.System, sink)
+            do! middlewareWith Upstream.Edge (fun _ -> None) log context next
+        }
 
 /// Framework failures can occur before or after the owned request delegate.
 /// Retain only the same safe exception representation, never framework state or formatted text.
-type internal FrameworkExceptionLog(sink: TextWriter) =
+type internal FrameworkExceptionLog(report: exn -> unit) =
     let enabled level =
         level = LogLevel.Error || level = LogLevel.Critical
 
@@ -375,7 +445,7 @@ type internal FrameworkExceptionLog(sink: TextWriter) =
 
             member _.Log<'State>(level, _, _: 'State, error, _) =
                 if enabled level then
-                    error |> Option.ofObj |> Option.iter (RequestLog.reportException sink)
+                    error |> Option.ofObj |> Option.iter report
         }
 
     interface ILoggerProvider with

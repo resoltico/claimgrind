@@ -327,7 +327,8 @@ it("keeps the selected frozen completion after a refusal and masks queue facts t
     expect(execute).toHaveBeenCalledTimes(3);
   });
   expect(document.body).not.toHaveTextContent("Call the claimant");
-  expect(read).toHaveBeenCalledTimes(1);
+  // The refusal has the page asked once more. The reply that nothing is known asks for nothing.
+  expect(read).toHaveBeenCalledTimes(2);
   expect(preview).toHaveBeenCalledTimes(1);
   expect(execute.mock.calls[1]![0]).toBe(execute.mock.calls[0]![0]);
   expect(execute.mock.calls[2]![0]).toBe(execute.mock.calls[0]![0]);

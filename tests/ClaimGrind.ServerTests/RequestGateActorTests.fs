@@ -15,6 +15,7 @@ open Microsoft.AspNetCore.Http
 open Microsoft.Extensions.DependencyInjection
 open ClaimGrind.Server
 open ClaimGrind.Application
+open ClaimGrind.Application.Contracts
 open ClaimGrind.TestSupport.HandlerStub
 
 let private origin = Uri("https://localhost:5443")
@@ -27,6 +28,10 @@ let private configuration =
         ClientSecret = "synthetic-client-secret"
         ApiAudience = "claimgrind-api"
         CliClientId = "claimgrind-cli"
+        CliApprovalClientId = "claimgrind-cli-approval"
+        WebApprovalClientId = "claimgrind-web-approval"
+        WebApprovalClientSecret = "synthetic"
+        AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
         ServiceClientIds = Set.singleton "claimgrind-service"
     }
 
@@ -58,7 +63,7 @@ let private authenticated claims =
 let private authenticatedBrowser claims =
     let principal = ClaimsPrincipal(ClaimsIdentity(claims, "synthetic-authentication"))
     let properties = AuthenticationProperties()
-    BrowserTicket.bind properties BrowserCredential.StatusOnly
+    BrowserTicket.bind properties (BrowserAdmission.Proven BrowserCredential.StatusOnly)
 
     AuthenticateResult.Success(
         AuthenticationTicket(principal, properties, "synthetic-authentication")
@@ -73,6 +78,7 @@ let private servicePrincipal client subject =
             Claim("claimgrind_principal", if client = "claimgrind-cli" then "human" else "service")
             Claim("iat", "1800000000", ClaimValueTypes.Integer64)
             Claim("auth_time", "1800000000", ClaimValueTypes.Integer64)
+            ClaimGrind.TestSupport.SyntheticMethod.claim ()
         ]
 
 let private withAuthentication result action =
@@ -138,7 +144,7 @@ let private bearerIdentity () =
             with
             | Ok actual, Ok expected ->
                 Expect.equal
-                    (AuthenticatedPrincipals.key actual)
+                    (SignedIn.key actual)
                     (AuthenticatedPrincipals.key expected)
                     "A verified service bearer binds its client identity"
             | _ -> failtest "A verified service bearer must select its client identity"
@@ -152,7 +158,7 @@ let private bearerIdentity () =
         match actorPost request, PrincipalIdentity.human configuration.Issuer "person-1" with
         | Ok actual, Ok expected ->
             Expect.equal
-                (AuthenticatedPrincipals.key actual)
+                (SignedIn.key actual)
                 (AuthenticatedPrincipals.key expected)
                 "A verified interactive bearer binds its human subject"
         | _ -> failtest "A verified interactive bearer must select its human subject"
@@ -214,9 +220,11 @@ let private browserIdentity () =
         | Ok actual, Ok expected ->
             Expect.equal
                 actual
-                (AuthenticatedPrincipals.withCredential
-                    (VerifiedCredential.Browser BrowserCredential.StatusOnly)
-                    expected)
+                (expected
+                 |> AuthenticatedPrincipals.withCredential (
+                     VerifiedCredential.Browser BrowserCredential.StatusOnly
+                 )
+                 |> SignedIn.Proven)
                 "A browser cookie binds its human subject and status-only proof"
         | _ -> failtest "A valid browser cookie must select its human subject"
 
@@ -322,6 +330,98 @@ let private getShapeRefusals () =
 
         Expect.equal calls.Value 0 "Unsafe GET transport cannot reach authentication")
 
+let private approvalBesideCredentials () =
+    let signedIn =
+        authenticated
+            [
+                Claim("azp", "claimgrind-cli-approval")
+                Claim("sub", "person-1")
+                Claim("typ", "ID")
+                Claim("nonce", "fingerprint")
+                Claim("iat", "1800000000", ClaimValueTypes.Integer64)
+                Claim("auth_time", "1800000000", ClaimValueTypes.Integer64)
+                ClaimGrind.TestSupport.SyntheticMethod.claim ()
+            ]
+
+    let operation = Guid.Parse "019a0000-0000-7000-8000-000000000001"
+
+    let presented result configure =
+        withAuthentication result (fun provider calls ->
+            let request = context provider
+            configure request
+
+            let outcome =
+                (RequestGate.presentedApproval configuration (Some operation) request)
+                    .GetAwaiter()
+                    .GetResult()
+
+            outcome, calls.Value)
+
+    let bearer (request: HttpContext) =
+        request.Request.Headers.Authorization <- "Bearer synthetic-token"
+
+    let approval (request: HttpContext) =
+        request.Request.Headers["ClaimGrind-Approval"] <- "synthetic-approval"
+
+    let person =
+        PrincipalIdentity.human configuration.Issuer "person-1"
+        |> Result.defaultWith (fun _ -> failtest "Synthetic principal is valid")
+        |> AuthenticatedPrincipals.key
+
+    let at = DateTimeOffset.FromUnixTimeSeconds 1800000000L
+
+    Expect.equal
+        (presented signedIn (fun request ->
+            bearer request
+            approval request))
+        (Ok(
+            PresentedApproval.Verified
+                {
+                    Person = person
+                    Fingerprint = "fingerprint"
+                    SignIn = { IssuedAt = at; AuthenticatedAt = at }
+                }
+         ),
+         1)
+        "What the approving sign-in proves"
+
+    Expect.equal
+        (presented signedIn bearer)
+        (Ok PresentedApproval.Missing, 0)
+        "A request without one is not authenticated twice"
+
+    Expect.equal
+        (presented signedIn (fun request ->
+            bearer request
+            request.Request.Headers.Cookie <- $"__Host-ClaimGrindApproval.{operation}=synthetic"))
+        (Ok PresentedApproval.Missing, 0)
+        "A browser's approval proves nothing beside a bearer credential"
+
+    Expect.equal
+        (presented signedIn (fun request ->
+            request.Request.Headers.Cookie <- "__Host-ClaimGrindSession=synthetic-opaque"
+            approval request))
+        (Ok(PresentedApproval.Unusable ApprovalProblem.Unverified), 0)
+        "The command line's approval proves nothing beside a browser session"
+
+    for failure, expected in
+        [
+            OidcDependencyException OidcDependencyFailure.Unavailable :> exn,
+            Error GateFailure.IdentityProviderUnavailable
+            OidcDependencyException OidcDependencyFailure.Untrusted :> exn,
+            Error GateFailure.IdentityProviderUntrusted
+            Microsoft.IdentityModel.Tokens.SecurityTokenExpiredException() :> exn,
+            Ok(PresentedApproval.Unusable ApprovalProblem.Expired)
+            Microsoft.IdentityModel.Tokens.SecurityTokenInvalidSignatureException() :> exn,
+            Ok(PresentedApproval.Unusable ApprovalProblem.Unverified)
+        ] do
+        Expect.equal
+            (presented (AuthenticateResult.Fail failure) (fun request ->
+                bearer request
+                approval request))
+            (expected, 1)
+            $"{failure.GetType().Name}"
+
 let private serviceContextRequiresCredential () =
     let principal =
         PrincipalIdentity.human configuration.Issuer "person-2"
@@ -346,6 +446,7 @@ let tests =
             testCase "an ended browser session takes precedence over antiforgery" endedSession
             testCase "browser cookie gate binds and rechecks a human actor" browserIdentity
             testCase "browser cookie gate refuses missing credential proof" browserProofRefusal
+            testCase "an approval is read only beside a bearer credential" approvalBesideCredentials
             testCase
                 "HTTP service context refuses missing credential proof"
                 serviceContextRequiresCredential

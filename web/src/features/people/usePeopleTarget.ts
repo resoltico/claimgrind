@@ -1,8 +1,10 @@
+import { objectIdentity } from "../../utils/objectIdentity";
 import { principalCreationTask } from "../../operation/metadata";
 import { grantFields } from "../../operation/grantTargetDraft";
 import { useEndpointCache } from "../../hooks/EndpointProvider";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Principal } from "@contracts/client";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useKeptAnswer, type PrivateAnswer } from "../../hooks/usePrivateAnswer";
+import { taskDefinitions, type Principal } from "@contracts/client";
 import type { PersonDocument } from "../../protocol/types";
 
 import {
@@ -21,11 +23,13 @@ type Snapshot = {
   document: PersonDocument;
   actions: ReadonlyArray<OperationAffordance>;
 };
-type Intent = { epoch: string; source: Snapshot; action: OperationAffordance };
+/** The chosen task alone. Its control is looked up in the current answer when it is used. */
+type Intent = { epoch: string; actorId: string; task: string };
 const retained = (model: OperationModel) => model.protectsIntent;
-const boundActor = (model: OperationModel) =>
+export const boundActor = (model: OperationModel) =>
   "actorId" in model.bindingSource ? model.bindingSource.actorId : undefined;
-const useActorDisclosure = (revision: number, available: boolean) => {
+/** The person that the address selects, once an answer may show them. */
+export const useActorDisclosure = (revision: number, available: boolean) => {
   const credential = useCredential();
   const { epoch: sessionEpoch } = useSessionContext().state;
   const route = useContentRoute();
@@ -36,26 +40,33 @@ const useActorDisclosure = (revision: number, available: boolean) => {
   useLayoutEffect(() => {
     current.current = { key, available };
   }, [key, available]);
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  if (snapshot !== null && (!available || snapshot.key !== key)) {
-    setSnapshot(null);
-  }
-  const source = available && snapshot?.key === key ? snapshot : null;
+  const { value: document, answer, keep, drop } = useKeptAnswer<PersonDocument>();
+  const [observedKey, setObservedKey] = useState(key);
+  const observed = available && observedKey === key ? document : null;
+  useLayoutEffect(() => {
+    if (answer !== null && observed === null) {
+      drop();
+    }
+  }, [answer, observed, drop]);
+  const source = useMemo<Snapshot | null>(
+    () =>
+      observed === null
+        ? null
+        : { key, document: observed, actions: operationActions(allActions(observed)) },
+    [key, observed],
+  );
   const observe = useCallback(
-    (document: PersonDocument) => {
+    (person: PrivateAnswer<PersonDocument>) => {
       if (
-        current.current.key !== key ||
-        !current.current.available ||
-        document.subject.actorId !== actorId
+        current.current.key === key &&
+        current.current.available &&
+        person.read(({ subject }) => subject.actorId) === actorId
       ) {
-        return;
+        setObservedKey(key);
+        keep(person);
       }
-      const actions = operationActions(allActions(document));
-      setSnapshot((prior) =>
-        prior?.key === key && prior.document === document ? prior : { key, document, actions },
-      );
     },
-    [key, actorId],
+    [key, actorId, keep],
   );
   return { source, epoch, actorId, observe, selectionCurrent: actorId === null || source !== null };
 };
@@ -65,6 +76,10 @@ const admissionIsBound = (model: OperationModel, principal: Principal | null) =>
   model.values["input:principal.kind"] === principal.kind &&
   model.values["input:principal.issuer"] === principal.issuer &&
   model.values["input:principal.subject"] === principal.subject;
+const needsAccount = (kind: string) => {
+  const task = taskDefinitions.find((candidate) => candidate.id === kind);
+  return task?.kind === "OPERATION" && task.subject === "PEOPLE" && !task.creates;
+};
 const targetMode = (actorId: string | null, fixed: boolean, model: OperationModel) => {
   if (actorId === null) {
     return "list" as const;
@@ -106,48 +121,135 @@ const matchesFixedInputs = (
     ) && Object.entries(seeds).every(([key, value]) => editable.has(key) || authored[key] === value)
   );
 };
+const preparedId = (model: OperationModel) => model.prepared?.input.operationId ?? null;
 const sameFreshTarget = (
   model: OperationModel,
-  request: { source: Snapshot; task: string; prepared: OperationModel["prepared"] },
+  request: { actorId: string; task: string; preparedId: string | null },
 ) =>
   !model.priorUncertain &&
-  boundActor(model) === request.source.document.subject.actorId &&
+  boundActor(model) === request.actorId &&
   model.entry.kind === request.task &&
-  model.prepared === request.prepared;
+  preparedId(model) === request.preparedId;
+/**
+ * A refusal took the control that an account's form was opened with. The page's next answer about
+ * that account supplies the same action again, and the form goes on with what the person entered.
+ */
+const useReleasedAccountForm = (
+  model: OperationModel,
+  { source, actorId }: { source: Snapshot | null; actorId: string | null },
+  available: boolean,
+  onWithdrawn: () => void,
+) => {
+  useEffect(() => {
+    const bound = boundActor(model);
+    if (!model.isReleased || bound === undefined || model.busy || model.priorUncertain) {
+      return;
+    }
+    if (actorId !== bound) {
+      model.discard(false, principalCreationTask().id, {});
+      return;
+    }
+    if (source === null || !available) {
+      return;
+    }
+    const action = source.actions.find(
+      (candidate) =>
+        candidate.task === model.entry.kind &&
+        candidate.blocked === null &&
+        matchesFixedInputs(undefined, candidate, model.values),
+    );
+    if (action === undefined) {
+      model.discard(false, principalCreationTask().id, {});
+      onWithdrawn();
+    } else {
+      model.grantAccess(action);
+    }
+  }, [model, source, actorId, available, onWithdrawn]);
+};
+/**
+ * The person chooses an action together with its account. The page's current answer about that very
+ * account supplies the control. Without one nothing starts.
+ */
+const useChosenAction = (model: OperationModel, source: Snapshot | null, epoch: string) => {
+  const [intent, setIntent] = useState<Intent | null>(null);
+  /** Where the question left because the account stopped offering what the person chose. */
+  const [lapsedOn, setLapsedOn] = useState<string | null>(null);
+  const { pendingDiscard: next, requestDiscard } = model;
+  const shown = source?.document.subject.actorId;
+  const action = (task: string) => {
+    const asked = intent?.epoch === epoch && intent.task === task ? intent.actorId : undefined;
+    const actorId = intent === null ? boundActor(model) : asked;
+    return actorId === undefined || actorId !== shown
+      ? undefined
+      : source?.actions.find((candidate) => candidate.task === task);
+  };
+  const choose = (actorId: string | undefined, task: string) => {
+    setLapsedOn(null);
+    setIntent(actorId === undefined ? null : { epoch, actorId, task });
+    requestDiscard(task);
+  };
+  const canStart = next === null || !needsAccount(next) || action(next) !== undefined;
+  // The account no longer offers what the person chose, so there is nothing left to confirm.
+  const lapsed = !canStart && shown === intent?.actorId ? shown : undefined;
+  if (lapsed !== undefined && lapsedOn !== lapsed) {
+    setLapsedOn(lapsed);
+  }
+  useEffect(() => {
+    if (lapsed !== undefined) {
+      requestDiscard(null);
+    }
+  }, [lapsed, requestDiscard]);
+  return {
+    action,
+    canStart,
+    choose,
+    lapsed: lapsedOn !== null && lapsedOn === shown,
+    forget: () => {
+      setIntent(null);
+    },
+    request: (kind: string | null) => {
+      if (kind !== null && needsAccount(kind)) {
+        choose(boundActor(model), kind);
+      } else {
+        setIntent(null);
+        requestDiscard(kind);
+      }
+    },
+  };
+};
 export const usePeopleTarget = (
   model: OperationModel,
-  revision: number,
+  { source, epoch, actorId, observe, selectionCurrent }: ReturnType<typeof useActorDisclosure>,
   available: boolean,
-  admissionPrincipal: Principal | null = null,
+  admissionPrincipal: Principal | null,
+  onWithdrawn: () => void,
 ) => {
-  const { source, epoch, actorId, observe, selectionCurrent } = useActorDisclosure(
-    revision,
-    available,
-  );
+  useReleasedAccountForm(model, { source, actorId }, available, onWithdrawn);
   const cache = useEndpointCache();
   const freshReview = useRef<{
     epoch: string;
-    source: Snapshot;
+    actorId: string;
+    answer: number;
     task: string;
-    prepared: OperationModel["prepared"];
+    preparedId: string | null;
   } | null>(null);
   useEffect(() => {
     const request = freshReview.current;
     if (request === null) {
       return;
     }
-    if (request.epoch !== epoch || actorId !== request.source.document.subject.actorId) {
+    if (request.epoch !== epoch || actorId !== request.actorId) {
       freshReview.current = null;
       return;
     }
-    if (!available) {
+    if (!available || model.masked) {
       return;
     }
     if (!sameFreshTarget(model, request)) {
       freshReview.current = null;
       return;
     }
-    if (!available || source === null || source.document === request.source.document) {
+    if (source === null || objectIdentity(source.document) === request.answer) {
       return;
     }
     freshReview.current = null;
@@ -157,11 +259,14 @@ export const usePeopleTarget = (
         candidate.blocked === null &&
         matchesFixedInputs(model.affordance, candidate, model.values),
     );
-    if (action !== undefined) {
+    if (action === undefined) {
+      model.discard(false, principalCreationTask().id, {});
+      onWithdrawn();
+    } else {
       model.discard(false, action.task, model.values, action.binding, action);
     }
-  }, [available, epoch, actorId, model, source]);
-  const [intent, setIntent] = useState<Intent | null>(null);
+  }, [available, epoch, actorId, model, source, onWithdrawn]);
+  const chosen = useChosenAction(model, source, epoch);
   const admissionBound = admissionIsBound(model, admissionPrincipal);
   const actorBound =
     source !== null && boundActor(model) === source.document.subject.actorId && !model.task.creates;
@@ -176,7 +281,7 @@ export const usePeopleTarget = (
             .flatMap((region) => region.actions ?? []),
         ).find((action) => action.blocked === null);
   useEffect(() => {
-    if (retained(model) || model.busy || fixed) {
+    if (retained(model) || model.busy || model.masked || fixed) {
       return;
     }
     if (source !== null && recommended !== undefined) {
@@ -194,48 +299,48 @@ export const usePeopleTarget = (
       return;
     }
     if (retained(model)) {
-      setIntent({ epoch, source, action });
-      model.requestDiscard(action.task);
+      chosen.choose(source.document.subject.actorId, action.task);
     } else {
       adopt(model, action);
     }
   };
   const discard: OperationModel["discard"] = (acknowledged, kind, values, binding, explicit) => {
-    const pending =
-      intent?.epoch === epoch && available && intent.action.task === kind ? intent : null;
-    const action =
-      explicit ??
-      pending?.action ??
-      source?.actions.find((candidate) => candidate.task === (kind ?? recommended?.task));
-    if (action === undefined) {
-      model.discard(acknowledged, kind, values, binding);
-    } else {
+    const action = explicit ?? (kind === undefined ? recommended : chosen.action(kind));
+    if (action !== undefined) {
       discardAction(model, action, acknowledged, values, binding);
+    } else if (kind === undefined || !needsAccount(kind)) {
+      model.discard(acknowledged, kind, values, binding);
     }
-    setIntent(null);
-  };
-  const requestDiscard = (kind: string | null) => {
-    setIntent(null);
-    model.requestDiscard(kind);
+    chosen.forget();
   };
   return {
     model: {
       ...model,
       discard,
-      requestDiscard,
+      requestDiscard: chosen.request,
       refreshPrecondition: () => {
         if (source !== null && actorBound && available && !model.busy && !model.priorUncertain) {
-          freshReview.current = { epoch, source, task: model.entry.kind, prepared: model.prepared };
+          freshReview.current = {
+            epoch,
+            actorId: source.document.subject.actorId,
+            answer: objectIdentity(source.document),
+            task: model.entry.kind,
+            preparedId: preparedId(model),
+          };
           cache?.invalidate();
         }
       },
     },
+    canStartNext: chosen.canStart,
+    /** The account shown stopped offering what the person was asked about. */
+    lapsed: chosen.lapsed,
     begin,
     admissionBound,
     selectionCurrent,
     observe,
     offered: source?.actions.map((action) => action.task) ?? [],
-    actions: source === null ? [] : documentActions(source.document),
+    /** Null while no answer about the account is shown. */
+    actions: source === null ? null : documentActions(source.document),
     person: actorBound ? source.document : null,
     mode: targetMode(actorId, fixed, model),
   };

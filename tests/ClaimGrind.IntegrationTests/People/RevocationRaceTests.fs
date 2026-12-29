@@ -96,7 +96,7 @@ let private submit (services: ServiceContext) number principal taskName values =
         let! submission =
             personSubmission services.Store number principal None taskName values
 
-        return! Service.executeSubmission services submission token
+        return! ApprovedService.executeSubmission services submission token
     }
 
 let private person (owner: ServiceContext) principal =
@@ -162,7 +162,7 @@ let private credentialAdmission (database: PostgresFixture.Database) =
             )
 
         let openCase number () =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 requester
                 (request
                     database.Fixture
@@ -307,11 +307,11 @@ let private endedSessionStaysEnded (database: PostgresFixture.Database) =
             do! Task.WhenAll(first, second)
 
             for attempt in [ "read"; "renewal" ] do
-                let! found = store.Retrieve(key, token)
+                let! found = store.Retrieve(key, None, token)
                 Expect.isNone found.Value $"The ended session is gone before the {attempt}"
                 do! renew ()
 
-            let! revived = store.Retrieve(key, token)
+            let! revived = store.Retrieve(key, None, token)
             Expect.isNone revived.Value "No later renewal brings the session back"
     }
 
@@ -326,7 +326,7 @@ let private withDigest work (database: PostgresFixture.Database) =
         let! owner = caseWorker database.Fixture
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request
                     database.Fixture
@@ -357,7 +357,7 @@ let private withDigest work (database: PostgresFixture.Database) =
                     (OperationBinding.Reminder(case, None))
                     (Submissions.reminderPlan "Synthetic reminder" "2026-11-17")
             ] do
-            let! outcome = Service.executeSubmission owner submission token
+            let! outcome = ApprovedService.executeSubmission owner submission token
             accepted outcome |> ignore
 
         let readdress address number (services: ServiceContext) =

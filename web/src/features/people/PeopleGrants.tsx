@@ -5,17 +5,21 @@ import type { RegionRow, Screen, Region, PresentedValue as Value } from "@contra
 
 import { ScreenView } from "../../ui/ScreenView";
 
-import { useCallback, useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useId, type ReactNode } from "react";
 
-import type { Notice } from "../../protocol/notices";
+import type { OpenNotice } from "../../protocol/notices";
 
 import { useEndpointPage } from "../../hooks/useEndpointPage";
+import { PrivateAnswer } from "../../hooks/usePrivateAnswer";
+import { useEndpointCache } from "../../hooks/EndpointProvider";
+import type { ClockReading } from "../../hooks/displayLease";
 import { NoticeView } from "../../presentation/Message";
 import { usePresentation } from "../../presentation/context";
 import { PresentedValue } from "../../components/PresentedValue";
 import { IconButton } from "../../ui/IconButton";
 import { WorkDialog } from "../../ui/WorkDialog";
 import { Button } from "../../ui/Button";
+import { PageMoves } from "../../ui/PageMoves";
 import { useSettingsDetour } from "../../hooks/SettingsDetourContext";
 import { followLink } from "../../routing/followLink";
 import { navigate } from "../../routing/navigation";
@@ -26,6 +30,8 @@ export type RevocationControl = OperationAffordance;
 const grantPage = (
   response: ServiceResponse<typeof apiEndpoints.peopleGrants>,
   actorId: string,
+  sent: ClockReading,
+  display: number,
 ) => {
   if (response.outcome.kind !== "SUCCEEDED") {
     return null;
@@ -47,14 +53,17 @@ const grantPage = (
     disclosure: document.disclosure,
     basis: document.basis.observation,
     document,
+    answer: new PrivateAnswer(document, sent, display),
   };
 };
 type GrantPage = NonNullable<ReturnType<typeof grantPage>>;
 type Props = {
   actorId: string;
+  /** The facts may be shown. Without that the dialog stays open and empty. */
+  available?: boolean;
   onBack: () => void;
-  onDisclosureRefused: (notice?: Notice) => void;
-  onActor?: ((document: PersonDocument) => void) | undefined;
+  onDisclosureRefused: (notice?: OpenNotice) => void;
+  onActor?: ((answer: PrivateAnswer<PersonDocument>) => void) | undefined;
   open?: boolean;
   actions?: ReactNode;
   onRevoke?: ((grant: RevocationControl) => void) | undefined;
@@ -62,13 +71,15 @@ type Props = {
 const continuationKey = (page: GrantPage) =>
   JSON.stringify([page.document.disclosure, page.document.actions]);
 const useActorGrants = (actorId: string, onDisclosureRefused: Props["onDisclosureRefused"]) => {
+  const cache = useEndpointCache();
   const input = useCallback(
     (cursor: string | null) => ({ actorId, ...(cursor === null ? {} : { cursor }), limit: 50 }),
     [actorId],
   );
   const select = useCallback(
-    (response: ServiceResponse<typeof apiEndpoints.peopleGrants>) => grantPage(response, actorId),
-    [actorId],
+    (response: ServiceResponse<typeof apiEndpoints.peopleGrants>, sent: ClockReading) =>
+      grantPage(response, actorId, sent, cache?.display() ?? 0),
+    [actorId, cache],
   );
   return useEndpointPage<typeof apiEndpoints.peopleGrants, RegionRow, GrantPage>(
     apiEndpoints.peopleGrants,
@@ -78,6 +89,14 @@ const useActorGrants = (actorId: string, onDisclosureRefused: Props["onDisclosur
     undefined,
     continuationKey,
   );
+};
+const useShownGrants = (
+  actorId: string,
+  available: boolean,
+  onDisclosureRefused: Props["onDisclosureRefused"],
+) => {
+  const page = useActorGrants(actorId, onDisclosureRefused);
+  return available ? page : { ...page, page: null, view: null, loading: true };
 };
 const PersonContents = ({
   page,
@@ -89,31 +108,31 @@ const PersonContents = ({
   onRevoke: Props["onRevoke"];
 }) => {
   const p = usePresentation();
+  const id = useId();
+  const { view, moves } = page;
+  const whole = moves.previous === null && moves.next === null;
   return (
     <>
       {actions}
-      {page.pages.map((observed) => (
-        <ScreenView
-          key={observed.nextCursor === null ? "END" : `NEXT:${observed.nextCursor}`}
-          view={observed.screen}
-          timeZone={observed.basis.timeZone}
-          roles={["ACCESS"]}
-          onAction={(action) => {
-            if (isOperationAffordance(action)) {
-              onRevoke?.(action);
-            }
-          }}
-        />
-      ))}
-      {page.views
-        .at(-1)
-        ?.view.regions.filter((region) => region.role === "DETAILS")
-        .map((region) => (
-          <RegionView
-            key={region.role}
-            region={region}
-            timeZone={page.views.at(-1)!.basis.timeZone}
+      {view === null ? null : (
+        <section id={id} tabIndex={-1} aria-label={p.text("field.grants.label")}>
+          <ScreenView
+            key={page.moves.number}
+            view={view.view}
+            timeZone={view.basis.timeZone}
+            roles={["ACCESS"]}
+            onAction={(action) => {
+              if (isOperationAffordance(action)) {
+                onRevoke?.(action);
+              }
+            }}
           />
+        </section>
+      )}
+      {view?.view.regions
+        .filter((region) => region.role === "DETAILS")
+        .map((region) => (
+          <RegionView key={region.role} region={region} timeZone={view.basis.timeZone} />
         ))}
       {page.message === null ? null : (
         <p role="alert">
@@ -137,16 +156,12 @@ const PersonContents = ({
         </a>
       )}
       {page.page === null ? null : (
-        <p role="status">{p.text(page.cursor === null ? "ui.rolesEnd" : "ui.rolesPartial")}</p>
+        <p role="status">{p.text(whole ? "ui.rolesEnd" : "ui.rolesPartial")}</p>
       )}
-      <button type="button" disabled={page.loading} onClick={() => void page.load(null)}>
+      <button type="button" disabled={page.loading} onClick={page.retry}>
         {p.text("ui.reloadRoles")}
       </button>
-      {page.cursor === null ? null : (
-        <button type="button" disabled={page.loading} onClick={() => void page.load(page.cursor)}>
-          {p.text("ui.moreRoles")}
-        </button>
-      )}
+      <PageMoves moves={page.moves} top={id} />
     </>
   );
 };
@@ -198,8 +213,24 @@ const PersonAccountFacts = ({
       {...(countLink === undefined ? {} : { countLink })}
     />
   );
+const PersonTitle = ({ caption, timeZone }: { caption: Value | undefined; timeZone: string }) => {
+  const p = usePresentation();
+  return caption === undefined ? (
+    p.text("label.account")
+  ) : (
+    <PresentedValue value={caption} timeZone={timeZone} avatar />
+  );
+};
+const SettingsVisit = () => {
+  const p = usePresentation();
+  const settings = useSettingsDetour();
+  return settings === null ? null : (
+    <IconButton icon="settings" label={p.text("ui.settings")} onPress={settings.visit} />
+  );
+};
 export const PeopleGrants = ({
   actorId,
+  available = true,
   onBack,
   onDisclosureRefused,
   onActor,
@@ -209,32 +240,25 @@ export const PeopleGrants = ({
 }: Props) => {
   const p = usePresentation();
   const settings = useSettingsDetour();
-  const page = useActorGrants(actorId, onDisclosureRefused);
+  const page = useShownGrants(actorId, available, onDisclosureRefused);
   const document = page.page?.document ?? null;
+  const answer = page.page?.answer ?? null;
   useEffect(() => {
-    if (document !== null) {
-      onActor?.(document);
+    if (answer !== null) {
+      onActor?.(answer);
     }
-  }, [document, onActor]);
-  const { caption, body } = accountPresentation(page.views.at(-1)?.view);
+  }, [answer, onActor]);
+  const { caption, body } = accountPresentation(page.view?.view);
   const zone = page.page?.basis.timeZone ?? "UTC";
   const countLink = responsibilityLink(document);
   return (
     <WorkDialog
-      title={
-        caption === undefined ? (
-          p.text("label.account")
-        ) : (
-          <PresentedValue value={caption} timeZone={zone} avatar />
-        )
-      }
+      title={<PersonTitle caption={caption} timeZone={zone} />}
       identity={<PersonAccountFacts body={body} timeZone={zone} countLink={countLink} />}
       closeLabel={p.text("ui.close")}
       headerEnd={
         <div className="actions">
-          {settings === null ? null : (
-            <IconButton icon="settings" label={p.text("ui.settings")} onPress={settings.visit} />
-          )}
+          <SettingsVisit />
           <IconButton icon="close" label={p.text("ui.close")} onPress={onBack} />
         </div>
       }

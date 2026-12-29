@@ -35,6 +35,8 @@ Actor endpoints can return `REQUESTER_NOT_ACTIVE` with the requester state. Area
 use `NOT_AUTHORIZED`, as does `case.open` for an active requester who lacks installation registration
 permission. A missing item and an item outside the caller’s access return the same
 `RESOURCE_UNAVAILABLE` reply. An ended browser session returns HTTP 401 before antiforgery validation.
+An antiforgery token of an earlier session in the same browser returns HTTP 403 `ANTIFORGERY_REJECTED`. `sessionName`
+in the `/api/session` reply stays the same for one browser session and differs for the next; it grants nothing.
 
 A HUMAN requester document can carry `viewRefusals` on its subject. Each entry supplies the Core’s
 advice for an unavailable read view, keyed by its endpoint. The browser uses that advice without
@@ -59,17 +61,27 @@ Browser sign-out reports an unconfirmed outcome separately and can be retried lo
 The OpenAPI extension `x-claimgrind-json-profile` is part of the API identity. It defines the
 65,536-byte request cap (including upload manifests), the 4,194,304-byte JSON reply cap, and the
 JSON byte profile used by generated TypeScript consumers. The limits include whitespace. An
-otherwise valid body at the cap is admitted. For an authenticated request that passes the other
-admission checks, the host handles both declared and read-time overages with typed HTTP 413
-`BODY_TOO_LARGE` and `NOT_STARTED`. It discards up to 1 MiB or 2 seconds of body data, whichever
-comes first, before replying. HTTP/1 replies close the connection. A client still sending beyond
-the drain budget may lose the reply.
+otherwise valid body at the cap is admitted. The host refuses a declared overage from the headers and
+an undeclared one while it reads, with typed HTTP 413 `BODY_TOO_LARGE` and `NOT_STARTED`. HTTP/1
+replies then close the connection.
 
-An earlier refusal keeps its own status, code and execution phase and skips the authenticated
-drain. If the declared length exceeds the transport cap active at the refusal, an HTTP/1 reply
-sends `Connection: close`. This includes an upload refused before the larger multipart cap takes
-effect. Host shutdown during a body read returns `503 RUNTIME_STOPPING` with `NOT_STARTED` while the
-reply connection remains available. An oversized reply cannot settle the request.
+The host decides what the headers allow before it asks for a body, and an earlier refusal keeps its
+own status, code and execution phase. If the declared length exceeds the transport cap active at the
+refusal, an HTTP/1 reply sends `Connection: close`. This includes an upload refused before the
+larger multipart cap takes effect. Host shutdown during a body read returns `503 RUNTIME_STOPPING`
+with `NOT_STARTED` while the reply connection remains available. An oversized reply cannot settle
+the request.
+
+Send `Expect: 100-continue` with an attachment upload over HTTP/1.1, and send the file only once the
+host answers 100: a client that is still sending when a refusal closes the connection can lose the
+reply. HTTP/2 needs no such header. After a refusal the host still receives and discards an HTTP/2
+body for up to two seconds, for a limited number of refusals at once ([request
+admission](operating.md#request-admission)). When an attachment upload proves invalid part-way, the
+host receives and discards the rest, at most until the transfer's deadline, and the client then gets
+the reason. In three cases a client that needs more than about five seconds to send the rest still
+gets `INTERNAL` with `STARTED_UNCONFIRMED` instead: during a shutdown, when any other body proves
+invalid part-way, and beyond the number of such uploads that the host receives at once, four for one
+principal and 32 in all. Look the operation up before you repeat it.
 
 Actor API `INPUT_INVALID` replies can carry a `problem` with a closed reason. A `HEADER` problem
 names the declared header. A `BODY` problem supplies a JSON pointer, with the empty pointer denoting
@@ -115,10 +127,16 @@ and contract checks remain server-owned. Hosting and credential admission are de
 
 For a direct HTTPS client:
 
-1. Use the endpoint's declared method and representation header.
-2. Send the current contract identity and installation binding where the endpoint requires them.
-3. Complete the declared authentication and antiforgery requirements before dispatch.
-4. Keep credentials out of URLs, entered business facts, logs and exported files.
+1. For a person's token, sign in with a [second factor](operating.md#second-factors). Without one, every
+   request is answered `SECOND_FACTOR_REQUIRED`.
+2. Use the endpoint's declared method and representation header.
+3. Send the current contract identity and installation binding where the endpoint requires them.
+4. Complete the declared authentication and antiforgery requirements before dispatch. A change that
+   needs an [approval](operating.md#approvals) carries it as `ClaimGrind-Approval`, one ID token
+   beside the bearer token; without a valid one it is answered `APPROVAL_REQUIRED` and records nothing.
+   See [Approve a change](#approve-a-change). A person who reads the disclosure trail
+   [needs one too](#read-the-disclosure-trail-with-an-approval).
+5. Keep credentials out of URLs, entered business facts, logs and exported files.
 
 Host failures are separate from Core outcomes. Their HTTP status and execution phase determine whether
 an operation could have started. Do not infer delivery from a generic HTTP error or an interrupted
@@ -127,6 +145,239 @@ connection; use the recovery procedure below.
 A 429 reply with `RATE_LIMITED` and phase `NOT_STARTED` recorded nothing. Wait as long as `Retry-After`
 says, then send the same request again. Each principal has a [change budget](operating.md#change-budgets)
 and an [upload budget](operating.md#attachment-transfer-budgets).
+
+### Approve a change
+
+`requiresApproval` says whether a command needs an approval: in the generated client's
+`taskDefinitions` for every command, and in a DATA review, where it is present and `true`. The
+service checks everything else first, so a request that it would refuse anyway, and one that already
+has its receipt, needs none.
+
+1. Choose the operation ID and fix the whole request. Preview it.
+2. Compute the request's fingerprint, as below.
+3. Have the person sign in with the [approvals client](operating.md#approvals): the authorization code
+   flow with S256 PKCE, `scope=openid`, `prompt=login`, `max_age=0` and the fingerprint as `nonce`.
+4. Send the request unchanged, with the person's own bearer token and the ID token of that sign-in in
+   `ClaimGrind-Approval`. The approval counts for five minutes and for that person only.
+
+Never write an approval to a log or a URL. A batch of requests needs one approval for each.
+
+**The operation ID must be random.** The fingerprint passes through the identity provider and the
+browser's history. Whoever sees it can test guesses, such as every role for a known person, unless the
+request also holds something that cannot be guessed. Use a UUID version 7 whose 74 free bits come from
+a cryptographic random source, not from a counter.
+
+The fingerprint is the SHA-256 digest of the bytes below, as base64url without padding.
+[`ApprovalFingerprint`](../src/ClaimGrind.Application.Contracts/ApprovalFingerprint.fs) owns the form.
+A *length* or *count* is an unsigned 32-bit big-endian integer, and *framed* means the length in
+bytes followed by the UTF-8 text.
+
+1. The framed label `claimgrind/step-up/1`.
+2. The count of fields.
+3. For each field: its framed name, one byte for its kind, and its framed value.
+
+| Kind | Value |
+|---|---|
+| 0 | Missing; empty |
+| 1 | Text, exactly as sent; a UUID in lowercase with hyphens |
+| 2 | Integer, in decimal digits |
+| 3 | Boolean: `true` or `false` |
+| 4 | An input sent as `null`; empty |
+| 5 | Case reference: as sent in the target; in an input, in its issued form |
+| 6 | Case ID: a UUID in lowercase with hyphens |
+| 7 | The whole installation, as a role's scope; empty |
+
+The fields are, in this order:
+
+| Name | Value |
+|---|---|
+| `installation` | Installation ID, as text |
+| `person.kind`, `person.issuer`, `person.subject` | `HUMAN`, and the person's `iss` and `sub`, as text |
+| `operation` | Operation ID, as text |
+| `command` | Task ID, such as `people.grant` |
+| `target.kind` | `case`, `payment`, `work`, `note`, `attachment`, `party`, `link`, `reminder` or `person` |
+| `target.case` | The case, as reference or ID; missing for a person and for a new case |
+| `target.id` | ID of the person, payment, note, attachment, party, link or reminder, as text; missing for a new one and for a case |
+| `target.revision` | The expected revision; missing where the request has none |
+| `target.review` | The erasure review token, as text; missing where the request has none |
+| `inputs.count` | The number of inputs that are not rows |
+| `inputs.` and the input's ID | One field for each input, sorted by the bytes of the name. The IDs are those in `taskDefinitions`, such as `input:role` |
+| The collection's ID and `.rows` | For each collection sent, sorted likewise: its number of rows |
+| The collection's ID, `[0].count` and `[0].` with each input's ID | For each row, counted from 0: the number of its inputs, then each input, sorted likewise |
+
+Check your implementation against these examples. In all of them the installation ID is
+`5f0c2a52-1f0b-4a55-9d0a-6a1f3f8a0001`, and the person's issuer and subject are
+`https://identity.test/realms/claimgrind` and `owner-1`.
+
+<!-- approval-fingerprint-examples -->
+```json
+[
+  {
+    "input": {
+      "task": "people.grant",
+      "operationId": "019aa6a0-0000-7000-8000-000000000001",
+      "binding": {
+        "kind": "PEOPLE",
+        "actorId": "019aa6a0-0000-7000-8000-0000000000a1",
+        "expectedRevision": 3
+      },
+      "inputs": {
+        "input:role": "AUDITOR",
+        "input:scope": {
+          "kind": "INSTALLATION"
+        }
+      }
+    },
+    "fingerprint": "1GqY5m0idxtz9Phn0Wu_gfyas85RyFKBx2nDSXHDAO0"
+  },
+  {
+    "input": {
+      "task": "people.setProfile",
+      "operationId": "019aa6a0-0000-7000-8000-000000000001",
+      "binding": {
+        "kind": "PEOPLE",
+        "actorId": "019aa6a0-0000-7000-8000-0000000000a1",
+        "expectedRevision": 3
+      },
+      "inputs": {
+        "input:profile.displayName": "Anna",
+        "input:profile.contact": null
+      }
+    },
+    "fingerprint": "9QLUh1rmt8a2xju8Fv4z0uEAlVRL-EeOdlocnoWHa-Q"
+  },
+  {
+    "input": {
+      "task": "people.admit",
+      "operationId": "019aa6a0-0000-7000-8000-000000000001",
+      "binding": {
+        "kind": "PEOPLE",
+        "expectedRevision": 0
+      },
+      "inputs": {
+        "input:principal.kind": "HUMAN",
+        "input:principal.issuer": "https://identity.test/realms/claimgrind",
+        "input:principal.subject": "anna",
+        "input:profile.displayName": "Anna Bērziņa",
+        "input:grants": [
+          {
+            "input:role": "AUDITOR",
+            "input:scope": {
+              "kind": "INSTALLATION"
+            }
+          },
+          {
+            "input:role": "CASE_READER",
+            "input:scope": {
+              "kind": "CASE",
+              "target": {
+                "kind": "ID",
+                "caseId": "019aa6a0-0000-7000-8000-0000000000c1"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "fingerprint": "mZK3IqDkXnGkUSdiL3xKPXySHXc6wiO-OAvwuR5_edA"
+  },
+  {
+    "input": {
+      "task": "case.erase",
+      "operationId": "019aa6a0-0000-7000-8000-000000000001",
+      "binding": {
+        "kind": "CASE",
+        "target": {
+          "kind": "ID",
+          "caseId": "019aa6a0-0000-7000-8000-0000000000c1"
+        },
+        "expectedRevision": 7,
+        "erasureReviewToken": "review-token"
+      },
+      "inputs": {}
+    },
+    "fingerprint": "nGbWCssTNlPYEHEE9_BJErl1OsfDYgPfC-K8vZ_8kHc"
+  }
+]
+```
+
+The first one has 14 fields. The last three are `inputs.count` with the integer `2`, `inputs.input:role`
+with the text `AUDITOR` and `inputs.input:scope` with kind 7.
+
+### Read the disclosure trail with an approval
+
+`disclosure.trail` is the only read that needs an approval, and only of a person. A service account with
+the Auditor role reads it with its own token alone; an approval or a proof that it sends changes
+nothing. A person without an approval is answered `APPROVAL_REQUIRED`, after every other check, so a
+client can send the read once without one to learn whether anything else is wrong.
+
+1. Choose the filters, and draw a new ID for the approval: a random UUID. The
+   [rule for operation IDs](#approve-a-change) holds here too. The filters are easy to guess, and this ID
+   is all that hides them from someone who sees the fingerprint.
+2. Have the person sign in as for a change, with the fingerprint of the read, below, as `nonce`.
+3. Send the read with the person's bearer token, the ID token in `ClaimGrind-Approval` and the ID in
+   `ClaimGrind-Approval-Id`, within five minutes.
+4. The reply carries a proof in the header `ClaimGrind-Approval-Proof`. Send it back in the same header,
+   without the approval, for every further page and every later read with the same filters.
+
+The proof ends 30 minutes after the sign-in that approved the read. Using it does not extend it, and
+every proof from one approval ends at the same moment. Its first part, up to the full stop, is that
+moment in seconds since 1970; the rest is for the service alone. Without a proof, with an ended one, or
+with one for another person or other filters, the answer is `APPROVAL_REQUIRED`. A new approval then
+continues at the same cursor.
+
+A proof does not name the session: the same person may use it after signing in again, until it ends. It
+never replaces a valid session or the Auditor role, which the service checks for each page. Keep it in
+memory only, never in a URL, a file or a log.
+
+The fingerprint has the form above. After `installation` and the three `person` fields come:
+
+| Name | Value |
+|---|---|
+| `approval` | The approval's ID, as text |
+| `read` | `disclosure.trail`, as text |
+| `filters.actorId` | Account ID, as text |
+| `filters.caseId` | Case ID |
+| `filters.caseReference` | Case reference, as sent |
+| `filters.kind` | Event kind, as text |
+| `filters.from`, `filters.until` | The instants, as sent |
+| `filters.fromDate`, `filters.throughDate` | The dates, as sent |
+
+All of them are always there; a filter that the read does not use has kind 0. The cursor and the limit
+are not covered. In these examples the approval's ID is `8c1d5f6e-2b7a-4c39-9e41-7d0a5b6c8f12`; the
+installation and the person are those above.
+
+<!-- trail-fingerprint-examples -->
+```json
+[
+  {
+    "input": {
+      "limit": 50
+    },
+    "fingerprint": "K2P9IF7sCfghThsvGsiSTs-NOuHkwoW-aMPQvsUkHBU"
+  },
+  {
+    "input": {
+      "actorId": "019aa6a0-0000-7000-8000-0000000000a1",
+      "caseId": "019aa6a0-0000-7000-8000-0000000000c1",
+      "kind": "CASE_READ",
+      "from": "2026-11-04T06:00:00.000000Z",
+      "until": "2026-11-05T06:00:00.000000Z",
+      "limit": 50
+    },
+    "fingerprint": "E_NmXNqf_4Hq5HtdpF5jlLTZ0RbsPpt4qlsBqsRQzxc"
+  },
+  {
+    "input": {
+      "caseReference": "CC-XE9K-MAK4-MB6P-FXMR-33",
+      "fromDate": "2026-11-04",
+      "throughDate": "2026-11-05",
+      "limit": 50
+    },
+    "fingerprint": "hNE8lqiy3miVv4rGa1eUb07RzHln6yt__6dDP-WPMoc"
+  }
+]
+```
 
 ## Read
 
@@ -166,14 +417,29 @@ and account captions. On `TRAVERSAL_CHANGED`, restart from the first page. Conti
 belong to the build and installation that issued them.
 Case and reminder list pages carry `viewCounts` in DATA and a `VIEW_COUNTS` region in HUMAN;
 the counts ignore the search text, as [work view counts](#work-view-counts) describes.
-Rows and counts come from one authorized read before paging. Set `consistentSnapshot: true` to
-bind a continuation to the observed register state, as the Web queues do. A register write
-between pages requires a restart in this mode. Ordinary list traversals show current authorized
-values for fields outside their membership and order witness. Timeline and people history traverse immutable accepting positions and apply current
-disclosure on every read. The access-request inbox binds its continuation to the authorized
+Rows and counts come from one authorized read before paging. Continued pages show current authorized
+values for fields outside their membership and order. Timeline and people history traverse
+immutable accepting positions and apply current disclosure on every read. The access-request inbox binds its continuation to the authorized
 requester and the unexpired membership and last-seen order. A refresh that moves a requester,
 a new or dismissed request, or expiry that changes membership returns `TRAVERSAL_CHANGED`.
-Use Try again in Web or start the CLI traversal without the cursor.
+Start the traversal again without the cursor.
+
+`traversal` chooses what a continued case list, reminder list or access-request inbox does when it
+changed since its first page:
+
+- `END_ON_CHANGE`, the default, returns `TRAVERSAL_CHANGED`, so the pages you collected always belong
+  together. Use it to read a whole list.
+- `KEEP_POSITION` returns the page that now follows the position in the cursor, also when the row at
+  that position moved or is gone. Use it to show one page and to read that page again. `listChanged`
+  is then `true`, and stays so on later pages. It means that the membership or order of the list, as
+  the requester may see it, has changed since the first page was read. A write that changes neither
+  is not reported, and rows hidden from the requester never count. A first page always has `false`.
+
+Both modes refuse the same cursors: those of the other mode, of another requester, filter or order,
+and of another business date, which returns `TRAVERSAL_CHANGED`. Access is checked on every page.
+
+A cursor is sealed, so only the server can read the position in it: for cases the order's date and the
+reference, for reminders the due date and ID, for access requests the time and identity last shown.
 
 The people directory orders by immutable account ID. Grants order by role and scope, and case
 lookups use immutable IDs. These remain live selections for choosing a currently eligible item.
@@ -484,7 +750,9 @@ POST endpoints take a tagged case selector and attachment ID. Bind the request t
 ID and attachment ID from the current authorized list for the confirmed installation. On binary
 success verify `ClaimGrind-Installation`, `ClaimGrind-Case`, `ClaimGrind-Attachment`, media type,
 identity encoding, full byte count and `Content-Digest`. Compare the SHA-256 of the received bytes
-with the independent `delivery.sha256` before releasing them. Downloads use
+with the independent `delivery.sha256` before releasing them. `ClaimGrind-Requester` holds the account ID
+of the person or service that the server authorized. Compare it before you release a file if the session can
+change while the transfer runs. Downloads use
 `application/octet-stream` and `Content-Disposition: attachment; filename*=UTF-8''<encoded>`.
 Compare that filename with `delivery.name`. Keep delivery digests out of URLs, logs and recovery journals.
 Eligible previews use `image/png`, `image/jpeg` or `application/pdf` according to the verified bytes.
@@ -637,6 +905,16 @@ operation's elapsed lifetime do not establish coverage. See [Backups and restore
 
 In Web, a visible tab renews a 2.5-second automatic-recovery lease for its account and
 installation. Hiding, suspending, or closing the tab lets another visible tab take over.
+The tab that sends a change holds a browser lock for it from before it is saved until it has the
+answer or gives up, so other tabs neither list nor look up that change meanwhile. The browser frees
+the lock when the tab closes or crashes, and another tab then takes over. Each request of a send ends
+by itself at its deadline: 20 seconds for a change and 200 seconds for an upload. In a browser without such
+locks, another tab may look the change up early, which changes nothing.
+A browser that suspends the sending tab may keep its lock although none of its deadlines run. Another
+tab therefore stops waiting once it has seen the lock for longer than a send can take: 101 seconds
+for a change and 461 seconds for an upload. That covers two requests with their deadlines, the second
+between them, and a minute for the late timers of a hidden page. The tab then lists the change and
+looks it up. When the suspended tab wakes, it reports its own result as usual.
 Each identity keeps its backoff. A lookup renews a three-second permit while its tab can
 run. If the permit expires, another tab can make the same read under its own authorization,
 even if the original network request has yet to finish. Recovery discards replies from
@@ -752,7 +1030,8 @@ without `cursor` or `limit`. Bounded mode starts a fresh traversal. Supply the n
 authentication/origin/antiforgery and installation headers. Omit `ClaimGrind-Representation` on export requests.
 
 A success is complete UTF-8 `text/csv` with identity content encoding, exact `Content-Length`, a fixed
-safe attachment filename and the confirmed `ClaimGrind-Installation`. JSON failures retain typed
+safe attachment filename, the confirmed `ClaimGrind-Installation` and the requester's account ID in
+`ClaimGrind-Requester`. JSON failures retain typed
 Core refusal/fault meaning or bounded-export resource advice. A Core refusal contains
 `outcome.rejection.diagnostic` and `outcome.rejection.advice`. Check `diagnostic.code` for decisions.
 OpenAPI describes both media bodies and identifies headers required for CSV success only, including the installation binding.
@@ -798,8 +1077,7 @@ A completed traversal requires an admitted final page. The completion claim is l
 to the page release cuts. Facts that change after the final cut belong to a later observation.
 CLI `--all --format csv` keeps bytes already written to stdout and exits nonzero with an
 incomplete-export notice on stderr if a later page fails. Use a fresh traversal to replace
-those bytes. `--consistent-snapshot` is available for indicated text and JSON commands.
-Combining it with CSV is a usage error. Web requests a bounded download and validates the
+those bytes. `--traversal` is for text and JSON; combining it with CSV is a usage error. Web requests a bounded download and validates the
 complete body and owner scope before creating a Blob.
 
 ## CLI use
@@ -834,6 +1112,16 @@ Scalar usage errors name the rejected option or operand, its supplied value and 
 line. The next line gives the relevant help command. Malformed collection diagnostics identify
 the structural problem without repeating private record contents.
 
+A command that needs an [approval](operating.md#approvals) is reviewed first. If the service would
+record it, the CLI writes the command and the exact IDs it will send to stderr and opens the browser for
+the approval. Compare those IDs with ones you know from elsewhere, because names come from the service.
+An approval that fails emits a `NOT_SENT` frame with step `APPROVAL`. `batch` never asks: such a line
+is refused with `APPROVAL_REQUIRED`, and stderr says to send it on its own with `claimgrind call`.
+
+`disclosure trail` asks in the same way, once for each invocation, and writes the filters that the
+approval covers to stderr. With `--all` the further pages need no other sign-in. If the approval's 30
+minutes end part-way, the CLI writes the cursor it reached and stops.
+
 An attempted command that cannot obtain a required scope emits `NOT_SENT` with the attempted
 endpoint, any known operation ID and `result.preparationFailure`. Its step and cause distinguish an
 observed requester state and action, Core refusal, Core fault, host failure with its phase, and
@@ -863,8 +1151,10 @@ not stop later frames.
 An uncertain write, cancellation, unexpected internal failure, output failure, or an oversized
 line without a bounded delimiter stops processing. Earlier complete frames remain readable. A
 closed or incomplete stdout causes failure. If the reply confirmed recording, the CLI exits 3 and
-reports the recorded operation ID on stderr. A write with no conclusive reply preserves exit 4 and
-recovery guidance. Pre-dispatch cancellation exits 130 and an unexpected internal failure exits 70.
+reports the recorded operation ID on stderr. SIGINT or SIGTERM while such a reply is written does the
+same; in the shell, Ctrl-C then returns to the command prompt. A write with no conclusive reply
+preserves exit 4 and recovery guidance. Cancellation before dispatch or during a read exits 130,
+because that request can have changed nothing. An unexpected internal failure exits 70.
 Authentication failure before dispatch exits 3 with its cause in a `NOT_SENT` frame. Supply an
 unused file path for attachment downloads. An occupied or invalid path, including `--output -`,
 is refused before authentication with exit 64.
@@ -932,7 +1222,9 @@ arguments and `claimgrind help configuration` for the profile location and envir
 Supply an HTTPS service origin, with an optional trailing slash. ClaimGrind uses and stores the
 canonical origin. Copy the OIDC issuer identifier exactly as published by discovery, including
 case and any trailing slash. ClaimGrind uses a parsed HTTPS URL for transport and compares the
-configured identifier verbatim with discovery. Keep client secrets outside the profile in a private file and set
+configured identifier verbatim with discovery. For [approvals](operating.md#approvals), name the
+provider's client for them with `--approval-client-id`. Without it, the CLI asks for no approval and does
+not send a command that needs one. Keep client secrets outside the profile in a private file and set
 `CLAIMGRIND_OIDC_CLIENT_SECRET_FILE` to its absolute path for automation.
 
 Remove a bad environment override to use the profile setting again. If ClaimGrind refuses the

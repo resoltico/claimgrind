@@ -375,6 +375,34 @@
     "text": "Restart sign-in",
     "terms": []
   },
+  "ui.approval.waiting": {
+    "text": "Sign in again in the window that opened, with the account you use here. The change is recorded after that.",
+    "terms": ["account", "change"]
+  },
+  "ui.approval.waitingToRead": {
+    "text": "Sign in again in the window that opened, with the account you use here. The entries are shown after that.",
+    "terms": ["account"]
+  },
+  "ui.approval.open": {
+    "text": "Open the sign-in window",
+    "terms": []
+  },
+  "ui.approval.show": {
+    "text": "Approve and show",
+    "terms": ["approval"]
+  },
+  "ui.approval.missed": {
+    "text": "No approval arrived within 5 minutes, so this request was not sent.",
+    "terms": ["approval"]
+  },
+  "ui.approval.ended": {
+    "text": "Close this window and return to ClaimGrind.",
+    "terms": []
+  },
+  "ui.approval.unmatched": {
+    "text": "This sign-in belongs to no waiting request. Return to ClaimGrind and try again.",
+    "terms": []
+  },
   "ui.lookingUp": {
     "text": "Looking up…",
     "terms": []
@@ -670,10 +698,6 @@
     "text": "Filter this view",
     "terms": []
   },
-  "ui.moreNotes": {
-    "text": "More notes",
-    "terms": ["note"]
-  },
   "ui.notePlaceholder": {
     "text": "Write a note…",
     "terms": ["note"]
@@ -694,20 +718,12 @@
     "text": "Not available with the current facts.",
     "terms": []
   },
-  "ui.morePayments": {
-    "text": "More payments",
-    "terms": ["payment"]
-  },
   "ui.showAllPayments": {
     "text": "Show all payments",
     "terms": ["payment"]
   },
   "ui.resourceUnavailable": {
     "text": "This item is unavailable.",
-    "terms": []
-  },
-  "ui.moreRoles": {
-    "text": "More roles",
     "terms": []
   },
   "ui.reloadRoles": {
@@ -752,6 +768,26 @@
   },
   "ui.previousPage": {
     "text": "Previous page",
+    "terms": [],
+    "context": "Moves between the pages of a list or of a previewed PDF document"
+  },
+  "ui.pages": {
+    "text": "Pages",
+    "terms": [],
+    "context": "Names the group of buttons that move between the pages of a list"
+  },
+  "ui.pageNumber": {
+    "text": "Page {page}",
+    "terms": [],
+    "context": "Position in a list, counted from its first page"
+  },
+  "ui.firstPage": {
+    "text": "First page",
+    "terms": [],
+    "context": "Button that returns to the first page of a list"
+  },
+  "ui.listRestarted": {
+    "text": "Your place in this list is no longer valid. This is the first page.",
     "terms": []
   },
   "ui.documentPage.zero": {
@@ -848,10 +884,6 @@
   },
   "ui.moreViews": {
     "text": "More views",
-    "terms": []
-  },
-  "ui.loadMore": {
-    "text": "Load more",
     "terms": []
   },
   "ui.updatedAt": {
@@ -967,6 +999,34 @@
     "text": "Draft text kept in this tab",
     "terms": []
   },
+  "ui.sessionEnd.idle": {
+    "text": "You will be signed out at {time}, because nobody has done anything here for a while.",
+    "terms": []
+  },
+  "ui.sessionEnd.idleSoon": {
+    "text": "You will be signed out in less than 30 seconds.",
+    "terms": []
+  },
+  "ui.sessionEnd.signIn": {
+    "text": "Your session ends at {time}. You must then sign in again. Text that you typed stays in this tab.",
+    "terms": []
+  },
+  "ui.sessionEnd.signInSoon": {
+    "text": "Your session ends in less than 30 seconds. You must then sign in again. Text that you typed stays in this tab.",
+    "terms": []
+  },
+  "ui.sessionEnd.stay": {
+    "text": "Stay signed in",
+    "terms": []
+  },
+  "ui.retainedDraftHidden": {
+    "text": "The text that you typed is kept in this tab. It appears again when you sign in with the same account.",
+    "terms": ["account"]
+  },
+  "ui.discardRetainedDraft": {
+    "text": "Discard this text",
+    "terms": []
+  },
   "ui.disclosureCaseSelector": {
     "text": "Case reference or ID",
     "terms": ["case"]
@@ -978,7 +1038,7 @@
   "ui.nextPage": {
     "text": "Next page",
     "terms": [],
-    "context": "Advancing a previewed PDF document"
+    "context": "Moves between the pages of a list or of a previewed PDF document"
   },
   "ui.titleWithContext": {
     "text": "{title} {separator} {context}",
@@ -986,6 +1046,10 @@
   },
   "ui.attachmentPreviewFailed": {
     "text": "The browser could not open the attachment preview.",
+    "terms": ["attachment"]
+  },
+  "ui.attachmentPreviewEnded": {
+    "text": "The preview closed because the attachments changed.",
     "terms": ["attachment"]
   },
   "ui.sessionTerminationUnconfirmed": {

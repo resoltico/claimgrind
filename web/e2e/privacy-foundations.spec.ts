@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type { OperationSubmission } from "@contracts/client";
+import type { OperationSubmission, RequestByEndpoint } from "@contracts/client";
+import { approveTrailRead } from "./approvals";
 import { expect, test } from "./fixtures";
 import { openAuthenticated } from "./session-helpers";
 import { applyPeople, selectedActor, syntheticPrincipals } from "./people-setup";
@@ -71,6 +72,14 @@ test("released and retained marker inventory through withdrawal and erasure @eng
   const read = () => workRequest(page, "case.get", { target });
   const timeline = () => workRequest(page, "case.timeline", { target, limit: 50 });
   const lookup = (id: string) => workRequest(page, "operation.get", { operationId: id });
+  const trail = async (request: RequestByEndpoint["disclosure.trail"]) =>
+    workRequest(
+      page,
+      "disclosure.trail",
+      request,
+      undefined,
+      await approveTrailRead(page, request),
+    );
   const json = JSON.stringify;
   const binding = (expectedRevision: number) =>
     ({ kind: "CASE", target, expectedRevision }) as const;
@@ -248,12 +257,7 @@ test("released and retained marker inventory through withdrawal and erasure @eng
   await grant("people.grant", "DATA_STEWARD");
   try {
     const detailEvidence = async () => {
-      const result = await workRequest(page, "disclosure.trail", {
-        actorId: owner,
-        caseId,
-        kind: "CASE_READ",
-        limit: 50,
-      });
+      const result = await trail({ actorId: owner, caseId, kind: "CASE_READ", limit: 50 });
       if (result.outcome.kind !== "SUCCEEDED") {
         throw new Error("Expected authorized case detail evidence.");
       }
@@ -323,7 +327,7 @@ test("released and retained marker inventory through withdrawal and erasure @eng
       await lookup(decisionId),
       await workRequest(page, "operation.preview", preview),
       otherCase,
-      await workRequest(page, "disclosure.trail", { caseId, limit: 50 }),
+      await trail({ caseId, limit: 50 }),
     ];
     for (const result of outputs) {
       for (const value of privateValues) {

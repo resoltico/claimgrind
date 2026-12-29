@@ -18,6 +18,7 @@ import type { EndpointCache } from "../../../../src/hooks/endpointCache";
 import { CaseDetail } from "../../../../src/features/case/CaseDetail";
 import { CaseAttachments } from "../../../../src/features/case/CaseAttachments";
 import { mockEndpoint } from "../../../support/endpoint-mocks";
+import { leaseClock } from "../../../support/lease-clock";
 import { humanReadReply } from "../../../support/human-read-reply.fixtures";
 import { current } from "../../../support/operation-form.fixtures";
 import { activeRequester } from "../../../support/human-requester.fixtures";
@@ -115,20 +116,21 @@ const CacheDriver = ({ capture }: { capture: (value: EndpointCache) => void }) =
   capture(cache);
   return null;
 };
-const setup = async () => {
+const setup = async (actions: HumanDocument["actions"] = []) => {
+  const added = vi.fn();
   const scope = new Array<EndpointCache>();
   const changed = vi.fn();
   const list = mockEndpoint("case.attachments");
   list.mockResolvedValueOnce({
     kind: "outcome",
     status: 200,
-    value: humanReadReply("case.attachments", admitted),
+    value: humanReadReply("case.attachments", { ...admitted, actions }),
   });
   const pendingList = Promise.withResolvers<Awaited<ReturnType<typeof list>>>();
   list.mockReturnValue(pendingList.promise);
   const workspace = (
     available: boolean,
-    selectedCase: CurrentCase = caseWithAttachments,
+    selectedCase: CurrentCase | null = caseWithAttachments,
     requester = activeRequester,
   ) => (
     <RequesterContext value={requester}>
@@ -138,11 +140,12 @@ const setup = async () => {
         }}
       />
       <CaseAttachments
+        caseId={selectedCase?.subject.caseId ?? selected.caseId}
         current={selectedCase}
         editing={false}
         disclosureAvailable={available}
         authoringAvailable
-        onAdd={vi.fn()}
+        onAdd={added}
         onWithdraw={vi.fn()}
         onDisclosureChanged={changed}
       />
@@ -151,9 +154,17 @@ const setup = async () => {
   const { rerender } = render(workspace(true));
   expect(await screen.findByText(filename)).toBeVisible();
   return {
+    added,
     changed,
     list,
     cache: scope[0]!,
+    /** The case is asked for again, while its attachments may already be back. */
+    checkCase: (checking: boolean) => {
+      rerender(workspace(true, checking ? null : caseWithAttachments));
+    },
+    leave: () => {
+      rerender(<p>Another place</p>);
+    },
     setAvailable: (available: boolean) => {
       rerender(workspace(available));
     },
@@ -306,6 +317,7 @@ const mockPreview = (digest: () => Promise<ArrayBuffer>, url: string, mediaType 
           "content-length": "3",
           "content-encoding": "identity",
           "ClaimGrind-Installation": testWorkspaceIdentity.installationId,
+          "ClaimGrind-Requester": testWorkspaceIdentity.actorId,
           "ClaimGrind-Case": selected.caseId,
           "ClaimGrind-Attachment": attachmentId,
           "cache-control": "no-store, no-transform",
@@ -449,6 +461,335 @@ test("discards a valid preview whose digest completes after a newer attachment d
   });
   expect(create).not.toHaveBeenCalled();
   expect(screen.queryByRole("img", { name: filename })).not.toBeInTheDocument();
+});
+
+const listed = (sequence = 3, sha256?: string) => {
+  const document = structuredClone(admitted);
+  const [region] = document.screen.regions;
+  if (sha256 !== undefined && region?.content.kind === "TABLE") {
+    for (const { transfers } of region.content.rows) {
+      for (const { delivery } of transfers ?? []) {
+        Object.assign(delivery, { sha256 });
+      }
+    }
+  }
+  return {
+    kind: "outcome" as const,
+    status: 200,
+    value: humanReadReply("case.attachments", {
+      ...document,
+      attachmentObservation: { caseId: selected.caseId, sequence },
+    }),
+  };
+};
+const abcHash = () =>
+  Promise.resolve(
+    Uint8Array.from(atob("ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="), (byte) =>
+      byte.charCodeAt(0),
+    ).buffer,
+  );
+const pageEvent = (name: "offline" | "online") => {
+  act(() => {
+    window.dispatchEvent(new Event(name));
+  });
+};
+const decodes = () => {
+  Object.defineProperty(HTMLImageElement.prototype, "decode", {
+    configurable: true,
+    value: () => Promise.resolve(),
+  });
+};
+
+test("an open preview stays through refreshes and returns after a mask, without another transfer", async () => {
+  decodes();
+  const { create, revoke } = mockPreview(abcHash, "blob:preview");
+  const { cache, list } = await setup();
+  list.mockResolvedValue(listed());
+  await chooseAttachmentAction("Try preview");
+  const picture = await screen.findByRole("img", { name: filename });
+  const close = screen.getByRole("button", { name: "Close" });
+  await waitFor(() => {
+    expect(close).toHaveFocus();
+  });
+  for (const _ of [1, 2, 3]) {
+    await act(() => cache.revalidate());
+  }
+  expect(list).toHaveBeenCalledTimes(4);
+  expect(picture).toBeVisible();
+  expect(close).toHaveFocus();
+
+  const pending = Promise.withResolvers<ReturnType<typeof listed>>();
+  list.mockReturnValue(pending.promise);
+  pageEvent("offline");
+  expect(screen.queryByRole("img", { name: filename })).toBeNull();
+  pageEvent("online");
+  expect(screen.queryByRole("img", { name: filename })).toBeNull();
+  await act(async () => {
+    pending.resolve(listed());
+    await pending.promise;
+  });
+  expect(await screen.findByRole("img", { name: filename })).toBeVisible();
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(revoke).not.toHaveBeenCalled();
+
+  await userEvent.setup().click(screen.getByRole("button", { name: "Close" }));
+  expect(revoke).toHaveBeenCalledTimes(1);
+  expect(rowMenu()).toHaveFocus();
+});
+
+test.each([
+  ["another sequence", 4, undefined],
+  ["another file under the same name", 3, "b".repeat(64)],
+])(
+  "a refresh that brings %s closes the preview, drops the file and says why",
+  async (_, sequence, digest) => {
+    decodes();
+    const { revoke } = mockPreview(abcHash, "blob:preview");
+    const { cache, list } = await setup();
+    list.mockResolvedValue(listed(sequence, digest));
+    await chooseAttachmentAction("Try preview");
+    await screen.findByRole("img", { name: filename });
+    await act(() => cache.revalidate());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The preview closed because the attachments changed.",
+    );
+    expect(screen.queryByRole("img", { name: filename })).toBeNull();
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(rowMenu()).toHaveFocus();
+  },
+);
+
+test("a refresh that brings another sequence keeps the list and the focus in it", async () => {
+  const { cache, list } = await setup();
+  list.mockClear();
+  list.mockResolvedValue(listed(4));
+  const menu = rowMenu();
+  act(() => {
+    menu.focus();
+  });
+  await act(() => cache.revalidate());
+  expect(cache.attachmentDisclosure(selected.caseId)).toBe(4);
+  expect(rowMenu()).toBe(menu);
+  expect(menu).toHaveFocus();
+  expect(list).toHaveBeenCalledTimes(1);
+});
+
+test("why a download failed is announced once, and only shown again after a mask", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("unreachable")));
+  const { cache, list } = await setup();
+  list.mockImplementation(() => Promise.resolve(listed()));
+  await download();
+  const reason = (await screen.findByRole("alert")).textContent;
+  act(() => {
+    cache.maskDisplay();
+  });
+  expect(screen.queryByText(reason)).toBeNull();
+  expect(await screen.findByText(reason)).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  // Another failure for the same reason is news.
+  await download();
+  await waitFor(() => {
+    expect(screen.getByRole("alert")).toHaveTextContent(reason);
+  });
+});
+
+test("a document returns after a mask on the page that was on show", async () => {
+  mockPreview(abcHash, "blob:unexpected", "application/pdf");
+  const { list } = await setup();
+  list.mockResolvedValue(listed());
+  const asked: unknown[] = [];
+  const given: number[] = [];
+  const ports: { onmessage: ((event: MessageEvent<unknown>) => void) | null }[] = [];
+  function channel() {
+    const port = {
+      onmessage: null,
+      close: vi.fn(),
+      postMessage: (message: unknown, transfer: Transferable[] = []) => {
+        for (const memory of transfer) {
+          given.push(memory instanceof ArrayBuffer ? memory.byteLength : 0);
+        }
+        asked.push(structuredClone(message, { transfer }));
+      },
+    };
+    ports.push(port);
+    return { port1: port, port2: {} };
+  }
+  vi.stubGlobal("MessageChannel", channel);
+  await chooseAttachmentAction("Try preview");
+  const loaded = async (requestId: number, page: number) => {
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Try preview");
+    vi.spyOn(frame.contentWindow!, "postMessage").mockReturnValue(undefined);
+    fireEvent.load(frame);
+    act(() => {
+      ports.at(-1)!.onmessage!(
+        new MessageEvent("message", { data: { requestId, page, pageCount: 3 } }),
+      );
+    });
+  };
+  await loaded(1, 1);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Next page" }));
+  pageEvent("offline");
+  expect(screen.queryByTitle("Try preview")).toBeNull();
+  pageEvent("online");
+  await loaded(1, 2);
+  expect(asked.at(-1)).toEqual({ requestId: 1, page: 2 });
+  expect(screen.getByText("Page 2 of 3")).toBeVisible();
+  expect(given).toEqual([3, 3]);
+});
+
+/** A download whose reply waits until the test lets it go. */
+const heldDownload = () => {
+  const reply = Promise.withResolvers<Response>();
+  const signals: (AbortSignal | null | undefined)[] = [];
+  const { create } = mockPreview(abcHash, "blob:download");
+  vi.stubGlobal("fetch", (_: unknown, init?: RequestInit) => {
+    signals.push(init?.signal);
+    return reply.promise;
+  });
+  const saved = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  saved.mockClear();
+  return {
+    saved,
+    create,
+    signals,
+    answer: async (override: Record<string, string> = {}) => {
+      await act(async () => {
+        reply.resolve(
+          new Response("abc", {
+            headers: {
+              "content-type": "application/octet-stream",
+              "content-length": "3",
+              "content-encoding": "identity",
+              "content-disposition": `attachment; filename*=UTF-8''${filename}`,
+              "ClaimGrind-Installation": testWorkspaceIdentity.installationId,
+              "ClaimGrind-Requester": testWorkspaceIdentity.actorId,
+              "ClaimGrind-Case": selected.caseId,
+              "ClaimGrind-Attachment": attachmentId,
+              "cache-control": "no-store, no-transform",
+              "Content-Digest": "sha-256=:ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=:",
+              ...override,
+            },
+          }),
+        );
+        await reply.promise;
+      });
+    },
+  };
+};
+
+test("a download goes on through masks and refreshes and is saved once, also while masked", async () => {
+  const clock = leaseClock();
+  const { saved, answer, signals } = heldDownload();
+  const { cache, list } = await setup();
+  list.mockResolvedValue(listed());
+  await download();
+  await screen.findByText("Attachment transfer in progress.");
+  for (const _ of [1, 2, 3]) {
+    clock.pass(13_000);
+    await act(() => cache.revalidate());
+  }
+  act(() => {
+    cache.invalidate();
+  });
+  expect(await screen.findByText("Attachment transfer in progress.")).toBeVisible();
+  pageEvent("offline");
+  expect(screen.queryByText("Attachment transfer in progress.")).toBeNull();
+  await answer();
+  await waitFor(() => {
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
+  expect(signals.map((signal) => signal?.aborted)).toEqual([false]);
+  pageEvent("online");
+  await screen.findByText(filename);
+  expect(screen.queryByText("Attachment transfer in progress.")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(saved).toHaveBeenCalledTimes(1);
+});
+
+test("another person's file that arrives while the page is masked is dropped, and the page says so", async () => {
+  const { saved, create, answer } = heldDownload();
+  const { list } = await setup();
+  list.mockResolvedValue(listed());
+  await download();
+  await screen.findByText("Attachment transfer in progress.");
+  pageEvent("offline");
+  await answer({ "ClaimGrind-Requester": "a0000000-0000-4000-8000-000000000042" });
+  expect(create).not.toHaveBeenCalled();
+  pageEvent("online");
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(rowMenu()).toBeEnabled();
+  expect(saved).not.toHaveBeenCalled();
+});
+
+test.each(["cancel", "refusal", "erasure", "another person", "leaving the case"] as const)(
+  "%s ends a download, and nothing is saved",
+  async (cause) => {
+    const { saved, create, answer, signals } = heldDownload();
+    const { cache, list, changeOwner, leave } = await setup();
+    list.mockResolvedValue(listed());
+    await download();
+    await screen.findByText("Attachment transfer in progress.");
+    switch (cause) {
+      case "cancel":
+        await userEvent.setup().click(screen.getByRole("button", { name: "Cancel transfer" }));
+        expect(rowMenu()).toHaveFocus();
+        break;
+      case "refusal":
+        act(() => {
+          cache.observeOperationRefusal();
+        });
+        break;
+      case "erasure":
+        act(() => {
+          cache.observeAttachmentErasure(selected.caseId);
+        });
+        break;
+      case "another person":
+        changeOwner();
+        break;
+      case "leaving the case":
+        leave();
+        break;
+    }
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true]);
+    await answer();
+    expect(create).not.toHaveBeenCalled();
+    expect(saved).not.toHaveBeenCalled();
+    if (cause === "refusal") {
+      expect(await screen.findByRole("alert")).toBeVisible();
+      expect(rowMenu()).toBeEnabled();
+    }
+  },
+);
+
+test("a chosen file that was read during a mask reaches its form once the case is back", async () => {
+  vi.stubGlobal("crypto", { subtle: { digest: abcHash } });
+  const add = operationAffordance("attachment.add", { kind: "ATTACHMENT", target: selected });
+  const { added, list, checkCase } = await setup([add]);
+  list.mockResolvedValue({
+    ...listed(),
+    value: humanReadReply("case.attachments", { ...admitted, actions: [add] }),
+  });
+  const read = Promise.withResolvers<ArrayBuffer>();
+  const file = new File(["abc"], "chosen.txt");
+  Object.defineProperty(file, "arrayBuffer", { value: () => read.promise });
+  await userEvent
+    .setup()
+    .upload(document.querySelector<HTMLInputElement>("input[type=file]")!, file);
+  pageEvent("offline");
+  await act(async () => {
+    read.resolve(Uint8Array.of(97, 98, 99).buffer);
+    await read.promise;
+  });
+  checkCase(true);
+  pageEvent("online");
+  await screen.findByText(filename);
+  expect(added).not.toHaveBeenCalled();
+  checkCase(false);
+  await waitFor(() => {
+    expect(added).toHaveBeenCalledTimes(1);
+  });
+  expect(added.mock.calls[0]?.[1]).toMatchObject({ file: { name: "chosen.txt" } });
 });
 
 test("revalidates the case once and masks private facts after the attachment list rejects the session", async () => {

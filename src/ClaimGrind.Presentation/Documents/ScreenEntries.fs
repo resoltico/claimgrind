@@ -285,6 +285,26 @@ module ScreenEntries =
     let withEmpty messageId (region: Region) =
         { region with EmptyId = Some messageId }
 
+    let withListChange changed (screen: Screen) =
+        if changed then
+            let notice =
+                region
+                    RegionRole.Notice
+                    None
+                    (RegionContent.Notice
+                        [
+                            {
+                                MessageId = "notice.listChanged"
+                                Reason = None
+                                Arguments = Map.empty
+                                Tone = NoticeTone.Info
+                            }
+                        ])
+
+            Screen.withRegions (screen.Regions @ [ notice ]) screen
+        else
+            screen
+
     let withCount subject count (region: Region) =
         { region with
             Count =

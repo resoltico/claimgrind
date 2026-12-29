@@ -70,15 +70,14 @@ const root = {
 it("uses the current work revision separately from the case fact revision", async () => {
   mockEndpoint("case.get").mockResolvedValue(succeeded(caseValue()));
   const reminder = mockEndpoint("reminder.get");
-  const reads = new Map<string, AbortController>();
-  const result = await readConflict(
+  const { answer: result } = await readConflict(
     effectFor({
       ...root,
       task: "work.update",
       binding: { kind: "WORK", target: root.target, expectedRevision: 1 },
       inputs: { "field:handlingSummary": "Retained summary" },
     }),
-    reads,
+    new AbortController().signal,
   );
   expect(result.type).toBe("CONFLICT_OBSERVED");
   if (result.type !== "CONFLICT_OBSERVED") {
@@ -87,7 +86,6 @@ it("uses the current work revision separately from the case fact revision", asyn
   expect(result.value.revision).toBe(7);
   expect(result.value.current.subject.revision).toBe(100);
   expect(reminder).not.toHaveBeenCalled();
-  expect(reads.size).toBe(0);
 });
 it("reads the selected reminder revision and comparison values from the exact disclosure", async () => {
   const parent = mockEndpoint("case.get").mockResolvedValue(succeeded(caseValue()));
@@ -117,7 +115,7 @@ it("reads the selected reminder revision and comparison values from the exact di
       nextCursor: null,
     }),
   );
-  const result = await readConflict(
+  const { answer: result } = await readConflict(
     effectFor({
       ...root,
       task: "reminder.update",
@@ -129,7 +127,7 @@ it("reads the selected reminder revision and comparison values from the exact di
       },
       inputs: { "input:reminderAction": "Retained action", "input:reminderDueDate": "2026-11-06" },
     }),
-    new Map(),
+    new AbortController().signal,
   );
   expect(result.type).toBe("CONFLICT_OBSERVED");
   if (result.type !== "CONFLICT_OBSERVED") {
@@ -156,7 +154,7 @@ it("retains an erased current-case status without inventing editable facts or a 
     }),
   );
   const get = mockEndpoint("reminder.get");
-  const result = await readConflict(
+  const { answer: result } = await readConflict(
     effectFor({
       ...root,
       task: "reminder.cancel",
@@ -168,7 +166,7 @@ it("retains an erased current-case status without inventing editable facts or a 
       },
       inputs: {},
     }),
-    new Map(),
+    new AbortController().signal,
   );
   expect(result.type).toBe("CONFLICT_OBSERVED");
   if (result.type !== "CONFLICT_OBSERVED") {
@@ -188,7 +186,7 @@ it("rejects a different returned case without reading the reminder", async () =>
     }),
   );
   const reminder = mockEndpoint("reminder.get");
-  const result = await readConflict(
+  const { answer: result } = await readConflict(
     effectFor({
       ...root,
       task: "reminder.cancel",
@@ -200,7 +198,7 @@ it("rejects a different returned case without reading the reminder", async () =>
       },
       inputs: {},
     }),
-    new Map(),
+    new AbortController().signal,
   );
   expect(result.type).toBe("CONFLICT_READ_FAILED");
   expect(reminder).not.toHaveBeenCalled();

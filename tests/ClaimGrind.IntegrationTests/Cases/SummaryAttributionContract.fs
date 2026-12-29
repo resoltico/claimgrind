@@ -44,7 +44,7 @@ let internal lifecycle fixture =
                             }
                         ))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         accepted registered |> ignore
@@ -67,7 +67,7 @@ let internal lifecycle fixture =
         let editor = { owner with Principal = other }
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request
                     (fixture)
@@ -84,7 +84,7 @@ let internal lifecycle fixture =
         let target = CaseSelector.Id parent
 
         let change actor number revision responsible summary =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 actor
                 ((ClaimGrind.TestSupport.Submissions.createRaw)
                     "work.update"
@@ -207,7 +207,7 @@ let internal lifecycle fixture =
                         "people.eraseProfile"
                         (Map.empty)
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople erasedProfile
@@ -219,7 +219,7 @@ let internal lifecycle fixture =
             "Summary attribution uses current profile erasure"
 
         let! erasedCase =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (((request (fixture) (88011) ("SUMMARY-AUTHOR") (1L) "case.erase" (Map.empty))))
                 token

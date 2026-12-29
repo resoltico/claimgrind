@@ -14,6 +14,21 @@
     "source": "dfb0a6878428",
     "machineMade": true
   },
+  "cli.approvalSignIn": {
+    "text": "이 변경에는 승인이 필요합니다. 바로 이 요청만 승인하려면 브라우저에서 다시 로그인하세요: {request}",
+    "source": "0dacd8bb4874",
+    "machineMade": true
+  },
+  "cli.readApprovalSignIn": {
+    "text": "이 내용을 읽으려면 사용자의 승인이 필요합니다. 브라우저에서 다시 로그인하여 바로 이 요청을 승인하세요: {request}",
+    "source": "c0e4c3ea0983",
+    "machineMade": true
+  },
+  "cli.approvalOutsideBatch": {
+    "text": "이 요청에는 승인이 필요하지만 일괄 처리에서는 승인을 요청할 수 없습니다. 따로 보내세요: {command}",
+    "source": "5ae2c82ecf00",
+    "machineMade": true
+  },
   "cli.callbackAccepted": {
     "text": "로그인했습니다. 이 탭을 닫고 터미널로 돌아가세요.",
     "source": "1fccb6eb38a8",
@@ -77,6 +92,16 @@
   "cli.configuration.privateInputRefused": {
     "text": "ClaimGrind에서 {setting}의 파일을 비공개 입력 파일로 읽지 못했습니다.",
     "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind에서 {setting}의 CA 인증서 파일을 읽지 못했습니다.",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "{setting}의 CA 인증서 파일에 다른 사람도 쓸 수 있습니다. 파일 그룹과 그 외 모든 사용자의 쓰기 권한을 제거하십시오.",
+    "source": "f63f364de90b",
     "machineMade": true
   },
   "cli.configuration.trustRootInvalid": {
@@ -335,8 +360,8 @@
     "machineMade": true
   },
   "cli.help.liveTraversal": {
-    "text": "텍스트 및 JSON 페이지는 접근 권한을 다시 확인하므로 첫 페이지부터 다시 시작해야 할 수 있습니다. --consistent-snapshot 옵션이 제공되는 경우 이 옵션으로 등록부 상태가 동일하도록 요구할 수 있습니다.\nCSV는 전용 페이지 이동 커서를 검사하며 --consistent-snapshot과 함께 사용할 수 없습니다. --all --format csv에서 후속 페이지가 거부되면 stdout에 기록된 바이트는 그대로 남고 내보내기가 완료되지 않았다는 메시지와 함께 종료됩니다.",
-    "source": "446bd2885523",
+    "text": "텍스트 및 JSON 페이지는 접근 권한을 다시 확인합니다. 첫 페이지 이후 목록이 변경되면 거기서 끝나며 처음부터 다시 시작해야 합니다. --traversal KEEP_POSITION 옵션이 제공되는 경우 같은 위치에서 계속하고 목록이 변경되었음을 알립니다.\nCSV는 전용 페이지 이동 커서를 검사하며 --traversal과 함께 사용할 수 없습니다. --all --format csv에서 후속 페이지가 거부되면 stdout에 기록된 바이트는 그대로 남고 내보내기가 완료되지 않았다는 메시지와 함께 종료됩니다.",
+    "source": "d8bc50120168",
     "machineMade": true
   },
   "cli.help.recovery": {

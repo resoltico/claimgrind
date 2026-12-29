@@ -20,6 +20,7 @@ const preparedHook = async () => {
         kind: "people.register",
         affordance: operationAffordance("people.register", { kind: "PEOPLE", expectedRevision: 0 }),
         current: null,
+        observedCase: null,
         credential,
         onLockChange: vi.fn(),
       }),
@@ -81,7 +82,6 @@ it("keeps a superseded session attempt pending then settles failure without publ
   const completion = pending<Awaited<ReturnType<typeof service.execute>>>();
   vi.spyOn(service, "execute").mockReturnValue(completion.promise);
   const view = await preparedHook();
-  const { prepared } = view.result.current;
   let task = Promise.resolve();
   act(() => {
     task = view.result.current.execute();
@@ -89,6 +89,7 @@ it("keeps a superseded session attempt pending then settles failure without publ
   await waitFor(() => {
     expect(vi.mocked(service.execute)).toHaveBeenCalledOnce();
   });
+  const { prepared } = view.result.current;
   view.rerender({
     credential: "second",
   });
@@ -264,13 +265,13 @@ it("requires warned discard while unresolved and refuses discard during dispatch
   const completion = pending<Awaited<ReturnType<typeof service.execute>>>();
   vi.spyOn(service, "execute").mockReturnValue(completion.promise);
   const view = await preparedHook();
-  const { prepared } = view.result.current;
   let task = Promise.resolve();
   act(() => {
     task = view.result.current.execute();
     view.result.current.discard(true);
   });
-  expect(view.result.current.prepared).toBe(prepared);
+  const { prepared } = view.result.current;
+  expect(prepared).not.toBeNull();
   await act(async () => {
     completion.finish({
       kind: "deliveryFailure",

@@ -59,11 +59,11 @@ let private assertUnavailable port =
 let tests =
     testCase name (fun () ->
         if Environment.GetEnvironmentVariable childMarker = "1" then
-            use reservation = FixtureFiles.port ()
+            use reservation = FixturePorts.port ()
             Expect.notEqual reservation.Number 10080 "Chromium can navigate to the origin"
         else
             let port =
-                use reservation = FixtureFiles.port ()
+                use reservation = FixturePorts.port ()
                 let port = reservation.Number
                 assertUnavailable port
 

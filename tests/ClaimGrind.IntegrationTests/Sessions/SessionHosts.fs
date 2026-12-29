@@ -93,10 +93,15 @@ type private RecordingStore(inner: ISessionStore) =
                 return changes
             }
 
-        member _.Retrieve(key, token) = inner.Retrieve(key, token)
+        member _.Retrieve(key, idleFor, token) = inner.Retrieve(key, idleFor, token)
 
         member _.Renew(key, principal, protect, validate, token) =
             inner.Renew(key, principal, protect, validate, token)
+
+        member _.EndFromProvider(signOut, token) =
+
+            inner.EndFromProvider(signOut, token)
+
 
         member _.Remove(key, reason, token) = inner.Remove(key, reason, token)
 
@@ -110,8 +115,10 @@ let host directory (database: PostgresFixture.Database) extraRoutes =
             (SessionKeys.admit directory)
             (KeyRingSeal(database.Cipher.SealKeyRing, database.Cipher.OpenKeyRing))
             (Uri "https://issuer.example/")
+            ClaimGrind.TestSupport.SyntheticMethod.accepted
             (TimeSpan.FromMinutes 30.)
             (RecordingStore(SessionStore(database.RuntimeSource, database.Installation)))
+            SessionResults.providerSessionTag
             builder.Services
 
         AuthMiddleware.configure
@@ -122,6 +129,10 @@ let host directory (database: PostgresFixture.Database) extraRoutes =
                 ClientSecret = "synthetic-secret"
                 ApiAudience = "synthetic-api"
                 CliClientId = "synthetic-cli"
+                CliApprovalClientId = "synthetic-cli-approval"
+                WebApprovalClientId = "synthetic-web-approval"
+                WebApprovalClientSecret = "synthetic"
+                AcceptedMethods = ClaimGrind.TestSupport.SyntheticMethod.accepted
                 ServiceClientIds = Set.singleton "service"
             }
             (TimeSpan.FromHours 8.)

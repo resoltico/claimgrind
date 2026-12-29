@@ -259,6 +259,7 @@ distribution() {
 }
 
 frontend() {
+  node --test eng/test_identity_realm.mjs
   prepare_frontend_catalogs
   npm --prefix web run format:check
   npm --prefix web run lint

@@ -57,7 +57,7 @@ let internal erasureReadback fixture (actor: ServiceContext) =
         | _ -> failtest "Other case changed"
 
         let! replay =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (fixture)
@@ -78,7 +78,7 @@ let internal erasureReadback fixture (actor: ServiceContext) =
         let oldReference = issuedCaseReference fixture "CONTRACT-001"
 
         let! reopen =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (fixture)
@@ -116,7 +116,7 @@ let internal caseErasure fixture =
 
         for n, reference in [ 10, "CONTRACT-001"; 11, "CONTRACT-002" ] do
             let! opened =
-                (Service.executeSubmission
+                (ApprovedService.executeSubmission
                     actor
                     (((request
                         (fixture)
@@ -133,7 +133,8 @@ let internal caseErasure fixture =
 
         let erase = request (fixture) (12) ("CONTRACT-001") (1L) "case.erase" (Map.empty)
 
-        let! result = (Service.executeSubmission actor ((erase)) (CancellationToken.None))
+        let! result =
+            (ApprovedService.executeSubmission actor ((erase)) (CancellationToken.None))
 
         Expect.equal
             (accepted result |> caseReceipt).Snapshot
@@ -149,7 +150,7 @@ let internal caseVisibility fixture =
 
         for n, reference in [ 10, "C"; 11, "A"; 12, "B" ] do
             let! result =
-                (Service.executeSubmission
+                (ApprovedService.executeSubmission
                     actor
                     (((request
                         (fixture)
@@ -210,7 +211,7 @@ let internal foldedOrdering fixture =
 
         for n, reference in [ 20, "Ref-b"; 21, "ref-A"; 22, "REF-C" ] do
             let! result =
-                (Service.executeSubmission
+                (ApprovedService.executeSubmission
                     actor
                     (((request
                         (fixture)

@@ -46,28 +46,30 @@ let private report (diagnostics: TextWriter) state =
 
 type private CompletionPolicy = { Required: bool; Successful: bool }
 
-let private complete budget timer diagnostics progress (policy: CompletionPolicy) =
-    let required = policy.Required
-    let successful = policy.Successful
+let private completeBrowser budget timer diagnostics (policy: CompletionPolicy) launched path =
+    let state =
+        if launched then
+            awaitReceipt budget timer path
+        else
+            "not-launched"
 
-    match progress with
-    | None -> ()
-    | Some path ->
-        let launched = File.Exists path
+    let accepted = state = "closed" || (state = "not-started" && not policy.Successful)
 
-        let state =
-            if launched then
-                awaitReceipt budget timer path
-            else
-                "not-launched"
+    if not accepted && (launched || policy.Successful) then
+        report diagnostics state
 
-        let accepted = state = "closed" || (state = "not-started" && not successful)
+        if policy.Required then
+            invalidOp "The synthetic CLI browser did not complete its owned cleanup."
 
-        if not accepted && (launched || successful) then
-            report diagnostics state
+let private complete budget timer diagnostics progress policy =
+    progress
+    |> Option.iter (fun path ->
+        completeBrowser budget timer diagnostics policy (File.Exists path) path
+        // Only a command that needs an approval opens this second browser.
+        let approval = path + ".approval"
 
-            if required then
-                invalidOp "The synthetic CLI browser did not complete its owned cleanup."
+        if File.Exists approval then
+            completeBrowser budget timer diagnostics policy true approval)
 
 let private secondary budget timer diagnostics progress =
     try

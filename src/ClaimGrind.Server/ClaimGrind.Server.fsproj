@@ -23,7 +23,9 @@
     <Compile Include="Composition/RuntimeLeases.fs" />
     <Compile Include="Composition/Runtime.fs" />
     <Compile Include="MasterKeyFile.fs" />
+    <Compile Include="AcceptedMethods.fs" />
     <Compile Include="StartupDiagnostics.fs" />
+    <Compile Include="BoundedLog.fs" />
     <Compile Include="StorageFailureLog.fs" />
     <Compile Include="SecurityEventLog.fs" />
     <Compile Include="WriterSocket.fs" />
@@ -40,6 +42,7 @@
     <Compile Include="DigestSmtp.fs" />
     <Compile Include="Configuration.fs" />
     <Compile Include="IssuerMetadata.fs" />
+    <Compile Include="SignOutToken.fs" />
     <Compile Include="HttpBody.fs" />
     <Compile Include="Headers.fs" />
     <Compile Include="PublicAssets.fs" />
@@ -47,6 +50,7 @@
     <Compile Include="GateFailure.fs" />
     <Compile Include="RequestTarget.fs" />
     <Compile Include="RequestLog.fs" />
+    <Compile Include="BrowserApproval.fs" />
     <Compile Include="AuthMiddleware.fs" />
     <Compile Include="NativeCatalog.fs" />
     <Compile Include="RequestGate.fs" />
@@ -57,6 +61,7 @@
     <Compile Include="WriterTransport.fs" />
     <Compile Include="RateLimits.fs" />
     <Compile Include="ApiRoutes.fs" />
+    <Compile Include="ProviderSignOut.fs" />
     <Compile Include="CsvExport.fs" />
     <Compile Include="ExportRoutes.fs" />
     <Compile Include="AttachmentRoutes.fs" />

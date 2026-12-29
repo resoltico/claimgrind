@@ -9,6 +9,7 @@
     <Compile Include="BuildIdentity.fsi" />
     <Compile Include="BuildIdentity.fs" />
     <Compile Include="Api/Representation.fs" />
+    <Compile Include="Api/SessionActivity.fs" />
     <Compile Include="Catalog/EndpointInputs.fs" />
     <Compile Include="Vocabulary/TaskVocabulary.fs" />
     <Compile Include="Api/Operations.fs" />
@@ -54,6 +55,7 @@
     <Compile Include="Codecs/CaseTotalsCodecs.fs" />
     <Compile Include="Codecs/ReceiptCodecs.fs" />
     <Compile Include="Codecs/WorkReadCodecs.fs" />
+    <Compile Include="Codecs/ApprovalCodecs.fs" />
     <Compile Include="Codecs/ReplyCodecs.fs" />
     <Compile Include="Codecs/OperationLookupCodecs.fs" />
     <Compile Include="Codecs/HumanOperationCodecs.fs" />

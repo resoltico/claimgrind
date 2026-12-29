@@ -78,9 +78,9 @@ let private integration (database: PostgresFixture.Database) =
                             ]
                     ])
 
-        let! first = Service.executeSubmission owner opening token
+        let! first = ApprovedService.executeSubmission owner opening token
         accepted first |> ignore
-        let! repeated = Service.executeSubmission owner opening token
+        let! repeated = ApprovedService.executeSubmission owner opening token
 
         Expect.isTrue
             (match repeated.Outcome with
@@ -100,7 +100,7 @@ let private integration (database: PostgresFixture.Database) =
         let party = List.head subject.Parties
 
         let execute operation task revision values =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (Submissions.createRaw
                     task
@@ -176,7 +176,7 @@ let private integration (database: PostgresFixture.Database) =
         | other -> failtestf "Expected stale party review: %A" other
 
         let! staleWrite =
-            Service.executeSubmission owner (revisedParty "party.remove" 685 1L) token
+            ApprovedService.executeSubmission owner (revisedParty "party.remove" 685 1L) token
 
         match staleWrite.Outcome with
         | ExecuteResult.Rejected refusal -> checkStale refusal
@@ -209,7 +209,7 @@ let private integration (database: PostgresFixture.Database) =
 
         let query =
             {
-                ConsistentSnapshot = None
+                Traversal = None
                 CaseListRequest.Filter =
                     { CaseListFilter.empty with
                         Text = Some "20000000"
@@ -252,13 +252,13 @@ let private integration (database: PostgresFixture.Database) =
                 fields
 
         let changePayment operation task selection inputs =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (Submissions.createRaw task (id fixture operation) selection inputs)
                 token
 
         let! otherOpened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request fixture 679 "PARTY-OTHER" 0L "case.open" Map.empty)
                 token
@@ -419,7 +419,7 @@ let private integration (database: PostgresFixture.Database) =
                 ))
                 Map.empty
 
-        let! erased = Service.executeSubmission owner erase token
+        let! erased = ApprovedService.executeSubmission owner erase token
         accepted erased |> ignore
         let! afterErasure = Service.list owner retainedQuery token
         Expect.isEmpty (read afterErasure).Items "Case erasure clears the current search hit"
@@ -479,7 +479,7 @@ let private openingContentBoundary (database: PostgresFixture.Database) =
                 (Outcome.Rejected refusal)
                 "Preview identifies the combined opening-content limit"
 
-            let! attemptedExecute = Service.executeSubmission owner tooLarge token
+            let! attemptedExecute = ApprovedService.executeSubmission owner tooLarge token
 
             Expect.equal
                 attemptedExecute.Outcome
@@ -516,7 +516,7 @@ let private openingContentBoundary (database: PostgresFixture.Database) =
             | Outcome.Succeeded(Previewed.Reviewed _) -> ()
             | other -> failtestf "The smaller opening must be reviewable: %A" other
 
-            let! written = Service.executeSubmission owner fits token
+            let! written = ApprovedService.executeSubmission owner fits token
             accepted written |> ignore
             let! completed = Service.get owner { Target = target } token
             let parties = (read completed).Parties

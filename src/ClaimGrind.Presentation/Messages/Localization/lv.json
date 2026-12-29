@@ -49,9 +49,19 @@
     "source": "bbb46788e17a",
     "machineMade": true
   },
+  "task.people.endAccess.label": {
+    "text": "Izbeigt pašreizējo piekļuvi",
+    "source": "c6d30bd2af58",
+    "machineMade": true
+  },
   "task.people.recoverOwner.meaning": {
     "text": "Atjaunojiet kontsi instalācijas īpašnieka piekļuvi vai reģistrējiet jaunu īpašnieku.",
     "source": "ba92124f89ac",
+    "machineMade": true
+  },
+  "task.people.endAccess.meaning": {
+    "text": "Izbeidziet visas šī konta pašreizējās pierakstīšanās. Tā lomas un tas, vai konts ir iespējots, nemainās.",
+    "source": "6279f1ab230f",
     "machineMade": true
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -62,6 +72,16 @@
   "diagnostic.NO_CHANGES": {
     "text": "Mainiet vismaz vienu vērtību.",
     "source": "819e0906065e",
+    "machineMade": true
+  },
+  "notice.approvalNeeded": {
+    "text": "Šīm izmaiņām ir vajadzīgs jūsu apstiprinājums: jūs pierakstāties vēlreiz, lai apstiprinātu tieši šo pieprasījumu.",
+    "source": "15ff84d34f97",
+    "machineMade": true
+  },
+  "notice.readApprovalNeeded": {
+    "text": "Lai to lasītu, ir vajadzīgs jūsu apstiprinājums: jūs pierakstāties vēlreiz, lai to apstiprinātu, un pēc tam kādu laiku varat turpināt lasīt.",
+    "source": "8841bac35cba",
     "machineMade": true
   },
   "notice.changesOwnSignInIdentity": {
@@ -607,6 +627,11 @@
   "diagnostic.REGISTER_MAINTENANCE": {
     "text": "Izmaiņas ir apturētas apkopes dēļ. Joprojām varat skatīt lietas un pārbaudīt iepriekšējās izmaiņas.",
     "source": "432576d29a33",
+    "machineMade": true
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "Pierakstieties vēlreiz, lai apstiprinātu šo pieprasījumu. Apstiprinājums attiecas tikai uz tieši to pieprasījumu, kuram tas dots, un ir derīgs tikai dažas minūtes.",
+    "source": "e676bac9bf59",
     "machineMade": true
   },
   "diagnostic.REMINDER_ID_REQUIRED": {
@@ -3774,6 +3799,11 @@
     "source": "78dafa13c3bd",
     "machineMade": true
   },
+  "label.actionNotCurrentlyOffered": {
+    "text": "Šī darbība pašlaik nav pieejama.",
+    "source": "793484a81b6a",
+    "machineMade": true
+  },
   "task.case.correctPayment.label": {
     "text": "Labot maksājuma ierakstu",
     "source": "22b058e234e0",
@@ -5824,6 +5854,16 @@
     "source": "6eaa28ff9e2f",
     "machineMade": true
   },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "Nepieciešams otrais faktors",
+    "source": "fac9928873cc",
+    "machineMade": true
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "Izrakstieties un pēc tam pierakstieties ar piekļuves atslēgu, autentifikācijas lietotni vai citu otro faktoru, ko ClaimGrind pieņem. Ja tikko tādu iestatījāt, pierakstieties vēlreiz ar to. Ja jums tāda nav, vaicājiet administratoram.",
+    "source": "c7f6ceb321c8",
+    "machineMade": true
+  },
   "requesterState.ACCESS_PENDING.label": {
     "text": "Piekļuve pieprasīta",
     "source": "119387f35ffc",
@@ -5904,14 +5944,29 @@
     "source": "c7f09f79feec",
     "machineMade": true
   },
-  "input.consistentSnapshot.label": {
-    "text": "Saglabāt to pašu reģistra stāvokli",
-    "source": "1eee71db4a0b",
+  "input.traversal.label": {
+    "text": "Kad saraksts mainās",
+    "source": "c06247305c98",
     "machineMade": true
   },
-  "input.consistentSnapshot.rule": {
-    "text": "Ja reģistrs ielādes laikā tiek mainīts, sāciet no pirmās lapas.",
-    "source": "6a6641f6f2ee",
+  "input.traversal.rule": {
+    "text": "Izvēlieties, ko dara nākamā lapa, ja saraksts kopš pirmās lapas ir mainījies. Ja nav norādīts, lapas beidzas un jāsāk no jauna.",
+    "source": "b288ea1dca98",
+    "machineMade": true
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "Sākt vēlreiz no pirmās lapas",
+    "source": "7e234e2758e7",
+    "machineMade": true
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "Turpināt no tās pašas vietas",
+    "source": "a680bdae28ff",
+    "machineMade": true
+  },
+  "notice.listChanged": {
+    "text": "Šis saraksts ir mainījies.",
+    "source": "7f5646f2bf06",
     "machineMade": true
   },
   "label.review.exactInstruction": {
@@ -6462,6 +6517,11 @@
   "task.people.recoverOwner.activity": {
     "text": "Atjaunota īpašnieka piekļuve",
     "source": "cc159abcf58d",
+    "machineMade": true
+  },
+  "task.people.endAccess.activity": {
+    "text": "Izbeigtas konta iepriekšējās pierakstīšanās",
+    "source": "881149ecbe99",
     "machineMade": true
   },
   "label.accountName": {

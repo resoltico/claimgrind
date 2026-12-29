@@ -1,25 +1,27 @@
-import { observeSessionLoss } from "./sessionLoss";
-import type { apiEndpoints } from "../api/service";
+import { forgetSessionEnd } from "./sessionEnd";
+import { observeSessionDoubt, observeSessionLoss } from "./sessionLoss";
+import { useSessionEnd, type SessionCheck } from "./useSessionEnd";
 import {
+  apiEndpoints,
   type ApiResult,
-  resultNotice,
+  readerNotice,
   type SessionSnapshot,
   service,
   type ServiceResponse,
 } from "../api/service";
 import { consumerContractIdentity } from "@contracts/client";
-import { localNotice, type Notice } from "../protocol/notices";
+import { localNotice, type OpenNotice } from "../protocol/notices";
 import { markSignedOut, resetSignIn } from "../routing/signInAttempt";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 export type SessionState =
   | { kind: "loading"; epoch: number }
-  | { kind: "anonymous"; token: string | null; message: Notice | null; epoch: number }
+  | { kind: "anonymous"; token: string | null; message: OpenNotice | null; epoch: number }
   | { kind: "authenticated"; token: string; epoch: number }
-  | { kind: "failure"; message: Notice; epoch: number }
+  | { kind: "failure"; message: OpenNotice; epoch: number }
   | { kind: "ended"; epoch: number }
-  | { kind: "signingOut"; message: Notice | null; epoch: number };
+  | { kind: "signingOut"; message: OpenNotice | null; epoch: number };
 
 type SessionResponse = ServiceResponse<typeof apiEndpoints.session>;
 
@@ -30,7 +32,7 @@ const completedLogout = (result: ApiResult<LogoutResponse>) =>
     ? result.value.outcome.data
     : null;
 
-const logoutNotice = (data: NonNullable<ReturnType<typeof completedLogout>>): Notice | null =>
+const logoutNotice = (data: NonNullable<ReturnType<typeof completedLogout>>): OpenNotice | null =>
   data.kind === "LOCAL_ONLY" && data.reason !== "NO_PROVIDER_SESSION"
     ? { kind: "diagnostic", diagnostic: { code: data.reason, phase: "NOT_STARTED" } }
     : null;
@@ -46,7 +48,7 @@ const snapshot = (result: ApiResult<SessionResponse>): SessionSnapshot | null =>
 
 const stateFor = (
   value: SessionSnapshot | null,
-  failed: Notice | null,
+  failed: OpenNotice | null,
   epoch: number,
 ): SessionState => {
   if (failed !== null || value === null) {
@@ -58,7 +60,7 @@ const stateFor = (
   if (!value.authenticated) {
     return { kind: "anonymous", token: value.antiforgeryToken, message: null, epoch };
   }
-  return value.antiforgeryToken === null
+  return value.antiforgeryToken === null || value.sessionName === null
     ? {
         kind: "failure",
         message: localNotice("missingCsrf"),
@@ -94,15 +96,12 @@ const storeLogoutPending = (pending: boolean): void => {
   }
 };
 
-const unconfirmedLogout: Notice = {
+const unconfirmedLogout: OpenNotice = {
   kind: "diagnostic",
   diagnostic: { code: "LOGOUT_UNCONFIRMED", phase: null },
 };
 
-export const useSession = (
-  clearDraft?: () => void,
-  suspendDraft?: (epoch: number, refusedOperation?: string) => void,
-) => {
+export const useSession = (clearDraft?: () => void, suspendDraft?: (epoch: number) => void) => {
   const [state, setState] = useState<SessionState>({ kind: "loading", epoch: 0 });
   const epoch = useRef(0);
   const requestSerial = useRef(0);
@@ -111,6 +110,26 @@ export const useSession = (
   const logoutPending = useRef(storedLogoutPending());
   const logoutToken = useRef<string | null>(null);
   const ended = useRef(false);
+  const checking = useRef<Promise<SessionCheck> | null>(null);
+  /** The session this page works in. The browser may meanwhile hold another. */
+  const named = useRef<string | null>(null);
+  /** The epoch whose credential was refused, until a question to the server covers it. */
+  const doubted = useRef<number | null>(null);
+
+  /** Text belongs to the session it was typed in, so another one first puts it away. */
+  const adopt = useCallback(
+    (value: SessionSnapshot | null) => {
+      const name = value?.sessionName ?? null;
+      if (name === null) {
+        return;
+      }
+      if (named.current !== null && named.current !== name && !ended.current) {
+        suspendDraft?.(epoch.current);
+      }
+      named.current = name;
+    },
+    [suspendDraft],
+  );
 
   const refresh = useCallback(async (): Promise<void> => {
     if (signingOut.current) {
@@ -125,7 +144,12 @@ export const useSession = (
       return;
     }
     const value = snapshot(result);
-    const next = stateFor(value, value === null ? resultNotice(result) : null, nextEpoch(epoch));
+    adopt(value);
+    const next = stateFor(
+      value,
+      value === null ? readerNotice(apiEndpoints.session, result) : null,
+      nextEpoch(epoch),
+    );
     if (logoutPending.current && next.kind === "authenticated") {
       logoutToken.current = next.token;
       setState({ kind: "signingOut", message: unconfirmedLogout, epoch: next.epoch });
@@ -146,7 +170,7 @@ export const useSession = (
         resetSignIn();
       }
     }
-  }, []);
+  }, [adopt]);
 
   useEffect(() => {
     void refresh();
@@ -156,21 +180,89 @@ export const useSession = (
     };
   }, [refresh]);
 
+  const endSession = useCallback(
+    (endedEpoch: number) => {
+      if (signingOut.current || ended.current) {
+        return;
+      }
+      ended.current = true;
+      forgetSessionEnd();
+      suspendDraft?.(endedEpoch);
+      requestSerial.current += 1;
+      read.current?.abort();
+      setState({ kind: "ended", epoch: nextEpoch(epoch) });
+    },
+    [suspendDraft],
+  );
+
   useEffect(() => {
     if (state.kind !== "authenticated") {
       return;
     }
-    return observeSessionLoss((credential, refusedOperation) => {
-      if (credential !== state.token || signingOut.current || ended.current) {
-        return;
+    return observeSessionLoss((credential) => {
+      if (credential === state.token) {
+        endSession(state.epoch);
       }
-      ended.current = true;
-      suspendDraft?.(state.epoch, refusedOperation);
-      requestSerial.current += 1;
-      read.current?.abort();
-      setState({ kind: "ended", epoch: nextEpoch(epoch) });
     });
-  }, [state, suspendDraft]);
+  }, [state, endSession]);
+
+  const lapse = () => {
+    if (state.kind === "authenticated") {
+      endSession(state.epoch);
+    }
+  };
+  /**
+   * Asks whether this page's session still lives, and leaves the page as it is if so. A session
+   * that another tab replaced has ended here like any other. The page then goes on in the new one.
+   */
+  const confirm = (): Promise<SessionCheck> => {
+    if (checking.current !== null) {
+      return checking.current;
+    }
+    const askedAt = epoch.current;
+    doubted.current = null;
+    checking.current = service
+      .session()
+      .then((result): SessionCheck => {
+        const value = snapshot(result);
+        if (value === null) {
+          return "UNKNOWN";
+        }
+        if (value.authenticated && value.sessionName === named.current) {
+          return "OPEN";
+        }
+        if (epoch.current === askedAt) {
+          endSession(askedAt);
+          if (value.authenticated) {
+            void refresh();
+          }
+        }
+        return "ENDED";
+      })
+      .finally(() => {
+        checking.current = null;
+        // The answer may be older than a refusal that came meanwhile, so that one is asked about too.
+        if (doubted.current === epoch.current) {
+          void confirm();
+        }
+        doubted.current = null;
+      });
+    return checking.current;
+  };
+  const doubt = useEffectEvent((credential: string) => {
+    if (state.kind === "authenticated" && credential === state.token) {
+      doubted.current = state.epoch;
+      void confirm();
+    }
+  });
+  useEffect(
+    () =>
+      observeSessionDoubt((credential) => {
+        doubt(credential);
+      }),
+    [],
+  );
+  const phase = useSessionEnd(state.kind === "authenticated", confirm, lapse);
 
   useEffect(() => {
     if (state.kind !== "ended") {
@@ -182,9 +274,11 @@ export const useSession = (
       }
     };
     window.addEventListener("focus", check);
+    window.addEventListener("online", check);
     document.addEventListener("visibilitychange", check);
     return () => {
       window.removeEventListener("focus", check);
+      window.removeEventListener("online", check);
       document.removeEventListener("visibilitychange", check);
     };
   }, [state.kind, refresh]);
@@ -218,7 +312,10 @@ export const useSession = (
       }
       setState({
         kind: "signingOut",
-        message: result.kind === "deliveryFailure" ? unconfirmedLogout : resultNotice(result),
+        message:
+          result.kind === "deliveryFailure"
+            ? unconfirmedLogout
+            : readerNotice(apiEndpoints.sessionLogout, result),
         epoch: logoutEpoch,
       });
       return;
@@ -243,5 +340,5 @@ export const useSession = (
       void refresh();
     }
   };
-  return { state, logout, refresh, refreshAfterTermination };
+  return { state, logout, refresh, refreshAfterTermination, end: { phase, confirm } };
 };

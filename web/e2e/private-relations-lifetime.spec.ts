@@ -200,17 +200,21 @@ test("peer erasure removes relationship details from an unchanged source on acti
     ) {
       throw new Error("Expected an authorized erasure review.");
     }
-    await applyPeople(steward, {
-      operationId: operationId(),
-      task: "case.erase",
-      binding: {
-        kind: "CASE",
-        target: peer,
-        expectedRevision: reviewed.outcome.data.revision,
-        erasureReviewToken: reviewed.outcome.data.erasureReviewToken,
+    await applyPeople(
+      steward,
+      {
+        operationId: operationId(),
+        task: "case.erase",
+        binding: {
+          kind: "CASE",
+          target: peer,
+          expectedRevision: reviewed.outcome.data.revision,
+          erasureReviewToken: reviewed.outcome.data.erasureReviewToken,
+        },
+        inputs: {},
       },
-      inputs: {},
-    });
+      "synthetic-steward",
+    );
 
     const current = await reactivate(page);
     if (current.outcome.kind !== "SUCCEEDED" || current.outcome.document.subject.kind !== "CASE") {

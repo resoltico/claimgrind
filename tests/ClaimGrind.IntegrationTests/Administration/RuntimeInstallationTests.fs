@@ -206,7 +206,8 @@ let private retarget () =
                 do!
                     refused (fun () ->
                         task {
-                            let! _ = runtime.Sessions.Retrieve(session.Value, token) in return ()
+                            let! _ = runtime.Sessions.Retrieve(session.Value, None, token) in
+                            return ()
                         })
 
                 do!
@@ -284,10 +285,10 @@ let private retarget () =
                             return ()
                         })
 
-                let! retained = correct.Retrieve(session.Value, token)
+                let! retained = correct.Retrieve(session.Value, None, token)
 
                 Expect.equal
-                    (retained.Value |> Option.map _.Payload)
+                    (retained.Value |> Option.map _.Ticket.Payload)
                     (Some [| 1uy |])
                     "No foreign renewal or removal"
 

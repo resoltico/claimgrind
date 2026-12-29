@@ -20,7 +20,7 @@ let private read =
     | other -> failtestf "Expected read: %A" other
 
 let private execute fixture service number reference revision task values =
-    Service.executeSubmission
+    ApprovedService.executeSubmission
         service
         (((request fixture number reference revision task values)))
         token
@@ -107,7 +107,7 @@ let internal crossCurrency fixture =
                 | _ -> false)
             "The same typed currencies reach the human review consequence"
 
-        let! recorded = Service.executeSubmission owner submission token
+        let! recorded = ApprovedService.executeSubmission owner submission token
         accepted recorded |> ignore
 
         let! later =
@@ -290,7 +290,7 @@ let internal lifecycle fixture =
             Service.list
                 owner
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { AfterCursor = None; Limit = 50 }
                     Filter = selected
                 }
@@ -380,7 +380,7 @@ let internal lifecycle fixture =
             Service.list
                 owner
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Page = { AfterCursor = None; Limit = 50 }
                     Filter = selected
                 }

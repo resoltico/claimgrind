@@ -24,6 +24,7 @@ vi.mock("../../src/session/useSession", () => ({
     logout: () => Promise.resolve(),
     refreshAfterTermination: vi.fn(),
     refresh: () => Promise.resolve(),
+    end: { phase: { kind: "OPEN" }, confirm: vi.fn() },
   }),
 }));
 it("the persistent App masks a replaced session's authored registration and permits fresh authoring after discard", async () => {

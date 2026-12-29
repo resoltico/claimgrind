@@ -63,7 +63,7 @@ let private openCaseInCurrency fixture owner number received currency claimed =
         ]
         |> Map.ofList
 
-    Service.executeSubmission
+    ApprovedService.executeSubmission
         owner
         (request fixture number ($"REPORT-{number}") 0L "case.open" values)
         token
@@ -113,7 +113,7 @@ let private monthReporting (database: PostgresFixture.Database) =
             |> Map.ofList
 
         let! recorded =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 owner
                 (request fixture 23 "REPORT-10" 1L "case.recordPayment" values)
                 token
@@ -188,7 +188,7 @@ let private monthReporting (database: PostgresFixture.Database) =
             Service.list
                 owner
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Filter = filters
                     Page = { AfterCursor = None; Limit = 20 }
                 }
@@ -216,7 +216,7 @@ let private monthReporting (database: PostgresFixture.Database) =
             Service.list
                 owner
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     Filter = received
                     Page = { AfterCursor = None; Limit = 20 }
                 }
@@ -251,7 +251,7 @@ let private monthReporting (database: PostgresFixture.Database) =
                 "people.register"
                 (Submissions.profile DomainInputs.actorProfile)
 
-        let! registered = Service.executeSubmission owner registration token
+        let! registered = ApprovedService.executeSubmission owner registration token
         acceptedPeople registered
 
         for ix, target in [ 21, 10; 22, 16 ] do
@@ -372,7 +372,7 @@ let private outcomes (database: PostgresFixture.Database) =
 
         for ix, target, outcome in [ 20, 10, "SETTLED"; 21, 11, "SETTLED"; 22, 12, "DECLINED" ] do
             let! closed =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (request
                         fixture
@@ -623,7 +623,7 @@ let private currencyBoundary (database: PostgresFixture.Database) =
 
         for number in 10..11 do
             let! updated =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (Submissions.createRaw
                         "work.update"
@@ -669,7 +669,7 @@ let private currencyBoundary (database: PostgresFixture.Database) =
                         DisplayName = "Renamed report owner"
                     })
 
-        let! changed = Service.executeSubmission owner rename token
+        let! changed = ApprovedService.executeSubmission owner rename token
         acceptedPeople changed
 
         let! continued =
@@ -871,7 +871,7 @@ let private caseExportWitnessWork (database: PostgresFixture.Database) =
 
         let nextPage after =
             ScopedTraversal.pageByGeneration
-                false
+                ListTraversal.EndOnChange
                 (Some selection)
                 export
                 "qualification-case-export"
@@ -887,7 +887,7 @@ let private caseExportWitnessWork (database: PostgresFixture.Database) =
                 after
 
         let! first = nextPage None
-        let cursor = first |> Result.defaultWith (string >> failtest) |> snd
+        let cursor = first |> Result.defaultWith (string >> failtest) |> _.Next
 
         for _ in 1..10 do
             let! subsequent = nextPage cursor
@@ -934,7 +934,7 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
                 "qualification-envelope"
                 capacity
                 actor
-                None
+                (DateOnly(2026, 3, 8))
                 Ok
                 (fun value -> value)
                 (fun () ->
@@ -947,17 +947,17 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
                 (fun () -> System.Threading.Tasks.Task.FromResult "w")
                 (fun _ _ -> System.Threading.Tasks.Task.FromResult(String('a', length)))
                 false
-                false
+                ListTraversal.EndOnChange
                 None
                 Some
                 None
 
         // Independent byte calculation: 24,576 total bytes encode to 32,768 base64url
-        // characters. The authenticated header uses 76 bytes and the traversal metadata 44.
-        let! result = emit 24456
+        // characters. The authenticated header uses 76 bytes and the traversal metadata 54.
+        let! result = emit 24446
 
         let continuation =
-            result |> Result.defaultWith (string >> failtest) |> snd |> Option.get
+            result |> Result.defaultWith (string >> failtest) |> _.Next |> Option.get
 
         Expect.equal
             continuation.Length
@@ -965,7 +965,12 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
             "The actual encrypted continuation reaches the published outer limit"
 
         let request cursor =
-            Api.peopleRequests.Input.Write { AfterCursor = Some cursor; Limit = 1 }
+            Api.peopleRequests.Input.Write
+                {
+                    AfterCursor = Some cursor
+                    Limit = 1
+                    Traversal = None
+                }
 
         Expect.isOk
             (Api.peopleRequests.Input.Read "$" (request continuation))
@@ -976,6 +981,7 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
                 Basis = ServiceContext.basis (core database.Fixture database.Fixture.Owner) stamp
                 Items = []
                 NextCursor = Some continuation
+                ListChanged = false
             }
 
         let admit (codec: Codec<_>) value = codec.Read "$" (codec.Write value)
@@ -1025,7 +1031,7 @@ let private maximumEnvelope (database: PostgresFixture.Database) =
         let mutable refused = false
 
         try
-            let! _ = emit 24457
+            let! _ = emit 24447
             ()
         with :? RecordCorruptException ->
             refused <- true
@@ -1061,7 +1067,7 @@ let private contributionReconciliation (database: PostgresFixture.Database) =
         let execute number target revision act fields =
             task {
                 let! result =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         observation
                         (request fixture number target revision act fields)
                         token
@@ -1103,7 +1109,7 @@ let private contributionReconciliation (database: PostgresFixture.Database) =
         let who = CaseFixtures.actorId (id fixture 1)
 
         let! assigned =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 (on "2026-04-01")
                 (Submissions.createRaw
                     "work.update"
@@ -1119,7 +1125,7 @@ let private contributionReconciliation (database: PostgresFixture.Database) =
         accepted assigned |> ignore
 
         let! closed =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 (on "2026-04-01")
                 (request
                     fixture
@@ -1141,7 +1147,7 @@ let private contributionReconciliation (database: PostgresFixture.Database) =
                 Service.list
                     observation
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         Filter = CaseListFilter.empty<string>
                         Page = { Limit = 1; AfterCursor = cursor }
                     }

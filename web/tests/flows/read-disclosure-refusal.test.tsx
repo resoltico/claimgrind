@@ -124,10 +124,13 @@ const loadAfter = async (next: ApiResult<ListResponse>) => {
   );
   await waitFor(() => {
     expect(result.current.items).toHaveLength(1);
-    expect(result.current.cursor).toBe("continuation");
+    expect(result.current.moves.next).not.toBeNull();
   });
-  await act(async () => {
-    await result.current.load("continuation");
+  act(() => {
+    result.current.moves.next!();
+  });
+  await waitFor(() => {
+    expect(result.current.loading).toBe(false);
   });
   return result;
 };
@@ -145,7 +148,7 @@ it.each([
   async ({ refusal }) => {
     const result = await loadAfter(refusal);
     expect(result.current.items).toEqual([]);
-    expect(result.current.cursor).toBeNull();
+    expect(result.current.moves.next).toBeNull();
     expect(result.current.page).toBeNull();
     expect(result.current.message).not.toBeNull();
   },
@@ -156,8 +159,8 @@ it("masks a previously disclosed page after a transient delivery failure", async
     notice: localNotice("incomplete"),
   });
   expect(result.current.items).toEqual([]);
-  expect(result.current.views).toEqual([]);
-  expect(result.current.cursor).toBeNull();
+  expect(result.current.view).toBeNull();
+  expect(result.current.moves.next).toBeNull();
   expect(result.current.page).toBeNull();
   expect(result.current.message).not.toBeNull();
 });
@@ -190,7 +193,7 @@ const invalid: ApiResult<ListResponse> = {
   },
 };
 
-it("resets an invalid continuation locally and waits for a deliberate fresh reload", async () => {
+it("treats a refused place as the list's own matter and shows its first page", async () => {
   const refused = vi.fn();
   const request = vi
     .fn()
@@ -211,19 +214,16 @@ it("resets an invalid continuation locally and waits for a deliberate fresh relo
   await waitFor(() => {
     expect(result.current.items).toHaveLength(1);
   });
-  await act(async () => {
-    await result.current.load("continuation");
+  act(() => {
+    result.current.moves.next!();
   });
-  expect(result.current.items).toEqual([]);
-  expect(result.current.page).toBeNull();
-  expect(result.current.cursor).toBeNull();
-  expect(result.current.message).not.toBeNull();
-  expect(refused).not.toHaveBeenCalled();
-  expect(request).toHaveBeenCalledTimes(2);
-  await act(async () => {
-    await result.current.load(null);
+  await waitFor(() => {
+    expect(result.current.moves.restarted).toBe(true);
   });
   expect(result.current.items).toHaveLength(1);
+  expect(result.current.message).toBeNull();
+  expect(result.current.moves.number).toBe(1);
+  expect(request).toHaveBeenCalledTimes(3);
   expect(request.mock.calls[2]?.[0]).toBeNull();
   expect(refused).not.toHaveBeenCalled();
 });

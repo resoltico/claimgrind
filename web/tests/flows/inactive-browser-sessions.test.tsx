@@ -35,6 +35,7 @@ const setup = (state: "NOT_REGISTERED" | "NO_ROLES", actions: ReadonlyArray<Affo
         data: {
           authenticated: true,
           antiforgeryToken: "csrf",
+          sessionName: "a".repeat(64),
           contractIdentity: consumerContractIdentity,
         },
       },
@@ -133,6 +134,7 @@ it.each(["NOT_REGISTERED", "NO_ROLES"] as const)(
           data: {
             authenticated: false,
             antiforgeryToken: null,
+            sessionName: null,
             contractIdentity: consumerContractIdentity,
           },
         },

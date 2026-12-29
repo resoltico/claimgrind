@@ -58,6 +58,7 @@ type Mailpit(tls: DigestSmtpTls, allowedRecipients: string option) =
                 .WithLabel("claimgrind.test", "mailpit")
                 .WithPortBinding(smtpPort, true)
                 .WithPortBinding(httpPort, true)
+                .WithCreateParameterModifier(FixturePorts.publish)
                 .WithEnvironment("MP_SMTP_TLS_CERT", "/server.pem")
                 .WithEnvironment("MP_SMTP_TLS_KEY", "/server.key")
                 .WithEnvironment(tlsRequirement, "true")

@@ -31,6 +31,8 @@ module ExportTransport =
     let MaximumObjectBytes = 4194304
 
     let installationHeader = "ClaimGrind-Installation"
+    /// Names the person whom the reply was authorized for. A client drops it for anyone else.
+    let requesterHeader = "ClaimGrind-Requester"
     let pageSizeHeader = "ClaimGrind-Export-Page-Size"
     let afterHeader = "ClaimGrind-Export-After"
     let completeHeader = "ClaimGrind-Export-Complete"

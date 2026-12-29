@@ -10,6 +10,8 @@ type Account =
     {
         Subject: string option
         Username: string
+        /// What the provider asks of the person before their first sign-in is complete.
+        RequiredActions: string list
     }
 
 type Definition =
@@ -23,6 +25,7 @@ type Definition =
 type ClientSecrets =
     {
         Web: string
+        WebApproval: string
         Service: string
         Unscoped: string
     }
@@ -51,6 +54,7 @@ let workflowAccounts =
         {
             Subject = Some subject
             Username = username
+            RequiredActions = []
         })
 
 let browserAccounts =
@@ -58,8 +62,25 @@ let browserAccounts =
         {
             Subject = None
             Username = "synthetic-human"
+            RequiredActions = []
         }
     ]
+
+/// Has a password but not yet the second factor that its realm asks for.
+let enrollingAccount =
+    {
+        Subject = None
+        Username = "synthetic-enrolling"
+        RequiredActions = [ "CONFIGURE_TOTP" ]
+    }
+
+/// Has a password that its realm wants replaced before the next sign-in.
+let renewingAccount =
+    {
+        Subject = None
+        Username = "synthetic-renewing"
+        RequiredActions = [ "UPDATE_PASSWORD" ]
+    }
 
 let private parse source =
     JsonNode.Parse(source: string) |> nonNull
@@ -100,13 +121,27 @@ let private client (definition: ClientDefinition) =
 
     node["attributes"] <- attributes
 
+    // These people have a password alone; the realm states a method of its own for them.
+    let statesMethod () =
+        """{"name":"synthetic-method","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"amr","claim.value":"[\"METHOD\"]","jsonType.label":"JSON","id.token.claim":"true","access.token.claim":"true"}}"""
+            .Replace("METHOD", SyntheticMethod.Name)
+        |> parse
+
+    if interactive && not scoped then
+        node["protocolMappers"] <- JsonArray(statesMethod ())
+
     if scoped then
         let profile = if interactive then "human" else "service"
 
         let mappers =
             """[{"name":"api-audience","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper","config":{"included.custom.audience":"api","id.token.claim":"false","access.token.claim":"true"}},{"name":"claimgrind-principal","protocol":"openid-connect","protocolMapper":"oidc-hardcoded-claim-mapper","config":{"claim.name":"claimgrind_principal","claim.value":"PROFILE","jsonType.label":"String","id.token.claim":"false","access.token.claim":"true"}}]"""
 
-        node["protocolMappers"] <- parse (mappers.Replace("PROFILE", profile))
+        let mappers = parse (mappers.Replace("PROFILE", profile))
+
+        if interactive then
+            mappers.AsArray().Add(statesMethod ())
+
+        node["protocolMappers"] <- mappers
 
     node
 
@@ -138,6 +173,33 @@ let bytes (definition: Definition) (secrets: ClientSecrets) password =
                 Interactive = true
                 Scoped = true
                 Redirects = """["http://127.0.0.1"]"""
+                PostLogoutRedirect = None
+            }
+    )
+
+    // Its tokens name no API: they approve a change and open nothing.
+    clients.Add(
+        client
+            {
+                Id = "cli-approval"
+                Secret = ""
+                Public = true
+                Interactive = true
+                Scoped = false
+                Redirects = """["http://127.0.0.1"]"""
+                PostLogoutRedirect = None
+            }
+    )
+
+    clients.Add(
+        client
+            {
+                Id = "web-approval"
+                Secret = secrets.WebApproval
+                Public = false
+                Interactive = true
+                Scoped = false
+                Redirects = JsonSerializer.Serialize [| definition.Origin + "/signin-approval" |]
                 PostLogoutRedirect = None
             }
     )
@@ -187,12 +249,18 @@ let bytes (definition: Definition) (secrets: ClientSecrets) password =
     for account in definition.Accounts do
         let user =
             parse
-                """{"enabled":true,"firstName":"Synthetic","lastName":"User","emailVerified":true,"requiredActions":[]}"""
+                """{"enabled":true,"firstName":"Synthetic","lastName":"User","emailVerified":true}"""
 
         account.Subject
         |> Option.iter (fun subject -> user["id"] <- JsonValue.Create subject)
 
         user["username"] <- JsonValue.Create account.Username
+        let actions = JsonArray()
+
+        for action in account.RequiredActions do
+            actions.Add(JsonValue.Create<string> action)
+
+        user["requiredActions"] <- actions
         user["email"] <- JsonValue.Create(account.Username + "@example.test")
         let credential = parse """{"type":"password","temporary":false}"""
         credential["value"] <- JsonValue.Create<string> password

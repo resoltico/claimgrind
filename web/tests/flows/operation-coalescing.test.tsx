@@ -39,6 +39,7 @@ it("coalesces duplicate preview activation while retention is pending", async ()
       ...recoveryOptions,
       credential: "token",
       current,
+      observedCase: current,
       kind: "case.close",
       subject: "CASE",
       onLockChange: vi.fn(),

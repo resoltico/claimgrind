@@ -26,7 +26,11 @@ type WebSetting =
     | OidcClientSecretFile
     | OidcApiAudience
     | OidcCliClientId
+    | OidcCliApprovalClientId
+    | OidcWebApprovalClientId
+    | OidcWebApprovalClientSecretFile
     | OidcServiceClientIds
+    | OidcAcceptedAmr
     | CorePermits
     | CoreQueue
     | LoginPermits
@@ -82,6 +86,11 @@ module WebSettings =
             WebSetting.OidcApiAudience, "CLAIMGRIND_OIDC_API_AUDIENCE"
             WebSetting.OidcServiceClientIds, "CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS"
             WebSetting.OidcCliClientId, "CLAIMGRIND_OIDC_CLI_CLIENT_ID"
+            WebSetting.OidcCliApprovalClientId, "CLAIMGRIND_OIDC_CLI_APPROVAL_CLIENT_ID"
+            WebSetting.OidcWebApprovalClientId, "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_ID"
+            WebSetting.OidcWebApprovalClientSecretFile,
+            "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_SECRET_FILE"
+            WebSetting.OidcAcceptedAmr, "CLAIMGRIND_OIDC_ACCEPTED_AMR"
             WebSetting.CorePermits, "CLAIMGRIND_WEB_CORE_PERMITS"
             WebSetting.CoreQueue, "CLAIMGRIND_WEB_CORE_QUEUE"
             WebSetting.LoginPermits, "CLAIMGRIND_WEB_LOGIN_PERMITS"
@@ -128,7 +137,11 @@ module WebSettings =
             WebSetting.OidcClientSecretFile
             WebSetting.OidcApiAudience
             WebSetting.OidcCliClientId
+            WebSetting.OidcCliApprovalClientId
+            WebSetting.OidcWebApprovalClientId
+            WebSetting.OidcWebApprovalClientSecretFile
             WebSetting.OidcServiceClientIds
+            WebSetting.OidcAcceptedAmr
             WebSetting.WriterSocket
             WebSetting.WriterHealthSocket
             WebSetting.WriterPeerUser
@@ -177,7 +190,7 @@ module WebSettings =
         | WebSetting.ListenPort -> "Supply a listen port between 1 and 65535."
         | WebSetting.ProbeCaCertFile
         | WebSetting.OidcCaCertFile ->
-            "Supply an absolute path to a PEM certificate authority for the local HTTPS endpoint."
+            "Supply an absolute path to a PEM certificate authority for the local HTTPS endpoint, in a file that only its owner can change."
         | WebSetting.OidcIssuer ->
             "Supply the exact HTTPS issuer identifier published by the identity provider."
         | WebSetting.OidcClientId ->
@@ -187,8 +200,16 @@ module WebSettings =
         | WebSetting.OidcApiAudience -> "Supply the registered API audience."
         | WebSetting.OidcCliClientId ->
             "Supply the identity provider's registered client ID for interactive CLI login."
+        | WebSetting.OidcCliApprovalClientId ->
+            "Supply the ID of the identity provider's client that the CLI uses only to approve a change."
+        | WebSetting.OidcWebApprovalClientId ->
+            "Supply the ID of the identity provider's client that the Web app uses only to approve a change."
+        | WebSetting.OidcWebApprovalClientSecretFile ->
+            "Supply an absolute private file containing the secret of the Web app's approvals client."
         | WebSetting.OidcServiceClientIds ->
             "Supply a comma-separated list of distinct registered service client IDs."
+        | WebSetting.OidcAcceptedAmr ->
+            "Supply a comma-separated list of distinct values of the claim amr that prove a second factor, such as passkey,otp."
         | WebSetting.CorePermits
         | WebSetting.CoreQueue
         | WebSetting.LoginPermits ->
@@ -237,8 +258,9 @@ type WebStartupProblem =
     | LedgerKeyFileInvalid
     | PoolCapacityInsufficient of WebSetting
     | SessionLifetimeInvalid
-    | OidcPrivateInputRefused
+    | OidcPrivateInputRefused of WebSetting
     | OidcIdentifiersOverlap of WebSetting
+    | OidcMethodInsufficient of value: string * MethodShortcoming
     | LocalEndpointRequired of WebSetting
     | CertificateAccessRefused
     | CertificateInvalid
@@ -292,8 +314,9 @@ module WebStartupDiagnostics =
         | WebStartupProblem.LedgerKeyFileInvalid
         | WebStartupProblem.PoolCapacityInsufficient _
         | WebStartupProblem.SessionLifetimeInvalid
-        | WebStartupProblem.OidcPrivateInputRefused
+        | WebStartupProblem.OidcPrivateInputRefused _
         | WebStartupProblem.OidcIdentifiersOverlap _
+        | WebStartupProblem.OidcMethodInsufficient _
         | WebStartupProblem.LocalEndpointRequired _
         | WebStartupProblem.CertificateAccessRefused
         | WebStartupProblem.CertificateInvalid
@@ -326,9 +349,10 @@ module WebStartupDiagnostics =
             setting "POOL_CAPACITY_INSUFFICIENT" name
         | WebStartupProblem.SessionLifetimeInvalid ->
             setting "SESSION_LIFETIME_INVALID" WebSetting.SessionAbsolute
-        | WebStartupProblem.OidcPrivateInputRefused ->
-            setting "PRIVATE_INPUT_REFUSED" WebSetting.OidcClientSecretFile
+        | WebStartupProblem.OidcPrivateInputRefused name -> setting "PRIVATE_INPUT_REFUSED" name
         | WebStartupProblem.OidcIdentifiersOverlap name -> setting "OIDC_IDENTIFIERS_OVERLAP" name
+        | WebStartupProblem.OidcMethodInsufficient _ ->
+            setting "OIDC_METHOD_INSUFFICIENT" WebSetting.OidcAcceptedAmr
         | WebStartupProblem.LocalEndpointRequired name -> setting "LOCAL_ENDPOINT_REQUIRED" name
         | WebStartupProblem.CertificateAccessRefused ->
             setting "CERTIFICATE_ACCESS_REFUSED" WebSetting.CertificatePath
@@ -372,7 +396,18 @@ module WebStartupDiagnostics =
                     problems
                     |> List.map (fun reason ->
                         let code, setting = declared reason
-                        {| code = code; setting = setting |})
+
+                        match reason with
+                        // The value is one of a closed list of ours, never other submitted input.
+                        | WebStartupProblem.OidcMethodInsufficient(value, shows) ->
+                            box
+                                {|
+                                    code = code
+                                    setting = setting
+                                    value = value
+                                    reason = MethodShortcoming.token shows
+                                |}
+                        | _ -> box {| code = code; setting = setting |})
                     |> List.toArray
             |}
 
@@ -391,7 +426,7 @@ module WebStartupDiagnostics =
         | WebStartupProblem.ConnectionFileInvalid _
         | WebStartupProblem.DataKeyFileInvalid
         | WebStartupProblem.LedgerKeyFileInvalid
-        | WebStartupProblem.OidcPrivateInputRefused ->
+        | WebStartupProblem.OidcPrivateInputRefused _ ->
             $"Point {name} to a readable private file containing the required value."
         | WebStartupProblem.PoolCapacityInsufficient _ ->
             $"Increase the connection pool capacity in the file named by {name}."
@@ -399,6 +434,16 @@ module WebStartupDiagnostics =
             $"Set {name} at or above the idle session lifetime."
         | WebStartupProblem.OidcIdentifiersOverlap _ ->
             $"Set {name} to an identifier that is distinct from the other OIDC client identifiers and audience."
+        | WebStartupProblem.OidcMethodInsufficient(value, shows) ->
+            let shows =
+                match shows with
+                | MethodShortcoming.KnowledgeOnly -> "something the person knows"
+                | MethodShortcoming.PresenceOnly -> "that someone is there"
+                | MethodShortcoming.CircumstanceOnly -> "the circumstances of the sign-in"
+                | MethodShortcoming.BodyFeatureOnly ->
+                    "a body feature, not the device or key it unlocked"
+
+            $"Remove {value} from {name}: it shows only {shows}. A provider can state hwk, swk, sc or otp for a second factor."
         | WebStartupProblem.LocalEndpointRequired _ ->
             $"Remove {name} or configure a local HTTPS endpoint."
         | WebStartupProblem.CertificateAccessRefused

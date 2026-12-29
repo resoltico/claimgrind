@@ -2,7 +2,7 @@ import { ProductBrand } from "./ProductBrand";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { Page } from "../ui/Page";
 import { renderCatalogKey } from "../presentation/messages";
-import type { Notice } from "../protocol/notices";
+import type { OpenNotice } from "../protocol/notices";
 import { NoticeView } from "../presentation/Message";
 import { guardedDeparture } from "../routing/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -10,7 +10,8 @@ import type { RequesterDocument } from "../protocol/types";
 import { ScreenView } from "../ui/ScreenView";
 import { usePresentation } from "../presentation/context";
 import { useSessionContext } from "../session/SessionContext";
-import { apiEndpoints, requestEndpoint, resultNotice } from "../api/service";
+import { apiEndpoints, readerNotice } from "../api/service";
+import { useAskPrivately } from "../hooks/usePrivateAnswer";
 import { Button } from "../ui/Button";
 import { BrowserSessionCommands } from "../features/settings/BrowserSessions";
 import {} from "./access-state.css";
@@ -26,8 +27,9 @@ const RequestAccessButton = ({
   onCheck: () => void;
 }) => {
   const p = usePresentation();
+  const ask = useAskPrivately();
   const [submitting, setSubmitting] = useState(false);
-  const [requestFailure, setRequestFailure] = useState<Notice | null>(null);
+  const [requestFailure, setRequestFailure] = useState<OpenNotice | null>(null);
   const submission = useRef<AbortController | null>(null);
   useEffect(() => () => submission.current?.abort(), []);
   const submit = async () => {
@@ -38,21 +40,22 @@ const RequestAccessButton = ({
     submission.current = controller;
     setSubmitting(true);
     setRequestFailure(null);
-    const result = await requestEndpoint(
-      apiEndpoints.peopleRequestsSubmit,
-      credential,
-      {},
-      controller.signal,
-    );
+    const answer = await ask(apiEndpoints.peopleRequestsSubmit, {}, controller.signal);
     submission.current = null;
     if (controller.signal.aborted) {
       return;
     }
     setSubmitting(false);
-    if (result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED") {
+    if (
+      answer.read(
+        (result) => result.kind === "outcome" && result.value.outcome.kind === "SUCCEEDED",
+      )
+    ) {
       onCheck();
     } else {
-      setRequestFailure(resultNotice(result));
+      setRequestFailure(
+        answer.read((result) => readerNotice(apiEndpoints.peopleRequestsSubmit, result)),
+      );
     }
   };
   return (
@@ -100,11 +103,14 @@ export const AccessState = ({
   locked,
   onCheck,
   feedback,
+  unanswered,
 }: {
   requester: RequesterDocument;
   locked: boolean;
   onCheck: () => void;
-  feedback: { message: Notice | null; loading: boolean };
+  feedback: { message: OpenNotice | null; loading: boolean };
+  /** The page stands as the last answer left it, without its facts and controls. */
+  unanswered: boolean;
 }) => {
   const p = usePresentation();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -155,7 +161,7 @@ export const AccessState = ({
           {p.text("ui.accessState.check")}
         </Button>
         <BrowserSessionCommands
-          actions={requester.actions}
+          actions={unanswered ? null : requester.actions}
           scope={requester.subject.terminationScope}
           disabled={locked || feedback.loading}
         />

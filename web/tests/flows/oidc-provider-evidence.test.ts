@@ -106,7 +106,7 @@ it("distinguishes the selected POST transport failure from a pending response", 
 const messagePage = (messages: string[]) =>
   ({ locator: () => ({ allTextContents: () => Promise.resolve(messages) }) }) as unknown as Page;
 
-// Keycloak 26.8.3 records `user_temporarily_disabled` for a locked account but shows the ordinary
+// Keycloak 26.8.4 records `user_temporarily_disabled` for a locked account but shows the ordinary
 // credential message, even for the correct password (observed live on the evaluation realm).
 it("classifies the temporary-lockout page as a credential failure", async () => {
   await expect(

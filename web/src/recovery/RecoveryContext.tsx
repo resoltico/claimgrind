@@ -1,14 +1,22 @@
-import { changeConsequence } from "../protocol/delivery";
+import {
+  askedAt,
+  attemptFeedback,
+  disclosedAnswers,
+  renewableAnswers,
+  withinLifetime,
+  withKnownFailures,
+  withReply,
+  type RecoveryAnswers,
+  type RecoveryFinalAnswer,
+} from "./recoveryAnswers";
 import {
   leadRecovery,
-  lookupHasFeedback,
   recoveryLookup,
+  type RecoveryAnswer,
   type RecoveryReply,
   type RecoveryLeadership,
 } from "./recoveryLookup";
-import { caseLinkId } from "../routing/coreLinks";
 import type { OwnerScope } from "../protocol/ownerScope";
-import type { Screen } from "@contracts/client";
 import {
   createContext,
   useContext,
@@ -23,40 +31,32 @@ import {
 } from "react";
 import { useCredential, useSessionContext } from "../session/SessionContext";
 import { useRequesterContext } from "../hooks/useRequesterContext";
-import { useEndpointCache } from "../hooks/EndpointProvider";
+import { oldestReading, readClocks, type RefreshResult } from "../hooks/displayLease";
+import { useEndpointCache, useHeldFacts } from "../hooks/EndpointProvider";
 import { useRecoveryJournal } from "./JournalContext";
 import { subscribeRecovery } from "./indexedJournal";
+import { claimAttempt, attemptsBeingSent } from "./attemptLock";
+import { createOwnSends } from "./ownSends";
 import {
   sameRecoveryScope,
   type JournalIssue,
   type RecoveryScope,
   type RecoveryRecord,
 } from "../protocol/recoveryJournal";
-import { resultNotice, type service } from "../api/service";
+import { service } from "../api/service";
 import { isDisclosureRefused } from "../api/outcomes";
 
 import type { Notice } from "../protocol/notices";
-import type { EndpointCache } from "../hooks/endpointCache";
+import type { Asked, EndpointCache } from "../hooks/endpointCache";
 
 type RecoveryOwner = OwnerScope & { scope: RecoveryScope; credential: string };
 type RecoveryOwnerIdentity = OwnerScope & { credential: string };
-type RecoveryObserver = (reply: RecoveryReply, owner: RecoveryOwner) => void;
+type RecoveryObserver = (answer: RecoveryAnswer, owner: RecoveryOwner) => void;
 
-export type RecoveryFinalAnswer = {
-  generation: number;
-  record: RecoveryRecord;
-  outcome:
-    | { kind: "RECORDED"; view: Screen; timeZone: string; caseId: string | null }
-    | { kind: "NOT_RECORDED"; view: Screen | null };
-  cleanup: Notice | null;
-};
-type RecoveryView = {
+type RecoveryView = RecoveryAnswers & {
   owner: RecoveryOwner | null;
   operations: ReadonlyArray<RecoveryRecord>;
-  finals: Readonly<Record<string, RecoveryFinalAnswer>>;
-  presentations: Readonly<Record<string, { generation: number; view: Screen }>>;
   busy: string | null;
-  notice: Notice | null;
   coordinationUnavailable: boolean;
   journalIssues: ReadonlyArray<JournalIssue | "unavailable">;
 };
@@ -82,90 +82,39 @@ const empty: RecoveryView = {
   operations: [],
   finals: {},
   presentations: {},
+  failures: {},
   busy: null,
-  notice: null,
   coordinationUnavailable: false,
   journalIssues: [],
 };
 
 type UpdateRecovery = (change: (previous: RecoveryView) => RecoveryView) => void;
-type AttemptFeedback =
-  | { kind: "pending"; view: Screen }
-  | { kind: "notice"; notice: Notice }
-  | { kind: "final"; outcome: RecoveryFinalAnswer["outcome"] };
-
-const attemptFeedback = (
-  result: Awaited<ReturnType<typeof service.operationGet>>,
-): AttemptFeedback => {
-  if (result.kind !== "outcome") {
-    return { kind: "notice", notice: resultNotice(result) };
-  }
-  const { outcome } = result.value;
-  if (outcome.kind === "PENDING") {
-    return { kind: "pending", view: outcome.document.screen };
-  }
-  if (outcome.kind === "ACCEPTED" && changeConsequence(result).settlesRecovery) {
-    const { byRequester, document } = outcome;
-    if (document.basis.kind !== "SNAPSHOT") {
-      return { kind: "notice", notice: { kind: "local", reason: "incomplete" } };
-    }
-    return {
-      kind: "final",
-      outcome: byRequester
-        ? {
-            kind: "RECORDED",
-            view: document.screen,
-            timeZone: document.basis.observation.timeZone,
-            caseId:
-              document.links.flatMap((named) =>
-                named.rel === "OPEN_CASE" && caseLinkId(named.link) !== undefined
-                  ? [caseLinkId(named.link)!]
-                  : [],
-              )[0] ?? null,
-          }
-        : { kind: "NOT_RECORDED", view: null },
-    };
-  }
-  if (outcome.kind === "NOT_ACCEPTED" && changeConsequence(result).settlesRecovery) {
-    return { kind: "final", outcome: { kind: "NOT_RECORDED", view: outcome.document.screen } };
-  }
-  return { kind: "notice", notice: resultNotice(result) };
-};
-
-const settleFinal = async (
-  final: RecoveryFinalAnswer,
-  disclose: boolean,
-  journal: ReturnType<typeof useRecoveryJournal>,
-  update: UpdateRecovery,
-  cache: EndpointCache,
-) => {
-  const show = (previous: RecoveryView, answer: RecoveryFinalAnswer): RecoveryView => {
-    if (!disclose || answer.generation !== cache.invalidation()) {
-      return previous;
-    }
-    return {
-      ...previous,
-      notice: null,
-      finals: { ...previous.finals, [final.record.attemptId]: answer },
-      presentations: Object.fromEntries(
-        Object.entries(previous.presentations).filter(([id]) => id !== final.record.attemptId),
-      ),
-    };
+/** The attempt has its final answer, so this browser no longer has to remember it. */
+const forgetSettled = async (record: RecoveryRecord, { journal, update }: Workspace) => {
+  const withCleanup = (
+    finals: RecoveryAnswers["finals"],
+    cleanup: Notice | null,
+  ): RecoveryAnswers["finals"] => {
+    const answer = finals[record.attemptId];
+    return answer === undefined
+      ? finals
+      : { ...finals, [record.attemptId]: { ...answer, cleanup } };
   };
-  update((previous) => show(previous, final));
   try {
-    await (journal.confirm?.(final.record) ?? journal.remove(final.record));
+    await (journal.confirm?.(record) ?? journal.remove(record));
     update((previous) => ({
-      ...show(previous, final),
-      operations: previous.operations.filter((item) => item.attemptId !== final.record.attemptId),
+      ...previous,
+      finals: withCleanup(previous.finals, null),
+      operations: previous.operations.filter((item) => item.attemptId !== record.attemptId),
     }));
   } catch {
-    update((previous) =>
-      show(previous, {
-        ...final,
-        cleanup: { kind: "local", reason: "recoveryCleanupUnavailable" },
+    update((previous) => ({
+      ...previous,
+      finals: withCleanup(previous.finals, {
+        kind: "local",
+        reason: "recoveryCleanupUnavailable",
       }),
-    );
+    }));
   }
 };
 
@@ -186,62 +135,140 @@ const observeReceipt = (result: RecoveryReply, cache: EndpointCache, initial: nu
   return { disclose, generation };
 };
 
+const renewNothing = (_record: RecoveryRecord): Promise<RefreshResult> =>
+  Promise.resolve({ kind: "SUPERSEDED" });
+
+type Workspace = {
+  owner: RecoveryOwner;
+  journal: ReturnType<typeof useRecoveryJournal>;
+  cache: EndpointCache;
+  update: UpdateRecovery;
+  observe: (record: RecoveryRecord, answer: RecoveryAnswer) => void;
+  /** The attempt has its final answer. */
+  settled: (record: RecoveryRecord) => void;
+};
+
+/** Keeps no failure that no card shows, such as that of a change which another tab has settled. */
+const withShownReply = (
+  previous: RecoveryView,
+  record: RecoveryRecord,
+  reply: Parameters<typeof withReply>[2],
+): RecoveryView => withKnownFailures(withReply(previous, record, reply), previous.operations);
+
+/** Shows what a reply says about the attempt, and tells whether its facts may still be shown. */
+const showReply = (
+  record: RecoveryRecord,
+  { reply: result, asked }: RecoveryAnswer,
+  { cache, update }: Workspace,
+): boolean => {
+  const { disclose, generation } = observeReceipt(result, cache, asked.generation);
+  const disclosed = disclose && generation === cache.invalidation();
+  update((previous) =>
+    withShownReply(previous, record, {
+      generation,
+      sent: asked.sent,
+      disclosed,
+      refused: isDisclosureRefused(result),
+      feedback: attemptFeedback(result),
+    }),
+  );
+  return disclosed;
+};
+
+const publishReply = async (
+  record: RecoveryRecord,
+  answer: RecoveryAnswer,
+  workspace: Workspace,
+) => {
+  if (showReply(record, answer, workspace)) {
+    workspace.observe(record, answer);
+  }
+  if (attemptFeedback(answer.reply).kind === "final") {
+    await forgetSettled(record, workspace);
+    workspace.settled(record);
+  }
+};
+
+const checkFailed = (record: RecoveryRecord, asked: Asked, { update }: Workspace) => {
+  update((previous) =>
+    withShownReply(previous, record, {
+      generation: asked.generation,
+      sent: asked.sent,
+      disclosed: false,
+      refused: false,
+      feedback: {
+        kind: "notice",
+        notice: { kind: "local", reason: "recoveryListingUnavailable" },
+      },
+    }),
+  );
+};
+
 const checkAttempt = async (
   record: RecoveryRecord,
-  owner: RecoveryOwner,
-  journal: ReturnType<typeof useRecoveryJournal>,
+  workspace: Workspace,
   signal: AbortSignal,
   current: () => boolean,
   automatic: boolean,
-  update: UpdateRecovery,
-  cache: EndpointCache,
-  observe: RecoveryObserver,
 ) => {
-  const beforeLookup = cache.invalidation();
-  const result = await recoveryLookup(record, owner.credential, owner.sessionEpoch, signal, {
-    admitted: current,
-    automatic,
-  });
-  if (!current() || !lookupHasFeedback(result)) {
-    return false;
+  const {
+    owner,
+    cache: { asking },
+  } = workspace;
+  // A check that fails before it was sent asked nothing. Counting from here, it hides no answer.
+  let asked = asking();
+  const releases = workspace.cache.press.releases();
+  try {
+    const result = await recoveryLookup(record, owner.credential, owner.sessionEpoch, signal, {
+      asking,
+      admitted: current,
+      automatic,
+    });
+    if (automatic) {
+      await workspace.cache.pressBefore(result.reply, releases);
+    }
+    if (current() && result.asked !== null) {
+      ({ asked } = result);
+      await publishReply(record, result, workspace);
+    }
+  } catch {
+    checkFailed(record, asked, workspace);
   }
-  const { disclose, generation } = observeReceipt(result, cache, beforeLookup);
-  if (disclose && generation === cache.invalidation()) {
-    observe(result, owner);
+};
+
+/** Asks at once, beside the schedule of the checks, for facts that are on screen or were hidden. */
+const renewAttempt = async (
+  record: RecoveryRecord,
+  known: RecoveryFinalAnswer | undefined,
+  workspace: Workspace,
+  signal: AbortSignal,
+  current: () => boolean,
+): Promise<RefreshResult> => {
+  const { owner, cache } = workspace;
+  const asked = cache.asking();
+  const releases = cache.press.releases();
+  const result = await service.operationGet(
+    record.operationId,
+    owner.credential,
+    record.installationId,
+    signal,
+  );
+  await cache.pressBefore(result, releases);
+  if (!current()) {
+    return { kind: "SUPERSEDED" };
   }
   const feedback = attemptFeedback(result);
-  if (feedback.kind === "pending") {
-    update((previous) => ({
-      ...previous,
-      notice: null,
-      finals: Object.fromEntries(
-        Object.entries(previous.finals).filter(([id]) => id !== record.attemptId),
-      ),
-      presentations: {
-        ...previous.presentations,
-        [record.attemptId]: { generation, view: feedback.view },
-      },
-    }));
-    return false;
+  if (feedback.kind === "notice" && !isDisclosureRefused(result)) {
+    // The earlier answer stands with its own deadline.
+    return { kind: "FAILED", reply: result };
   }
-  if (feedback.kind === "notice") {
-    update((previous) => ({
-      ...previous,
-      notice: feedback.notice,
-      presentations: Object.fromEntries(
-        Object.entries(previous.presentations).filter(([id]) => id !== record.attemptId),
-      ),
-    }));
-    return false;
+  if (known === undefined || feedback.kind !== "final") {
+    await publishReply(record, { reply: result, asked }, workspace);
+    return { kind: "RENEWED" };
   }
-  await settleFinal(
-    { record, generation, outcome: feedback.outcome, cleanup: null },
-    disclose,
-    journal,
-    update,
-    cache,
-  );
-  return true;
+  // The attempt is settled, so only its facts are replaced.
+  const disclosed = showReply(record, { reply: result, asked }, workspace);
+  return { kind: disclosed ? "RENEWED" : "SUPERSEDED" };
 };
 
 /** Repeated identity-only reads become final on the service; recovery never resubmits a change. */
@@ -304,14 +331,9 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     () =>
       cache.subscribeInvalidation(() => {
         const currentGeneration = cache.invalidation();
-        setView((previous) => ({
-          ...previous,
-          finals: Object.fromEntries(
-            Object.entries(previous.finals).filter(
-              ([, answer]) => answer.generation === currentGeneration,
-            ),
-          ),
-        }));
+        setView((previous) =>
+          disclosedAnswers(previous, (answer) => answer.generation === currentGeneration),
+        );
       }),
     [cache],
   );
@@ -327,7 +349,9 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
       }
     };
   }, []);
+  const ownSends = useMemo(() => createOwnSends(), []);
   const check = useRef<(record: RecoveryRecord) => void>(() => undefined);
+  const renew = useRef(renewNothing);
   useEffect(() => {
     if (owner === null) {
       return;
@@ -341,27 +365,52 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     let automaticChecks = new AbortController();
     const controller = new AbortController();
     const observed = new Set<string>();
-    const scheduled = new Set<string>();
+    const scheduled = new Map<string, { automatic: boolean; request: AbortController }>();
     const current = () => !controller.signal.aborted && latest.current === owner;
     const update = (change: (previous: RecoveryView) => RecoveryView) => {
       if (current()) {
         setView((previous) => change(previous.owner === owner ? previous : { ...empty, owner }));
       }
     };
-    const unavailable = () => {
-      update((previous) => ({
-        ...previous,
-        notice: { kind: "local", reason: "recoveryListingUnavailable" },
-      }));
+    const workspace: Workspace = {
+      owner,
+      journal,
+      cache,
+      update,
+      observe: (record, answer) => {
+        for (const observer of observers.current.get(record.operationId) ?? []) {
+          observer(answer, owner);
+        }
+      },
+      settled: (record) => {
+        observed.add(record.attemptId);
+      },
+    };
+    /**
+     * The page that sent the change may have settled it after it was listed here. While the journal
+     * cannot be read, nothing is checked, and the next listing reports the reason.
+     */
+    const stillListed = async (record: RecoveryRecord) => {
+      try {
+        const known = [
+          await journal.list(owner.scope),
+          (await journal.confirmed?.(owner.scope)) ?? [],
+        ].flat();
+        return known.some(({ attemptId }) => attemptId === record.attemptId);
+      } catch {
+        return false;
+      }
     };
     const enqueue = (
       record: RecoveryRecord,
       automatic: boolean,
       leadership?: RecoveryLeadership,
     ) => {
+      const request = new AbortController();
       const signal = automatic
         ? AbortSignal.any([
             controller.signal,
+            request.signal,
             automaticChecks.signal,
             leadership?.signal ?? controller.signal,
           ])
@@ -375,45 +424,47 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
       ) {
         return;
       }
-      scheduled.add(record.attemptId);
-      update((previous) => ({ ...previous, busy: record.attemptId }));
-      void checkAttempt(
-        record,
-        owner,
-        journal,
-        signal,
-        attemptCurrent,
-        automatic,
-        update,
-        cache,
-        (reply, lookupOwner) => {
-          for (const observer of observers.current.get(record.operationId) ?? []) {
-            observer(reply, lookupOwner);
-          }
-        },
-      )
-        .then((terminal) => {
-          if (terminal) {
-            observed.add(record.attemptId);
-          }
-        })
-        .catch(unavailable)
-        .finally(() => {
-          scheduled.delete(record.attemptId);
-          update((previous) => ({
-            ...previous,
-            busy: previous.busy === record.attemptId ? null : previous.busy,
-          }));
-        });
+      scheduled.set(record.attemptId, { automatic, request });
+      const checking = (checkSignal: AbortSignal) => {
+        const stillCurrent = () => !checkSignal.aborted && attemptCurrent();
+        update((previous) => ({ ...previous, busy: record.attemptId }));
+        return checkAttempt(record, workspace, checkSignal, stillCurrent, automatic);
+      };
+      const checked =
+        leadership === undefined
+          ? checking(signal)
+          : claimAttempt(record, signal, async (claimed) => {
+              if (await stillListed(record)) {
+                await checking(claimed);
+              }
+            });
+      void checked.finally(() => {
+        scheduled.delete(record.attemptId);
+        update((previous) => ({
+          ...previous,
+          busy: previous.busy === record.attemptId ? null : previous.busy,
+        }));
+      });
+    };
+    /** Another tab showed the result, or a page of this one sends the change again. */
+    const withdrawChecks = (candidates: ReadonlyArray<RecoveryRecord>) => {
+      const wanted = new Set(candidates.map((record) => record.attemptId));
+      for (const [attemptId, { automatic, request }] of scheduled) {
+        if (automatic && !wanted.has(attemptId)) {
+          request.abort();
+        }
+      }
     };
     const scheduleCandidates = (
       operations: ReadonlyArray<RecoveryRecord>,
       handoffs: ReadonlyArray<RecoveryRecord>,
     ) => {
+      withdrawChecks([...operations, ...handoffs]);
       const authority = leader?.current() === true ? leader : null;
+      const listed = authority === null ? [...operations, ...handoffs] : operations;
       update((previous) => ({
-        ...previous,
-        operations: authority === null ? [...operations, ...handoffs] : operations,
+        ...withKnownFailures(previous, listed),
+        operations: listed,
       }));
       if (authority === null) {
         // A waiting editor needs its own authorized receipt after another tab settles.
@@ -430,12 +481,14 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     };
     const schedule = () => {
       const seen = viewRef.current.owner === owner ? viewRef.current.finals : {};
+      const unattended = (record: RecoveryRecord) => !ownSends.withholds(record.attemptId);
+      const operations = pendingRecords.filter(unattended);
       scheduleCandidates(
-        pendingRecords,
+        operations,
         unobservedHandoffs(
           owner.scope,
-          pendingRecords,
-          confirmations,
+          operations,
+          confirmations.filter(unattended),
           observed,
           seen,
           cache.invalidation(),
@@ -473,8 +526,13 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     };
     const run = () => {
       void discover("attempts", async (issue) => {
-        pendingRecords = (await journal.list(owner.scope, issue)).filter((record) =>
-          sameRecoveryScope(owner.scope, record),
+        // Asked on both sides of the listing: a change may be sent or settled during it.
+        const sentBefore = await attemptsBeingSent();
+        const listed = await journal.list(owner.scope, issue);
+        const sentAfter = await attemptsBeingSent();
+        pendingRecords = listed.filter(
+          (record) =>
+            sameRecoveryScope(owner.scope, record) && !sentBefore(record) && !sentAfter(record),
         );
       });
       void discover("confirmations", async (issue) => {
@@ -490,6 +548,15 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
       enqueue(record, false);
     };
     check.current = checkSelected;
+    const renewKnown = (record: RecoveryRecord) =>
+      renewAttempt(
+        record,
+        viewRef.current.finals[record.attemptId],
+        workspace,
+        controller.signal,
+        current,
+      );
+    renew.current = renewKnown;
     leadRecovery(
       owner.scope,
       controller.signal,
@@ -511,39 +578,50 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     run();
     const timer = window.setInterval(run, 1000);
     const unsubscribe = subscribeRecovery(run);
+    const unsubscribeSends = ownSends.subscribe(() => {
+      schedule();
+      run();
+    });
     return () => {
       controller.abort();
       window.clearInterval(timer);
       unsubscribe();
+      unsubscribeSends();
       if (check.current === checkSelected) {
         check.current = () => undefined;
       }
+      if (renew.current === renewKnown) {
+        renew.current = renewNothing;
+      }
     };
-  }, [owner, journal, cache]);
+  }, [owner, journal, cache, ownSends]);
   const visible = view.owner === owner && owner !== null ? view : empty;
-  const disclosed = verified
-    ? visible
-    : {
-        ...visible,
-        notice: null,
-        finals: {},
-        presentations: {},
-        coordinationUnavailable: false,
-        journalIssues: [],
-      };
+  // What is wrong with this browser's storage is no private fact, so a mask leaves it in its place.
+  const disclosed = verified ? visible : { ...visible, failures: {} };
+  // Invalidation hides disclosed results synchronously without aborting an identity-only check.
+  const answers = disclosedAnswers(
+    disclosed,
+    (answer) => verified && answer.generation === generation,
+  );
+  const expire = () => {
+    const now = readClocks();
+    setView((previous) => disclosedAnswers(previous, (answer) => withinLifetime(answer, now)));
+  };
+  // Answers that no card shows, and so nothing renews, leave at their deadline too.
+  useHeldFacts(oldestReading(askedAt(answers)), { refresh: null, expire });
   return {
-    ...disclosed,
-    // Invalidation hides disclosed results synchronously without aborting an identity-only check.
-    finals: Object.fromEntries(
-      Object.entries(disclosed.finals).filter(([, answer]) => answer.generation === generation),
-    ),
+    ...answers,
     presentations: Object.fromEntries(
-      Object.entries(disclosed.presentations)
-        .filter(([, answer]) => answer.generation === generation)
-        .map(([id, answer]) => [id, answer.view]),
+      Object.entries(answers.presentations).flatMap(([id, { view: shown }]) =>
+        shown === null ? [] : [[id, shown]],
+      ),
     ),
+    answered: renewableAnswers(answers),
+    expire,
+    renew: (record: RecoveryRecord) => renew.current(record),
     owner,
     subscribe,
+    ownSends,
     check: (record: RecoveryRecord) => {
       check.current(record);
     },
@@ -570,4 +648,5 @@ export const useRecovery = () => {
   return recovery;
 };
 
-export const useRecoverySubscription = () => useContext(RecoveryContext)?.subscribe ?? null;
+/** What an editor shares with the recovery of its workspace. */
+export const useEditorRecovery = () => useContext(RecoveryContext);

@@ -26,6 +26,7 @@ let private acts =
         (TaskId.ofLiteral "case.erase"), Consequence.Irreversible
         (TaskId.ofLiteral "people.provisionOwner"), Consequence.Routine
         (TaskId.ofLiteral "people.recoverOwner"), Consequence.Routine
+        (TaskId.ofLiteral "people.endAccess"), Consequence.Routine
         (TaskId.ofLiteral "people.register"), Consequence.Routine
         (TaskId.ofLiteral "people.admit"), Consequence.Routine
         (TaskId.ofLiteral "people.grant"), Consequence.Routine

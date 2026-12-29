@@ -327,6 +327,7 @@ let private ticketPayloads (fixture: PublishedFixture.Fixture) =
             new NpgsqlCommand(
                 """SELECT s.key_digest,s.principal_key,i.installation_id::text,s.recovery_generation::text,
                           coalesce(s.credential_actor::text,'-'),coalesce(s.credential_generation::text,'-'),
+                          coalesce(s.provider_session,'-'),
                           (extract(epoch FROM s.absolute_expiry)*1000)::bigint::text,s.idle_seconds,s.protected_ticket
                    FROM claimgrind.sessions s CROSS JOIN claimgrind.installation i""",
                 connection
@@ -342,12 +343,12 @@ let private ticketPayloads (fixture: PublishedFixture.Fixture) =
             if found then
                 let idle =
                     BitConverter
-                        .DoubleToInt64Bits(reader.GetDouble 7)
+                        .DoubleToInt64Bits(reader.GetDouble 8)
                         .ToString(Globalization.CultureInfo.InvariantCulture)
 
-                let purposes = Array.append (Array.init 7 reader.GetString) [| idle |]
+                let purposes = Array.append (Array.init 8 reader.GetString) [| idle |]
 
-                rows.Add((reader.GetString 0, purposes, reader.GetFieldValue<byte array> 8))
+                rows.Add((reader.GetString 0, purposes, reader.GetFieldValue<byte array> 9))
             else
                 reading <- false
 

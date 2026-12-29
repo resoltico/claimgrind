@@ -69,6 +69,7 @@ type internal Terminal(lines: ShellLine list) =
 
         {
             Read = read
+            ReadAnswer = read false
             Interrupt = cancelRead
             CancelRead = cancelRead
             Output = output

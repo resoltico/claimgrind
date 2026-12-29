@@ -120,7 +120,8 @@ module internal DisclosureReads =
         | Refusal.TraversalChanged
         | Refusal.DisclosureDateRange
         | Refusal.CaseDateRange _
-        | Refusal.RegisterMaintenance -> false
+        | Refusal.RegisterMaintenance
+        | Refusal.ApprovalRequired -> false
 
     let safeOutcome =
         function
@@ -215,7 +216,8 @@ module internal DisclosureReads =
             | RequesterState.NotRegistered _
             | RequesterState.AccessPending _
             | RequesterState.FormerIdentity
-            | RequesterState.SignInRequired -> Released outcome
+            | RequesterState.SignInRequired
+            | RequesterState.SecondFactorRequired -> Released outcome
             | RequesterState.Active _
             | RequesterState.NoRoles _
             | RequesterState.Disabled _ -> safeOutcome outcome
@@ -408,8 +410,60 @@ module internal DisclosureReads =
                     | _ -> return Error(Refusal.Access AccessRefusal.ResourceUnavailable)
         }
 
-    let page (services: ServiceContext) (request: DisclosureTrailRequest) token =
+    /// One page of rows, after everything that could refuse the request.
+    let private trailPage
+        (services: ServiceContext)
+        (tx: ReadTx)
+        view
+        actorId
+        scope
+        request
+        continuation
+        =
         task {
+            let! throughId =
+                match continuation with
+                | Some(_, throughId) -> System.Threading.Tasks.Task.FromResult throughId
+                | None -> DisclosureStorage.upperBound tx
+
+            let! rows =
+                DisclosureStorage.page
+                    tx
+                    request
+                    (continuation |> Option.map fst)
+                    throughId
+                    (request.Limit + 1)
+
+            let page =
+                rows |> TransactionPages.page request.Limit (fun row -> row.RecordedAt, row.Id)
+
+            let! accounts, cases = pageReferences tx services.Principal view page.Items
+
+            let content =
+                {
+                    DisclosureTrailPage.Basis = ServiceContext.basis services tx.ObservedAt
+                    Items = page.Items
+                    ActingAccounts = accounts
+                    ReadableCases = cases
+                    NextCursor =
+                        page.Next
+                        |> Option.map (
+                            Cursors.encodeDisclosureTrail services.InstallationId scope throughId
+                        )
+                }
+
+            let disclosure =
+                { success actorId DisclosureKind.TrailRead None None with
+                    Page = Some(DisclosurePageEvidence.create content.Items.Length [] [])
+                }
+
+            return Outcome.Succeeded content, Some disclosure
+        }
+
+    let page (services: ServiceContext) (authored: DisclosureTrailRequest) token =
+        task {
+            let observed = ref None
+
             let! result =
                 services.Store.Read
                     {
@@ -418,6 +472,8 @@ module internal DisclosureReads =
                         Work =
                             fun tx ->
                                 task {
+                                    observed.Value <- None
+
                                     let! view = AccessReads.accessCases tx (services.Principal, [])
 
                                     match view.Actor with
@@ -428,10 +484,10 @@ module internal DisclosureReads =
                                             Capability.ReadDisclosureTrail
                                             Scope.Installation
                                         ->
-                                        if not (QueryResults.validLimit request.Limit) then
+                                        if not (QueryResults.validLimit authored.Limit) then
                                             return QueryResults.invalidLimit (), None
                                         else
-                                            match! selectTrail tx services view request with
+                                            match! selectTrail tx services view authored with
                                             | Error refusal -> return Outcome.Rejected refusal, None
                                             | Ok request ->
                                                 let scope = binding actor.ActorId request
@@ -446,70 +502,32 @@ module internal DisclosureReads =
                                                 | Error refusal ->
                                                     return Outcome.Rejected refusal, None
                                                 | Ok continuation ->
-                                                    let! throughId =
-                                                        match continuation with
-                                                        | Some(_, throughId) ->
-                                                            System.Threading.Tasks.Task.FromResult
-                                                                throughId
-                                                        | None -> DisclosureStorage.upperBound tx
+                                                    // Last, so nobody approves a request that would
+                                                    // be refused anyway.
+                                                    let permission =
+                                                        ReadApprovals.trail services tx authored
 
-                                                    let! rows =
-                                                        DisclosureStorage.page
-                                                            tx
-                                                            request
-                                                            (continuation |> Option.map fst)
-                                                            throughId
-                                                            (request.Limit + 1)
+                                                    observed.Value <-
+                                                        Some(actor.ActorId, permission)
 
-                                                    let page =
-                                                        rows
-                                                        |> TransactionPages.page
-                                                            request.Limit
-                                                            (fun row -> row.RecordedAt, row.Id)
-
-                                                    let! accounts, cases =
-                                                        pageReferences
-                                                            tx
-                                                            services.Principal
-                                                            view
-                                                            page.Items
-
-                                                    let content =
-                                                        {
-                                                            DisclosureTrailPage.Basis =
-                                                                ServiceContext.basis
-                                                                    services
-                                                                    tx.ObservedAt
-                                                            Items = page.Items
-                                                            ActingAccounts = accounts
-                                                            ReadableCases = cases
-                                                            NextCursor =
-                                                                page.Next
-                                                                |> Option.map (
-                                                                    Cursors.encodeDisclosureTrail
-                                                                        services.InstallationId
-                                                                        scope
-                                                                        throughId
-                                                                )
-                                                        }
-
-                                                    let disclosure =
-                                                        { success
-                                                              actor.ActorId
-                                                              DisclosureKind.TrailRead
-                                                              None
-                                                              None with
-                                                            Page =
-                                                                Some(
-                                                                    DisclosurePageEvidence.create
-                                                                        content.Items.Length
-                                                                        []
-                                                                        []
-                                                                )
-                                                        }
-
-                                                    return
-                                                        Outcome.Succeeded content, Some disclosure
+                                                    match permission with
+                                                    | ReadPermission.Refused _ ->
+                                                        return
+                                                            Outcome.Rejected
+                                                                Refusal.ApprovalRequired,
+                                                            None
+                                                    | ReadPermission.Free
+                                                    | ReadPermission.Approved _
+                                                    | ReadPermission.Proven _ ->
+                                                        return!
+                                                            trailPage
+                                                                services
+                                                                tx
+                                                                view
+                                                                actor.ActorId
+                                                                scope
+                                                                request
+                                                                continuation
                                     | _ ->
                                         return
                                             Outcome.Rejected(
@@ -520,6 +538,11 @@ module internal DisclosureReads =
                                             refused services.Principal view DisclosureKind.TrailRead
                                 }
                     }
+
+            match result, observed.Value with
+            | Ok _, Some(actor, permission) ->
+                ReadApprovals.report services QueryTaskId.DisclosureTrail actor permission
+            | _ -> ()
 
             return! complete services token result
         }

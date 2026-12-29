@@ -6,9 +6,11 @@ import "./notice.css";
 export const Notice = ({
   content,
   timeZone,
+  isAnnounced,
 }: {
   content: Extract<RegionContent, { kind: "NOTICE" }>;
   timeZone: string;
+  isAnnounced: boolean;
 }) => {
   const occurrences = new Map<string, number>();
   return content.notices.map((notice) => {
@@ -19,7 +21,7 @@ export const Notice = ({
         key={`${notice.messageId}:${occurrence}`}
         className="region-notice"
         data-tone={notice.tone}
-        role="status"
+        role={isAnnounced ? undefined : "status"}
       >
         <Icon name="check" />
         <div>

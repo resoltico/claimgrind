@@ -152,6 +152,7 @@ module Terms =
                         | None -> "reminderKindSelection.ANY.label")
             }
             rendered CaseListOrder.vocabulary
+            rendered ListTraversal.vocabulary
             rendered CaseAssignment.vocabulary
             {
                 Name = Vocabulary.name CaseDateFilter.vocabulary

@@ -164,6 +164,7 @@ it("editable reminder seeds remain available for explicit review through the rea
   render(
     <TestSession credential="same-owner">
       <WorkOperation
+        caseId={current.subject.caseId}
         current={current}
         observedCase={current}
         subject="REMINDER"
@@ -182,7 +183,6 @@ it("editable reminder seeds remain available for explicit review through the rea
         onClose={vi.fn()}
         onRecorded={vi.fn()}
         onLockChange={vi.fn()}
-        onDisclosureRefused={vi.fn()}
       />
     </TestSession>,
   );
@@ -325,6 +325,7 @@ it("closed-case summary succeeds without reauthoring its unavailable assignee", 
   render(
     <TestSession>
       <WorkOperation
+        caseId={closed.subject.caseId}
         current={closed}
         observedCase={closed}
         subject="WORK"
@@ -335,7 +336,6 @@ it("closed-case summary succeeds without reauthoring its unavailable assignee", 
         onClose={vi.fn()}
         onRecorded={accepted}
         onLockChange={vi.fn()}
-        onDisclosureRefused={vi.fn()}
       />
     </TestSession>,
   );

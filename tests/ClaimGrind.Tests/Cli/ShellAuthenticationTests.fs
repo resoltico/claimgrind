@@ -82,7 +82,7 @@ let private transientRefresh () =
         |> Result.defaultWith (string >> failtest)
 
     let grant =
-        AuthorizationGrant(access, refresh, Uri "https://identity.example.test/token")
+        AuthorizationGrant(access, refresh, Uri "https://identity.example.test/token", None)
 
     let mutable acquisitions = 0
     let mutable refreshes = 0

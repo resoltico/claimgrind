@@ -215,7 +215,7 @@ let populatedReference = "CC-0000-0000-0000-0000-98"
 let addPopulatedCase (database: PostgresFixture.Database) actor =
     task {
         let! opened =
-            (Service.executeSubmission
+            (ApprovedService.executeSubmission
                 actor
                 (((request
                     (database.Fixture)

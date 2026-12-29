@@ -40,7 +40,7 @@ it("requests one unfiltered timeline, shows names and core differences, and rese
     limit: 50,
     filter: "FACTS",
   });
-  await user.click(screen.getByRole("tab", { name: "Work and reminders" }));
+  await user.click(await screen.findByRole("tab", { name: "Work and reminders" }));
   await waitFor(() => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
@@ -49,7 +49,7 @@ it("requests one unfiltered timeline, shows names and core differences, and rese
     limit: 50,
     filter: "WORK",
   });
-  await user.click(screen.getByRole("tab", { name: "Notes" }));
+  await user.click(await screen.findByRole("tab", { name: "Notes" }));
   await waitFor(() => {
     expect(fetch).toHaveBeenCalledTimes(4);
   });
@@ -64,7 +64,7 @@ it("requests one unfiltered timeline, shows names and core differences, and rese
     ).toHaveLength(1);
   });
 });
-it("follows only the issued cursor, clears refused continuations and retries without a cursor", async () => {
+it("follows only the issued cursor and starts at the first page when it is refused", async () => {
   const refused = vi.fn();
   const fetch = vi
     .fn<typeof globalThis.fetch>()
@@ -90,10 +90,10 @@ it("follows only the issued cursor, clears refused continuations and retries wit
   vi.stubGlobal("fetch", fetch);
   const user = userEvent.setup();
   const view = render(<CaseTimeline target={target} onDisclosureChanged={refused} />);
-  const loadMore = await screen.findByRole("button", { name: "Load more" });
-  expect(loadMore.classList.contains("ui-button--secondary")).toBe(true);
-  await user.click(loadMore);
-  await screen.findByRole("alert");
+  const next = await screen.findByRole("button", { name: "Next page" });
+  expect(next.classList.contains("ui-button--secondary")).toBe(true);
+  await user.click(next);
+  await screen.findByText(/no longer valid. This is the first page/u);
   expect(JSON.parse(requestText(fetch.mock.calls[1]?.[1]?.body))).toEqual({
     target,
     limit: 50,
@@ -101,15 +101,13 @@ it("follows only the issued cursor, clears refused continuations and retries wit
   });
   expect(
     view.container.querySelectorAll(".case-timeline-panel .region-timeline > li"),
-  ).toHaveLength(0);
+  ).toHaveLength(1);
+  expect(screen.queryByRole("alert")).toBeNull();
   expect(refused).not.toHaveBeenCalled();
-  const retry = screen.getByRole("button", { name: "Try again" });
-  expect(retry.classList.contains("ui-button--secondary")).toBe(true);
-  await user.click(retry);
   await screen.findByText("Timeline recorder");
   expect(JSON.parse(requestText(fetch.mock.calls[2]?.[1]?.body))).toEqual({ target, limit: 50 });
 });
-it("uses the supplied event timeline and appends pages in core order", async () => {
+it("uses the supplied event timeline and shows one page of it at a time", async () => {
   const first = {
     ...openedTimelineEntry,
     key: "2/0",
@@ -155,15 +153,16 @@ it("uses the supplied event timeline and appends pages in core order", async () 
   expect(details).toHaveTextContent("Core after");
   await user.keyboard("{Escape}");
   expect(fetch).toHaveBeenCalledTimes(1);
-  await user.click(screen.getByRole("button", { name: "Load more" }));
+  const shown = () => [
+    ...view.container.querySelectorAll(".case-timeline-panel .region-timeline > li"),
+  ];
+  expect(shown()).toHaveLength(1);
+  expect(shown()[0]).toHaveTextContent("Registration updated.");
+  await user.click(screen.getByRole("button", { name: "Next page" }));
   await waitFor(() => {
-    expect(
-      view.container.querySelectorAll(".case-timeline-panel .region-timeline > li"),
-    ).toHaveLength(2);
+    expect(shown()[0]).toHaveTextContent("Case opened");
   });
-  const rows = view.container.querySelectorAll(".case-timeline-panel .region-timeline > li");
-  expect(rows[0]).toHaveTextContent("Registration updated.");
-  expect(rows[1]).toHaveTextContent("Case opened");
+  expect(shown()).toHaveLength(1);
 });
 
 it.each([

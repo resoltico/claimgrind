@@ -64,7 +64,7 @@ let private readBy service selector =
 
 let private assigned service submission =
     task {
-        let! result = Service.executeSubmission service submission token
+        let! result = ApprovedService.executeSubmission service submission token
         return accepted result |> caseReceipt
     }
 
@@ -137,7 +137,7 @@ let private issuedIdentity (database: PostgresFixture.Database) =
             Service.list
                 service
                 {
-                    ConsistentSnapshot = None
+                    Traversal = None
                     CaseListRequest.Filter =
                         { CaseListFilter.empty with
                             Text = Some "SYNTHETIC-POLICY-42"
@@ -164,7 +164,7 @@ let private issuedIdentity (database: PostgresFixture.Database) =
                         SubmissionValue.Text "synthetic cleanup"
                     ])
 
-        let! result = Service.executeSubmission service voided token
+        let! result = ApprovedService.executeSubmission service voided token
         accepted result |> ignore
 
         let erase =
@@ -178,7 +178,7 @@ let private issuedIdentity (database: PostgresFixture.Database) =
                 ))
                 Map.empty
 
-        let! result = Service.executeSubmission service erase token
+        let! result = ApprovedService.executeSubmission service erase token
         accepted result |> ignore
         let! erased = readBy service (CaseSelector.Reference first)
 
@@ -210,8 +210,8 @@ let private collisions (database: PostgresFixture.Database) =
 
         let! results =
             Task.WhenAll(
-                Service.executeSubmission service original token,
-                Service.executeSubmission service original token
+                ApprovedService.executeSubmission service original token,
+                ApprovedService.executeSubmission service original token
             )
 
         for result in results do
@@ -227,7 +227,7 @@ let private collisions (database: PostgresFixture.Database) =
         Expect.equal draws 1 "One opening allocates once"
         let! checkpoint = head database
         let next = opening database.Fixture 31 Map.empty
-        let! exhausted = Service.executeSubmission service next token
+        let! exhausted = ApprovedService.executeSubmission service next token
 
         Expect.equal
             exhausted.Outcome

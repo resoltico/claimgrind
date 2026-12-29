@@ -6,6 +6,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { IconSprite } from "./ui/icons";
 import { App } from "./shell/App";
+import { hearPersonInput } from "./session/personInput";
+import { recordPersonActivity } from "./session/personActivity";
 import "./shell/login.css";
 import "./ui/layout.css";
 
@@ -13,6 +15,7 @@ import catalogAssets from "virtual:claimgrind-catalogs";
 import { installCatalogAssets } from "./api/catalog";
 
 installCatalogAssets(catalogAssets);
+hearPersonInput(window, recordPersonActivity);
 
 const root = document.getElementById("root");
 if (root === null) {

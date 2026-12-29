@@ -90,16 +90,25 @@ let parse code (result: ProcessRunner.Result) =
             (ClaimGrind.Cli.Frames.admit retry)
             "Uncertain delivery retains the exact retry frame"
     elif result.StandardError.Length <> 0 then
-        let actual = UTF8Encoding(false, true).GetString(result.StandardError)
+        let lines = UTF8Encoding(false, true).GetString(result.StandardError).Split('\n')
 
-        let expected =
-            admitted.OperationId
-            |> Option.map (fun value -> "operation-id " + value.ToString("D") + "\n")
+        let asked, others =
+            lines
+            |> Array.partition (fun line ->
+                line.StartsWith "This change needs your approval."
+                || line.StartsWith "Reading this needs your approval.")
 
-        Expect.equal
-            (Some actual)
-            expected
-            "An ID-less call prints the labelled UUID before dispatch"
+        Expect.isLessThanOrEqual asked.Length 1 "One approval at most for one request"
+
+        if others <> [| "" |] then
+            let expected =
+                admitted.OperationId
+                |> Option.map (fun value -> [| "operation-id " + value.ToString("D"); "" |])
+
+            Expect.equal
+                (Some others)
+                expected
+                "An ID-less call prints the labelled UUID before dispatch"
 
     Expect.equal (ClaimGrind.Cli.Frames.exitCode admitted) code "Frame and process exits agree"
     use document = JsonDocument.Parse(ReadOnlyMemory result.StandardOutput)
@@ -163,6 +172,7 @@ let interactiveEnvironment (fixture: PublishedFixture.Fixture) username mode =
     values.Remove("CLAIMGRIND_OIDC_CLIENT_SECRET_FILE") |> ignore
     values["CLAIMGRIND_CLI_AUTH_MODE"] <- "interactive"
     values["CLAIMGRIND_OIDC_CLIENT_ID"] <- "cli"
+    values["CLAIMGRIND_OIDC_APPROVAL_CLIENT_ID"] <- "cli-approval"
     values["CLAIMGRIND_CLI_TEST_AUTH_MODE"] <- mode
 
     values["CLAIMGRIND_CLI_TEST_PROGRESS_FILE"] <-
@@ -178,6 +188,7 @@ let interactiveEnvironment (fixture: PublishedFixture.Fixture) username mode =
 
     values["CLAIMGRIND_CLI_TEST_ISSUER"] <- fixture.Issuer
     values["CLAIMGRIND_CLI_TEST_PUBLIC_CLIENT_ID"] <- "cli"
+    values["CLAIMGRIND_CLI_TEST_APPROVAL_CLIENT_ID"] <- "cli-approval"
     values["CLAIMGRIND_CLI_TEST_NODE"] <- nodeExecutable.Value
 
     values["CLAIMGRIND_CLI_TEST_DRIVER"] <-
@@ -187,7 +198,8 @@ let interactiveEnvironment (fixture: PublishedFixture.Fixture) username mode =
         FixtureFiles.text
             fixture.Directory
             (if OperatingSystem.IsMacOS() then "open" else "xdg-open")
-            "#!/bin/sh\nprintf 'launcher-started\\n' > \"$CLAIMGRIND_CLI_TEST_PROGRESS_FILE\"\nexec \"$CLAIMGRIND_CLI_TEST_NODE\" \"$CLAIMGRIND_CLI_TEST_DRIVER\" \"$@\" > \"$CLAIMGRIND_CLI_TEST_PROGRESS_FILE.stdout\" 2> \"$CLAIMGRIND_CLI_TEST_PROGRESS_FILE.stderr\"\n"
+            // An approval opens a second browser, which leaves its own evidence.
+            "#!/bin/sh\ncase \"$1\" in *client_id=cli-approval*) CLAIMGRIND_CLI_TEST_PROGRESS_FILE=\"$CLAIMGRIND_CLI_TEST_PROGRESS_FILE.approval\" ;; esac\nrm -f \"$CLAIMGRIND_CLI_TEST_PROGRESS_FILE.closed\"\nprintf 'launcher-started\\n' > \"$CLAIMGRIND_CLI_TEST_PROGRESS_FILE\"\nexec \"$CLAIMGRIND_CLI_TEST_NODE\" \"$CLAIMGRIND_CLI_TEST_DRIVER\" \"$@\" > \"$CLAIMGRIND_CLI_TEST_PROGRESS_FILE.stdout\" 2> \"$CLAIMGRIND_CLI_TEST_PROGRESS_FILE.stderr\"\n"
 
     File.SetUnixFileMode(
         launcher,
@@ -292,21 +304,6 @@ let caseGrantInputs role reference =
                 |}
         ]
 
-let private grantFrame actorId revision role =
-    frame
-        "operation.execute"
-        {|
-            operationId = id ()
-            task = "people.grant"
-            binding =
-                {|
-                    kind = "PEOPLE"
-                    actorId = actorId
-                    expectedRevision = revision
-                |}
-            inputs = installationGrantInputs role
-        |}
-
 let reviewedActorRevision fixture actorId =
     human fixture "synthetic-owner" "people.grants" {| actorId = actorId; limit = 1 |} 0
     |> require "SUCCEEDED"
@@ -337,100 +334,49 @@ let setGrant fixture target role active =
 
 let grant fixture target role = setGrant fixture target role true
 
-let private setupFrames (fixture: PublishedFixture.Fixture) =
-    let registrations =
-        [
-            "SERVICE", "service", "Published service", [ "CASE_HANDLER"; "PAYMENT_RECORDER" ]
-            "HUMAN", IdentityRealm.stewardSubject, "Published steward", [ "DATA_STEWARD" ]
-            "HUMAN", IdentityRealm.readerSubject, "Published reader", [ "CASE_READER" ]
-            "HUMAN",
-            IdentityRealm.editorSubject,
-            "Published editor",
-            [ "CASE_HANDLER"; "PAYMENT_RECORDER" ]
-        ]
-        |> List.collect (fun (kind, subject, displayName, roles) ->
-            let operation = id ()
-
-            frame
-                "operation.execute"
-                {|
-                    operationId = operation
-                    task = "people.register"
-                    binding =
-                        {|
-                            kind = "PEOPLE"
-                            expectedRevision = 0L
-                        |}
-                    inputs =
-                        dict
-                            [
-                                "input:principal.kind", box kind
-                                "input:principal.issuer", box fixture.Issuer
-                                "input:principal.subject", box subject
-                                "input:profile.displayName", box displayName
-                            ]
-                |}
-            :: (roles
-                |> List.mapi (fun index role -> grantFrame operation (int64 index + 1L) role)))
-
-    registrations
-
-let internal requireAcceptedReplies expected (result: ProcessRunner.Result) =
-    Expect.equal result.ExitCode 0 "Published CLI session exit"
-    Expect.equal result.StandardError.Length 0 "No private diagnostics"
-    let lines = UTF8Encoding(false, true).GetString(result.StandardOutput).Split('\n')
-    Expect.equal lines[lines.Length - 1] "" "Every reply ends with a newline"
-    Expect.equal (lines.Length - 1) expected "One reply for every people frame"
-
-    for line in lines[.. lines.Length - 2] do
-        let admitted =
-            ClaimGrind.Cli.Frames.decode (Encoding.UTF8.GetBytes line)
-            |> Result.defaultWith (fun _ ->
-                failtest "Setup output is an admitted closed reply frame")
-
-        use document = JsonDocument.Parse(line)
-        let reply = document.RootElement
-
-        if ClaimGrind.Cli.Frames.exitCode admitted <> 0 then
-            let resultKind =
-                match reply.GetProperty("result").TryGetProperty "outcome" with
-                | true, outcome -> outcome.GetProperty("kind").GetString()
-                | _ -> "local or host failure"
-
-            failtestf
-                "Setup frame exit %d (%s)"
-                (ClaimGrind.Cli.Frames.exitCode admitted)
-                resultKind
-
-        let receipt = reply |> require "ACCEPTED"
-
-        Expect.equal
-            (reply.GetProperty("endpoint").GetString())
+/// The people that the published checks act as, each admitted with every role at once.
+let private admissions (fixture: PublishedFixture.Fixture) =
+    [
+        "SERVICE", "service", "Published service", [ "CASE_HANDLER"; "PAYMENT_RECORDER" ]
+        "HUMAN", IdentityRealm.stewardSubject, "Published steward", [ "DATA_STEWARD" ]
+        "HUMAN", IdentityRealm.readerSubject, "Published reader", [ "CASE_READER" ]
+        "HUMAN",
+        IdentityRealm.editorSubject,
+        "Published editor",
+        [ "CASE_HANDLER"; "PAYMENT_RECORDER" ]
+    ]
+    |> List.map (fun (kind, subject, displayName, roles) ->
+        frame
             "operation.execute"
-            "Setup endpoint"
-
-        Expect.equal (reply.GetProperty("delivery").GetString()) "DELIVERED" "Setup delivered"
-
-        Expect.equal
-            (reply.GetProperty("operationId").GetString())
-            (receipt.GetProperty("operationId").GetString())
-            "Setup receipt identity"
+            {|
+                operationId = id ()
+                task = "people.admit"
+                binding =
+                    {|
+                        kind = "PEOPLE"
+                        expectedRevision = 0L
+                    |}
+                inputs =
+                    dict
+                        [
+                            "input:principal.kind", box kind
+                            "input:principal.issuer", box fixture.Issuer
+                            "input:principal.subject", box subject
+                            "input:profile.displayName", box displayName
+                            "input:grants", box (roles |> List.map installationGrantInputs)
+                        ]
+            |})
 
 let setup fixture =
     // The published owner credential must postdate bootstrap publication by more
     // than the allowed clock lead. The issuer stamps it in whole seconds.
     System.Threading.Thread.Sleep(TimeSpan.FromSeconds 3.)
-    let frames = setupFrames fixture
 
-    let source =
-        frames
-        |> List.map (fun value -> Array.append value [| byte '\n' |])
-        |> Array.concat
-
-    let environment = interactiveEnvironment fixture "synthetic-owner" "valid"
-
-    invoke fixture environment [ "batch" ] source 0
-    |> requireAcceptedReplies frames.Length
+    // The owner approves each admission, which a batch cannot ask for.
+    for admission in admissions fixture do
+        run fixture (interactiveEnvironment fixture "synthetic-owner" "valid") admission 0
+        |> require "ACCEPTED"
+        |> ignore
 
     // Automation begins with new service tokens. Let their whole-second issuance
     // exceed the maximum provider clock lead after the fixture's admissions commit.

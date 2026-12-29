@@ -1,3 +1,5 @@
+import type { PersonDocument } from "../../../../src/protocol/types";
+import type { PrivateAnswer } from "../../../../src/hooks/usePrivateAnswer";
 import { selectRowAction } from "../../../support/workspace-actions";
 import { operationAffordance } from "../../../support/affordances.fixtures";
 import { afterEach, expect, it, vi } from "vitest";
@@ -180,7 +182,8 @@ it("renders an opaque Core person title and binds revoke/navigation to typed con
         : [],
     )[0],
   );
-  expect(observed).toHaveBeenCalledWith(document);
+  const [answer] = observed.mock.calls.at(-1) as [PrivateAnswer<PersonDocument>];
+  expect(answer.read(({ subject }) => subject)).toEqual(document.subject);
 });
 it("does not publish a person document for a different requested actor", async () => {
   vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>().mockResolvedValue(response(document)));

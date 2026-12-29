@@ -1016,6 +1016,506 @@
         }
       }
     },
+    "/api/approval.start": {
+      "post": {
+        "operationId": "approval.start",
+        "x-claimgrind-effect": "READ",
+        "parameters": [
+          {
+            "name": "ClaimGrind-Contract",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[0-9a-f]{64})(?![\\s\\S])",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-ClaimGrind-Antiforgery",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2147483647
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "antiforgery": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "HTTP 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApprovalStartReply"
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "FAILED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "fault"
+                                ],
+                                "properties": {
+                                  "fault": {
+                                    "type": "object",
+                                    "required": [
+                                      "code"
+                                    ],
+                                    "properties": {
+                                      "code": {
+                                        "const": "CORE_STORE_UNAVAILABLE"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "allOf": [
+                                  {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "FAILED"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "object",
+                                    "required": [
+                                      "fault"
+                                    ],
+                                    "properties": {
+                                      "fault": {
+                                        "type": "object",
+                                        "required": [
+                                          "code"
+                                        ],
+                                        "properties": {
+                                          "code": {
+                                            "const": "CORE_STORE_UNAVAILABLE"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "COMMITTED_UNANCHORED"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "outcome"
+                            ],
+                            "properties": {
+                              "outcome": {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Host400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Host401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Host403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Host404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Host405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Host409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Host413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Host415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Host429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Host500"
+          },
+          "503": {
+            "description": "HTTP 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "hostFailure": {
+                              "$ref": "#/components/schemas/HostFailure"
+                            }
+                          },
+                          "required": [
+                            "hostFailure"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "hostFailure": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "SESSION_STORE_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "LOGOUT_UNCONFIRMED"
+                                    },
+                                    "phase": {
+                                      "type": "null"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "RUNTIME_STOPPING"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "WITNESS_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "WITNESS_INACTIVE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "REGISTER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "IDENTITY_PROVIDER_UNAVAILABLE"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "code": {
+                                      "const": "IDENTITY_PROVIDER_UNTRUSTED"
+                                    },
+                                    "phase": {
+                                      "const": "NOT_STARTED"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "phase"
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "hostFailure"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/ApprovalStartReply"
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "allOf": [
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "kind"
+                                  ],
+                                  "properties": {
+                                    "kind": {
+                                      "const": "FAILED"
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "fault"
+                                  ],
+                                  "properties": {
+                                    "fault": {
+                                      "type": "object",
+                                      "required": [
+                                        "code"
+                                      ],
+                                      "properties": {
+                                        "code": {
+                                          "const": "CORE_STORE_UNAVAILABLE"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "outcome"
+                              ],
+                              "properties": {
+                                "outcome": {
+                                  "allOf": [
+                                    {
+                                      "type": "object",
+                                      "required": [
+                                        "kind"
+                                      ],
+                                      "properties": {
+                                        "kind": {
+                                          "const": "FAILED"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "object",
+                                      "required": [
+                                        "fault"
+                                      ],
+                                      "properties": {
+                                        "fault": {
+                                          "type": "object",
+                                          "required": [
+                                            "code"
+                                          ],
+                                          "properties": {
+                                            "code": {
+                                              "const": "CORE_STORE_UNAVAILABLE"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "COMMITTED_UNANCHORED"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "outcome"
+                                ],
+                                "properties": {
+                                  "outcome": {
+                                    "type": "object",
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "const": "COMMITTED_UNANCHORED"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalStart"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/operation.preview": {
       "post": {
         "operationId": "operation.preview",
@@ -1587,6 +2087,16 @@
                 "DATA"
               ],
               "default": "DATA"
+            }
+          },
+          {
+            "name": "ClaimGrind-Approval",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2147483647
             }
           }
         ],
@@ -11095,6 +11605,34 @@
               ],
               "default": "DATA"
             }
+          },
+          {
+            "name": "ClaimGrind-Approval",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2147483647
+            }
+          },
+          {
+            "name": "ClaimGrind-Approval-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "name": "ClaimGrind-Approval-Proof",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2147483647
+            }
           }
         ],
         "security": [
@@ -11109,6 +11647,16 @@
         "responses": {
           "200": {
             "description": "HTTP 200",
+            "headers": {
+              "ClaimGrind-Approval-Proof": {
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2147483647
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -14291,6 +14839,13 @@
                   "$ref": "#/components/schemas/Uuid"
                 }
               },
+              "ClaimGrind-Requester": {
+                "x-claimgrind-csv-success-only": true,
+                "x-claimgrind-csv-required": true,
+                "schema": {
+                  "$ref": "#/components/schemas/Uuid"
+                }
+              },
               "Content-Encoding": {
                 "x-claimgrind-csv-success-only": true,
                 "x-claimgrind-csv-required": true,
@@ -15492,6 +16047,12 @@
                   "$ref": "#/components/schemas/Uuid"
                 }
               },
+              "ClaimGrind-Requester": {
+                "schema": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "x-claimgrind-binary-success-only": true
+              },
               "ClaimGrind-Case": {
                 "schema": {
                   "$ref": "#/components/schemas/Uuid"
@@ -16057,6 +16618,12 @@
                 "schema": {
                   "$ref": "#/components/schemas/Uuid"
                 }
+              },
+              "ClaimGrind-Requester": {
+                "schema": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "x-claimgrind-binary-success-only": true
               },
               "ClaimGrind-Case": {
                 "schema": {
@@ -17509,12 +18076,16 @@
                 "type": "null"
               }
             ]
+          },
+          "listChanged": {
+            "type": "boolean"
           }
         },
         "required": [
           "basis",
           "items",
-          "nextCursor"
+          "nextCursor",
+          "listChanged"
         ]
       },
       "AccessRequestSubmitReply": {
@@ -17647,6 +18218,12 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "traversal": {
+            "enum": [
+              "END_ON_CHANGE",
+              "KEEP_POSITION"
+            ]
+          },
           "cursor": {
             "type": "string",
             "minLength": 1,
@@ -21168,6 +21745,17 @@
             "minItems": 0,
             "maxItems": 4
           },
+          "input:traversal": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "END_ON_CHANGE",
+                "KEEP_POSITION"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 2
+          },
           "input:groupBy": {
             "type": "array",
             "items": {
@@ -21472,7 +22060,7 @@
           "input:deadlineOutcome": {
             "$ref": "#/components/schemas/InputAtom"
           },
-          "input:consistentSnapshot": {
+          "input:traversal": {
             "$ref": "#/components/schemas/InputAtom"
           },
           "input:includeInactive": {
@@ -21516,6 +22104,141 @@
           }
         },
         "required": []
+      },
+      "ApprovalHandoff": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2147483647
+          }
+        },
+        "required": [
+          "location"
+        ]
+      },
+      "ApprovalRequest": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ApprovalRequest.CHANGE"
+          },
+          {
+            "$ref": "#/components/schemas/ApprovalRequest.DISCLOSURE_TRAIL"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "CHANGE": "#/components/schemas/ApprovalRequest.CHANGE",
+            "DISCLOSURE_TRAIL": "#/components/schemas/ApprovalRequest.DISCLOSURE_TRAIL"
+          }
+        }
+      },
+      "ApprovalRequest.CHANGE": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "CHANGE"
+          },
+          "submission": {
+            "$ref": "#/components/schemas/OperationSubmission"
+          }
+        },
+        "required": [
+          "kind",
+          "submission"
+        ]
+      },
+      "ApprovalRequest.DISCLOSURE_TRAIL": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "DISCLOSURE_TRAIL"
+          },
+          "approvalId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "request": {
+            "$ref": "#/components/schemas/DisclosureTrailRequest"
+          }
+        },
+        "required": [
+          "kind",
+          "approvalId",
+          "request"
+        ]
+      },
+      "ApprovalStart": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request": {
+            "$ref": "#/components/schemas/ApprovalRequest"
+          },
+          "language": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request"
+        ]
+      },
+      "ApprovalStartReply": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/ApprovalStartReply.Outcome"
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "ApprovalStartReply.Outcome": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ApprovalStartReply.Outcome.SUCCEEDED"
+          },
+          {
+            "$ref": "#/components/schemas/DataRejected"
+          },
+          {
+            "$ref": "#/components/schemas/Failed"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "SUCCEEDED": "#/components/schemas/ApprovalStartReply.Outcome.SUCCEEDED",
+            "REJECTED": "#/components/schemas/DataRejected",
+            "FAILED": "#/components/schemas/Failed"
+          }
+        }
+      },
+      "ApprovalStartReply.Outcome.SUCCEEDED": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "SUCCEEDED"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ApprovalHandoff"
+          },
+          "view": {
+            "$ref": "#/components/schemas/Screen"
+          }
+        },
+        "required": [
+          "kind",
+          "data",
+          "view"
+        ]
       },
       "AssigneePage": {
         "type": "object",
@@ -24431,8 +25154,11 @@
             "minLength": 10,
             "maxLength": 10
           },
-          "consistentSnapshot": {
-            "type": "boolean"
+          "traversal": {
+            "enum": [
+              "END_ON_CHANGE",
+              "KEEP_POSITION"
+            ]
           }
         },
         "required": [
@@ -27254,7 +27980,7 @@
               "$ref": "#/components/schemas/InstallationOffer"
             },
             "minItems": 0,
-            "maxItems": 12
+            "maxItems": 13
           },
           "basis": {
             "$ref": "#/components/schemas/WorkDateBasis"
@@ -27290,6 +28016,9 @@
             },
             "minItems": 0,
             "maxItems": 11
+          },
+          "listChanged": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -27301,7 +28030,8 @@
           "wrongReferenceCheckDigits",
           "authorizedScopeEmpty",
           "order",
-          "viewCounts"
+          "viewCounts",
+          "listChanged"
         ]
       },
       "ChangeReferences": {
@@ -27813,6 +28543,9 @@
             "$ref": "#/components/schemas/DataRejection.TRAVERSAL_CHANGED"
           },
           {
+            "$ref": "#/components/schemas/DataRejection.APPROVAL_REQUIRED"
+          },
+          {
             "$ref": "#/components/schemas/DataRejection.RESOURCE_UNAVAILABLE"
           },
           {
@@ -27862,6 +28595,7 @@
             "NO_CHANGES": "#/components/schemas/DataRejection.ATTACHMENT_PREVIEW_UNAVAILABLE",
             "TRAVERSAL_CHANGED": "#/components/schemas/DataRejection.TRAVERSAL_CHANGED",
             "INVALID_CURSOR": "#/components/schemas/DataRejection.TRAVERSAL_CHANGED",
+            "APPROVAL_REQUIRED": "#/components/schemas/DataRejection.APPROVAL_REQUIRED",
             "RESOURCE_UNAVAILABLE": "#/components/schemas/DataRejection.RESOURCE_UNAVAILABLE",
             "REQUESTER_NOT_ACTIVE": "#/components/schemas/DataRejection.REQUESTER_NOT_ACTIVE",
             "NOT_AUTHORIZED": "#/components/schemas/DataRejection.NOT_AUTHORIZED",
@@ -27869,6 +28603,22 @@
             "HUMAN_PRINCIPAL_REQUIRED": "#/components/schemas/DataRejection.HUMAN_PRINCIPAL_REQUIRED"
           }
         }
+      },
+      "DataRejection.APPROVAL_REQUIRED": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": "APPROVAL_REQUIRED"
+          },
+          "action": {
+            "const": "APPROVE"
+          }
+        },
+        "required": [
+          "code",
+          "action"
+        ]
       },
       "DataRejection.ASSIGNEE_UNAVAILABLE": {
         "type": "object",
@@ -28306,7 +29056,8 @@
               "NOT_REGISTERED",
               "ACCESS_PENDING",
               "FORMER_IDENTITY",
-              "SIGN_IN_REQUIRED"
+              "SIGN_IN_REQUIRED",
+              "SECOND_FACTOR_REQUIRED"
             ]
           }
         },
@@ -29136,7 +29887,8 @@
               "NOT_REGISTERED",
               "ACCESS_PENDING",
               "FORMER_IDENTITY",
-              "SIGN_IN_REQUIRED"
+              "SIGN_IN_REQUIRED",
+              "SECOND_FACTOR_REQUIRED"
             ]
           },
           "installationId": {
@@ -30204,6 +30956,7 @@
               "enum": [
                 "people.provisionOwner",
                 "people.recoverOwner",
+                "people.endAccess",
                 "people.register",
                 "people.grant",
                 "people.revoke",
@@ -30216,7 +30969,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 11
+            "maxItems": 12
           },
           "profileSeed": {
             "oneOf": [
@@ -30915,6 +31668,7 @@
               "ASK_FOR_ACCESS",
               "REVIEW_LATEST",
               "REFRESH_PRECONDITION",
+              "APPROVE",
               "NONE_REQUIRED"
             ]
           }
@@ -31964,6 +32718,7 @@
             "enum": [
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -34310,6 +35065,7 @@
               "case.erase",
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -34428,6 +35184,9 @@
           },
           "peopleAccess": {
             "$ref": "#/components/schemas/ReviewedPeopleAccess"
+          },
+          "requiresApproval": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -36424,6 +37183,7 @@
             "enum": [
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -36585,6 +37345,7 @@
             "enum": [
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -37611,7 +38372,8 @@
               "NOT_REGISTERED",
               "ACCESS_PENDING",
               "FORMER_IDENTITY",
-              "SIGN_IN_REQUIRED"
+              "SIGN_IN_REQUIRED",
+              "SECOND_FACTOR_REQUIRED"
             ]
           }
         },
@@ -37723,6 +38485,7 @@
               "case.erase",
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -37926,7 +38689,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -37954,7 +38717,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -37988,7 +38751,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38016,7 +38779,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38054,7 +38817,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38084,7 +38847,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38114,7 +38877,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38145,7 +38908,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38170,7 +38933,7 @@
               "const": "CLEAR"
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38201,7 +38964,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38231,7 +38994,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38284,7 +39047,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38312,7 +39075,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38341,7 +39104,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38370,7 +39133,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38401,7 +39164,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38431,7 +39194,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38459,7 +39222,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38487,7 +39250,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38518,7 +39281,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38547,7 +39310,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38575,7 +39338,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38604,7 +39367,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38633,11 +39396,12 @@
                 "NOT_REGISTERED",
                 "ACCESS_PENDING",
                 "FORMER_IDENTITY",
-                "SIGN_IN_REQUIRED"
+                "SIGN_IN_REQUIRED",
+                "SECOND_FACTOR_REQUIRED"
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38670,7 +39434,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38698,7 +39462,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38726,7 +39490,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38765,6 +39529,7 @@
                 "case.erase",
                 "people.provisionOwner",
                 "people.recoverOwner",
+                "people.endAccess",
                 "people.register",
                 "people.grant",
                 "people.revoke",
@@ -38793,7 +39558,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -38822,7 +39587,7 @@
               ]
             },
             "minItems": 0,
-            "maxItems": 41
+            "maxItems": 42
           }
         },
         "required": [
@@ -40156,6 +40921,7 @@
             "enum": [
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -40818,6 +41584,7 @@
               "case.erase",
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",
@@ -41723,8 +42490,11 @@
           "includeInactive": {
             "type": "boolean"
           },
-          "consistentSnapshot": {
-            "type": "boolean"
+          "traversal": {
+            "enum": [
+              "END_ON_CHANGE",
+              "KEEP_POSITION"
+            ]
           },
           "cursor": {
             "type": "string",
@@ -41838,13 +42608,17 @@
                 "type": "null"
               }
             ]
+          },
+          "listChanged": {
+            "type": "boolean"
           }
         },
         "required": [
           "basis",
           "items",
           "viewCounts",
-          "nextCursor"
+          "nextCursor",
+          "listChanged"
         ]
       },
       "ReminderPartDescription": {
@@ -42352,6 +43126,9 @@
           },
           {
             "$ref": "#/components/schemas/RequesterState.SIGN_IN_REQUIRED"
+          },
+          {
+            "$ref": "#/components/schemas/RequesterState.SECOND_FACTOR_REQUIRED"
           }
         ],
         "discriminator": {
@@ -42363,7 +43140,8 @@
             "NOT_REGISTERED": "#/components/schemas/RequesterState.NOT_REGISTERED",
             "ACCESS_PENDING": "#/components/schemas/RequesterState.ACCESS_PENDING",
             "FORMER_IDENTITY": "#/components/schemas/RequesterState.FORMER_IDENTITY",
-            "SIGN_IN_REQUIRED": "#/components/schemas/RequesterState.SIGN_IN_REQUIRED"
+            "SIGN_IN_REQUIRED": "#/components/schemas/RequesterState.SIGN_IN_REQUIRED",
+            "SECOND_FACTOR_REQUIRED": "#/components/schemas/RequesterState.SECOND_FACTOR_REQUIRED"
           }
         }
       },
@@ -42468,7 +43246,7 @@
               "$ref": "#/components/schemas/InstallationOffer"
             },
             "minItems": 0,
-            "maxItems": 12
+            "maxItems": 13
           },
           "actorId": {
             "$ref": "#/components/schemas/Uuid"
@@ -42607,6 +43385,18 @@
           "installationId",
           "businessDate",
           "timeZone"
+        ]
+      },
+      "RequesterState.SECOND_FACTOR_REQUIRED": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "SECOND_FACTOR_REQUIRED"
+          }
+        },
+        "required": [
+          "kind"
         ]
       },
       "RequesterState.SIGN_IN_REQUIRED": {
@@ -43042,6 +43832,9 @@
             "$ref": "#/components/schemas/ScopedDiagnostic.TRAVERSAL_CHANGED"
           },
           {
+            "$ref": "#/components/schemas/ScopedDiagnostic.APPROVAL_REQUIRED"
+          },
+          {
             "$ref": "#/components/schemas/ScopedDiagnostic.RESOURCE_UNAVAILABLE"
           },
           {
@@ -43089,6 +43882,7 @@
             "NO_CHANGES": "#/components/schemas/ScopedDiagnostic.ATTACHMENT_PREVIEW_UNAVAILABLE",
             "TRAVERSAL_CHANGED": "#/components/schemas/ScopedDiagnostic.TRAVERSAL_CHANGED",
             "INVALID_CURSOR": "#/components/schemas/ScopedDiagnostic.TRAVERSAL_CHANGED",
+            "APPROVAL_REQUIRED": "#/components/schemas/ScopedDiagnostic.APPROVAL_REQUIRED",
             "RESOURCE_UNAVAILABLE": "#/components/schemas/ScopedDiagnostic.RESOURCE_UNAVAILABLE",
             "REQUESTER_NOT_ACTIVE": "#/components/schemas/ScopedDiagnostic.REQUESTER_NOT_ACTIVE",
             "NOT_AUTHORIZED": "#/components/schemas/ScopedDiagnostic.NOT_AUTHORIZED",
@@ -43096,6 +43890,22 @@
             "HUMAN_PRINCIPAL_REQUIRED": "#/components/schemas/ScopedDiagnostic.HUMAN_PRINCIPAL_REQUIRED"
           }
         }
+      },
+      "ScopedDiagnostic.APPROVAL_REQUIRED": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "const": "APPROVAL_REQUIRED"
+          },
+          "action": {
+            "const": "APPROVE"
+          }
+        },
+        "required": [
+          "code",
+          "action"
+        ]
       },
       "ScopedDiagnostic.ASSIGNEE_UNAVAILABLE": {
         "type": "object",
@@ -43513,7 +44323,8 @@
               "NOT_REGISTERED",
               "ACCESS_PENDING",
               "FORMER_IDENTITY",
-              "SIGN_IN_REQUIRED"
+              "SIGN_IN_REQUIRED",
+              "SECOND_FACTOR_REQUIRED"
             ]
           }
         },
@@ -43959,12 +44770,26 @@
                 "type": "null"
               }
             ]
+          },
+          "sessionName": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(?:[0-9a-f]{64})(?![\\s\\S])",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "authenticated",
           "contractIdentity",
-          "antiforgeryToken"
+          "antiforgeryToken",
+          "sessionName"
         ]
       },
       "SessionReply": {
@@ -44532,7 +45357,7 @@
           "input:reminderDue",
           "input:reminderKind",
           "input:deadlineOutcome",
-          "input:consistentSnapshot",
+          "input:traversal",
           "input:includeInactive",
           "input:settleOnly",
           "input:confirmRetirement",
@@ -45566,6 +46391,7 @@
               "case.erase",
               "people.provisionOwner",
               "people.recoverOwner",
+              "people.endAccess",
               "people.register",
               "people.grant",
               "people.revoke",

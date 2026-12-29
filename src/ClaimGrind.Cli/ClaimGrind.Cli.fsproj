@@ -27,6 +27,8 @@
     <Compile Include="Delivery/ServiceReply.fs" />
     <Compile Include="Delivery/AttachmentFiles.fs" />
     <Compile Include="Delivery/FrameReader.fs" />
+    <Compile Include="Authentication/AccessFailure.fs" />
+    <Compile Include="Authentication/ApprovalToken.fs" />
     <Compile Include="Delivery/Frames.fs" />
     <Compile Include="Recovery/RecoveryJournal.fs" />
     <Compile Include="Grammar/Schemas.fs" />
@@ -45,7 +47,6 @@
     <Compile Include="Text/ContractDiscovery.fs" />
     <Compile Include="Text/Discovery.fs" />
     <Compile Include="Text/CliDiscovery.fs" />
-    <Compile Include="Authentication/AccessFailure.fs" />
     <Compile Include="Authentication/RemoteTls.fs" />
     <Compile Include="Authentication/HttpRequestDeadline.fs" />
     <Compile Include="Authentication/AccessTokens.fs" />

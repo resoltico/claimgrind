@@ -25,6 +25,7 @@ let private database (image: string) initdbArguments runId =
         .WithLabel("claimgrind.test-run", runId)
         .WithTmpfsMount("/var/lib/postgresql")
         .WithCommand("-c", "fsync=on")
+        .WithCreateParameterModifier(FixturePorts.publish)
         .WithWaitStrategy(ClaimGrind.TestSupport.PostgresReadiness.strategy ())
         .Build()
 
@@ -120,7 +121,12 @@ let private webEnvironment
             FixtureFiles.text directory "web.secret" identity.WebSecret
             "CLAIMGRIND_OIDC_API_AUDIENCE", "api"
             "CLAIMGRIND_OIDC_CLI_CLIENT_ID", "cli"
+            "CLAIMGRIND_OIDC_CLI_APPROVAL_CLIENT_ID", "cli-approval"
+            "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_ID", "web-approval"
+            "CLAIMGRIND_OIDC_WEB_APPROVAL_CLIENT_SECRET_FILE",
+            FixtureFiles.text directory "web-approval.secret" identity.WebApprovalSecret
             "CLAIMGRIND_OIDC_SERVICE_CLIENT_IDS", "service,second-service"
+            "CLAIMGRIND_OIDC_ACCEPTED_AMR", SyntheticMethod.Name
             "CLAIMGRIND_OIDC_CA_CERT_FILE",
             FixtureFiles.text directory "identity.pem" (identity.Root.ExportCertificatePem())
         ] do
@@ -480,8 +486,8 @@ type Fixture(?corePermits: int) =
             resource
 
         try
-            let originPort = hold (FixtureFiles.port ())
-            let backendPort = hold (FixtureFiles.port ())
+            let originPort = hold (FixturePorts.port ())
+            let backendPort = hold (FixturePorts.port ())
 
             let identity =
                 new IdentityServer.Identity(
@@ -701,7 +707,7 @@ type Fixture(?corePermits: int) =
 
     member _.WithAdditionalWeb(action: (unit -> unit) * (unit -> unit) -> Task<'Value>) =
         task {
-            use additionalPort = FixtureFiles.port ()
+            use additionalPort = FixturePorts.port ()
             let additionalBackend = additionalPort.Https
             let settings = Dictionary<string, string>()
 

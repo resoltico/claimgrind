@@ -14,6 +14,7 @@ import {
   showExactLookup,
   chooseChoice,
 } from "./workspace-navigation";
+import { approveInWindow, reviewedContent } from "./approvals";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "./fixtures";
 import { openCase, startAct, recordReviewed } from "./case-workflow";
@@ -92,9 +93,15 @@ const stewardAct = async (
   const pending = page.waitForResponse(
     (reply) => new URL(reply.url()).pathname === "/api/operation.execute",
   );
-  await recordReviewed(page);
+  if (kind === "case.erase") {
+    await approveInWindow(page, () => recordReviewed(page), "synthetic-steward");
+  } else {
+    await recordReviewed(page);
+  }
   const reply = await pending;
-  expect(reply.request().postData()).toBe(preview.request().postData());
+  expect(reviewedContent(reply.request().postData())).toEqual(
+    reviewedContent(preview.request().postData()),
+  );
   const operationExecuteReply = (await reply.json()) as ResponseFor<"operation.execute", "HUMAN">;
   if (operationExecuteReply.representation !== "HUMAN") {
     throw new Error("Missing stewardship response.");
@@ -219,9 +226,11 @@ const submitPeople = async (page: Page, expected: "ACCEPTED" | "REJECTED", subje
   const pending = page.waitForResponse(
     (reply) => new URL(reply.url()).pathname === "/api/operation.execute",
   );
-  await dialog.locator("button[data-confirm-operation]").click();
+  await approveInWindow(page, () => dialog.locator("button[data-confirm-operation]").click());
   const reply = await pending;
-  expect(reply.request().postData()).toBe(previewResponse.request().postData());
+  expect(reviewedContent(reply.request().postData())).toEqual(
+    reviewedContent(previewResponse.request().postData()),
+  );
   const operationExecuteReply = (await reply.json()) as ResponseFor<"operation.execute", "HUMAN">;
   if (
     operationExecuteReply.representation !== "HUMAN" ||

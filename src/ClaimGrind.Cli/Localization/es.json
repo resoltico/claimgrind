@@ -14,6 +14,21 @@
     "source": "dfb0a6878428",
     "machineMade": true
   },
+  "cli.approvalSignIn": {
+    "text": "Este cambio necesita tu aprobación. Vuelve a iniciar sesión en el navegador para aprobar exactamente esta solicitud: {request}",
+    "source": "0dacd8bb4874",
+    "machineMade": true
+  },
+  "cli.readApprovalSignIn": {
+    "text": "Leer esto necesita su aprobación. Vuelva a iniciar sesión en el navegador para aprobar exactamente esta solicitud: {request}",
+    "source": "c0e4c3ea0983",
+    "machineMade": true
+  },
+  "cli.approvalOutsideBatch": {
+    "text": "Esta solicitud necesita tu aprobación, y un lote no puede pedirla. Envíala por separado: {command}",
+    "source": "5ae2c82ecf00",
+    "machineMade": true
+  },
   "cli.callbackAccepted": {
     "text": "Has iniciado sesión. Puedes cerrar esta pestaña y volver al terminal.",
     "source": "1fccb6eb38a8",
@@ -77,6 +92,16 @@
   "cli.configuration.privateInputRefused": {
     "text": "ClaimGrind no pudo leer el archivo indicado en {setting} como archivo de entrada privado.",
     "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind no pudo leer el archivo del certificado de CA indicado en {setting}.",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "Otros pueden escribir en el archivo del certificado de CA indicado en {setting}. Quite el permiso de escritura a su grupo y a todos los demás.",
+    "source": "f63f364de90b",
     "machineMade": true
   },
   "cli.configuration.trustRootInvalid": {
@@ -335,8 +360,8 @@
     "machineMade": true
   },
   "cli.help.liveTraversal": {
-    "text": "Al leer páginas de texto o JSON se vuelve a comprobar el acceso y puede ser necesario empezar desde la primera página. Usa --consistent-snapshot, cuando esté disponible, para exigir el mismo estado del registro.\nCSV verifica su propio cursor de continuación y no admite --consistent-snapshot. Con --all --format csv, si se rechaza una página posterior, se conservan los bytes ya escritos en stdout y el comando termina con un aviso de exportación incompleta.",
-    "source": "446bd2885523",
+    "text": "Al leer páginas de texto o JSON se vuelve a comprobar el acceso. Si una lista ha cambiado desde su primera página, termina ahí y hay que empezar de nuevo. Con --traversal KEEP_POSITION, cuando esté disponible, continúa en el mismo lugar e indica que ha cambiado.\nCSV verifica su propio cursor de continuación y no admite --traversal. Con --all --format csv, si se rechaza una página posterior, se conservan los bytes ya escritos en stdout y el comando termina con un aviso de exportación incompleta.",
+    "source": "d8bc50120168",
     "machineMade": true
   },
   "cli.help.recovery": {

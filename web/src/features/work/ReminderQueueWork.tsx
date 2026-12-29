@@ -1,11 +1,12 @@
 import { CsvExportButton } from "../../components/CsvExportButton";
-import { apiEndpoints, type CurrentCase, isCurrentCase } from "../../api/service";
+import { apiEndpoints, isCurrentCase } from "../../api/service";
+import { isDisclosureRefused } from "../../api/outcomes";
 import type { BoundOperationAffordance, OperationAffordance } from "../../operation/affordances";
 
 import type { MutationLockChange } from "../../hooks/useWorkspaceMutationLock";
 import { useRef, useState, type ReactNode } from "react";
 import { useSessionContext } from "../../session/SessionContext";
-import type { ReminderListRequest } from "@contracts/client";
+import type { CaseSelector, ReminderListRequest } from "@contracts/client";
 import type { OperationReceipt } from "../../protocol/types";
 
 import { operationTask } from "../../protocol/taskCatalog";
@@ -16,50 +17,54 @@ import { NoticeView } from "../../presentation/Message";
 import { renderCatalogKey } from "../../presentation/messages";
 import { WorkDialog } from "../../ui/WorkDialog";
 import { ReminderList, type ReminderQueueLayout } from "./ReminderList";
-import { WorkOperation } from "./WorkOperation";
+import { OpenedWorkOperation } from "./WorkOperation";
+import type { OperationOpening } from "../../operation/opening";
+import { useOpenings } from "../../hooks/EndpointProvider";
 
 type Selection = {
-  action: BoundOperationAffordance<"REMINDER">;
+  opening: OperationOpening;
+  task: BoundOperationAffordance<"REMINDER">["task"];
+  target: CaseSelector;
+  /** The reminder, or the task for one that does not exist yet. */
+  identity: string;
   anchor: string | null;
   readId: string;
   implicit: boolean;
 };
-const isReminderAction = (action: OperationAffordance): action is Selection["action"] =>
-  action.binding.kind === "REMINDER";
+const isReminderAction = (
+  action: OperationAffordance,
+): action is BoundOperationAffordance<"REMINDER"> => action.binding.kind === "REMINDER";
 const SelectedReminder = ({
   selection,
   close,
   recorded,
   onLockChange,
   disclosureAvailable,
-  refused,
 }: {
   selection: Selection;
   close: () => void;
   recorded: (receipt: OperationReceipt, operationId: string) => void;
   onLockChange: MutationLockChange;
   disclosureAvailable: boolean;
-  refused: () => void;
 }) => {
   const p = usePresentation();
-  const { action } = selection;
-  const kind = action.task;
-  const { binding } = action;
   const query = useEndpoint(
     apiEndpoints.caseGet,
-    { target: binding.target },
+    { target: selection.target },
     disclosureAvailable,
     selection.readId,
   );
   const current = query.value?.outcome.kind === "SUCCEEDED" ? query.value.outcome.document : null;
-  const [parent, setParent] = useState<CurrentCase | null>(null);
+  const [opening, setOpening] = useState(selection.opening);
+  const openings = useOpenings();
+  const waiting = openings.read(opening, (opened) => opened.current === null) === true;
   const admitted = isCurrentCase(current) ? current : null;
-  if (parent === null && admitted !== null) {
-    setParent(admitted);
+  if (waiting && admitted !== null) {
+    setOpening(openings.inCase(opening, admitted));
   }
-  const task = operationTask(kind);
+  const task = operationTask(selection.task);
   const title = renderCatalogKey(p, task.labelId);
-  if (parent === null) {
+  if (waiting) {
     return (
       <WorkDialog
         title={title}
@@ -83,21 +88,19 @@ const SelectedReminder = ({
     );
   }
   return (
-    <WorkOperation
-      current={parent}
+    <OpenedWorkOperation
+      opening={opening}
       observedCase={admitted}
+      caseRefused={query.result !== null && isDisclosureRefused(query.result)}
       subject="REMINDER"
       implicit={selection.implicit}
       kind={task.id}
-      targetIdentity={"reminderId" in binding ? binding.reminderId : action.task}
+      targetIdentity={selection.identity}
       {...(selection.anchor === null ? {} : { completionAnchor: selection.anchor })}
-      affordance={action}
-      binding={binding}
       disclosureAvailable={disclosureAvailable}
       onClose={close}
       onRecorded={recorded}
       onLockChange={onLockChange}
-      onDisclosureRefused={refused}
     />
   );
 };
@@ -105,7 +108,7 @@ const SelectedReminder = ({
 type QueueProps = {
   renderQueue?: ReminderQueueLayout;
   renderToolbar: (exportAction: ReactNode) => ReactNode;
-  filter: Omit<ReminderListRequest, "cursor" | "limit" | "consistentSnapshot">;
+  filter: Omit<ReminderListRequest, "cursor" | "limit" | "traversal">;
   onLockChange: MutationLockChange;
   disclosureAvailable: boolean;
 };
@@ -116,10 +119,9 @@ const AvailableReminderQueueWork = ({
   onLockChange,
   disclosureAvailable,
 }: QueueProps) => {
-  const p = usePresentation();
+  const openings = useOpenings();
   const [selection, setSelection] = useState<Selection | null>(null);
   const [refresh, setRefresh] = useState(0);
-  const [masked, setMasked] = useState(false);
   const focus = useRef<string | null>(null);
   const close = () => {
     setSelection(null);
@@ -132,13 +134,13 @@ const AvailableReminderQueueWork = ({
   const toolbar = renderToolbar(
     <CsvExportButton
       selection={{ query: apiEndpoints.reminderList, selection: filter }}
-      available={disclosureAvailable && !masked}
+      available={disclosureAvailable}
     />,
   );
   return (
     <>
       {renderQueue === undefined ? toolbar : null}
-      {disclosureAvailable && !masked ? (
+      {disclosureAvailable ? (
         <ReminderList
           key={refresh}
           filter={filter}
@@ -161,7 +163,10 @@ const AvailableReminderQueueWork = ({
               (document.activeElement instanceof HTMLElement ? document.activeElement.id : null);
             if (isReminderAction(action)) {
               setSelection({
-                action,
+                opening: openings.seal({ current: null, affordance: action }),
+                task: action.task,
+                target: action.binding.target,
+                identity: "reminderId" in action.binding ? action.binding.reminderId : action.task,
                 implicit,
                 anchor: focus.current,
                 readId: crypto.randomUUID(),
@@ -172,17 +177,6 @@ const AvailableReminderQueueWork = ({
       ) : (
         (renderQueue?.(toolbar, null, false) ?? null)
       )}
-      {masked && selection === null ? (
-        <button
-          type="button"
-          onClick={() => {
-            setMasked(false);
-            setRefresh((value) => value + 1);
-          }}
-        >
-          {p.text("ui.refreshWork")}
-        </button>
-      ) : null}
       {selection === null ? null : (
         <SelectedReminder
           key={selection.readId}
@@ -190,11 +184,7 @@ const AvailableReminderQueueWork = ({
           close={close}
           onLockChange={onLockChange}
           disclosureAvailable={disclosureAvailable}
-          refused={() => {
-            setMasked(true);
-          }}
           recorded={() => {
-            setMasked(false);
             setRefresh((value) => value + 1);
             close();
           }}

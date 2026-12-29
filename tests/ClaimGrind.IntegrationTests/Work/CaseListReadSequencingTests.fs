@@ -102,7 +102,7 @@ let private withCases check =
                 :> IStore)
 
         let reply =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 opener
                 (Submissions.createRaw
                     "case.open"
@@ -132,7 +132,7 @@ let private withCases check =
                     "people.register"
                     (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.actorProfile))
 
-            return! Service.executeSubmission (admin) submission (CancellationToken.None)
+            return! ApprovedService.executeSubmission (admin) submission (CancellationToken.None)
         })
         |> fun pending -> pending.GetAwaiter().GetResult()
 
@@ -158,7 +158,7 @@ let private read core text statuses limit =
     Service.list
         core
         {
-            ConsistentSnapshot = None
+            Traversal = None
             Page = { AfterCursor = None; Limit = limit }
             Filter = CaseListFilter.create [] statuses [] (Some text) (Some CaseListOrder.Reference)
         }
@@ -199,7 +199,7 @@ let tests =
                             Service.list
                                 core
                                 {
-                                    ConsistentSnapshot = None
+                                    Traversal = None
                                     Page = { AfterCursor = after; Limit = limit }
                                     Filter = filter
                                 }
@@ -340,7 +340,7 @@ let tests =
                                 None
 
                         let reply =
-                            Service.executeSubmission
+                            ApprovedService.executeSubmission
                                 core
                                 (Submissions.createRaw
                                     taskName

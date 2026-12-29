@@ -31,7 +31,11 @@ type OidcConfiguration =
         ClientSecret: string
         ApiAudience: string
         CliClientId: string
+        CliApprovalClientId: string
+        WebApprovalClientId: string
+        WebApprovalClientSecret: string
         ServiceClientIds: Set<string>
+        AcceptedMethods: AcceptedMethods
     }
 
 /// The writer: storage, keys, sessions and identity. Its binding names the public origin; the
@@ -85,15 +89,18 @@ module Configuration =
         |> Option.defaultWith (fun () ->
             WebStartupDiagnostics.refuse (WebStartupProblem.MissingSetting setting))
 
-    let private boundedInt setting maximum (raw: string) =
+    let private boundedInt setting minimum maximum (raw: string) =
         match Int32.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture) with
-        | true, value when value >= 1 && value <= maximum -> value
+        | true, value when value >= minimum && value <= maximum -> value
         | _ -> invalid setting
 
-    let private number read setting fallback maximum =
+    let private numberFrom minimum read setting fallback maximum =
         read setting
-        |> Option.map (boundedInt setting maximum)
+        |> Option.map (boundedInt setting minimum maximum)
         |> Option.defaultValue fallback
+
+    let private number read setting fallback maximum =
+        numberFrom 1 read setting fallback maximum
 
     let private trustPath (validation: StartupValidation) read setting origin =
         match read setting with
@@ -124,7 +131,7 @@ module Configuration =
         let port =
             optionalText read WebSetting.ListenPort
             |> Option.bind (fun value ->
-                validation.Check(fun () -> boundedInt WebSetting.ListenPort 65535 value))
+                validation.Check(fun () -> boundedInt WebSetting.ListenPort 1 65535 value))
 
         let binding =
             match origin, address with
@@ -176,6 +183,8 @@ module Configuration =
         let clientId = identifier WebSetting.OidcClientId
         let audience = identifier WebSetting.OidcApiAudience
         let cliClient = identifier WebSetting.OidcCliClientId
+        let cliApprovalClient = identifier WebSetting.OidcCliApprovalClientId
+        let webApprovalClient = identifier WebSetting.OidcWebApprovalClientId
 
         let serviceClients =
             identifier WebSetting.OidcServiceClientIds
@@ -188,17 +197,42 @@ module Configuration =
 
                     names))
 
-        let secret =
-            check WebSetting.OidcClientSecretFile (fun path ->
+        let acceptedMethods =
+            validation.Check(fun () -> required read WebSetting.OidcAcceptedAmr)
+            |> Option.bind (fun value ->
+                match AcceptedMethods.parse value with
+                | Ok methods -> Some methods
+                | Error problems ->
+                    for problem in problems do
+                        validation.Add(
+                            match problem with
+                            | MethodListProblem.Malformed ->
+                                WebStartupProblem.InvalidSetting WebSetting.OidcAcceptedAmr
+                            | MethodListProblem.Insufficient(value, shows) ->
+                                WebStartupProblem.OidcMethodInsufficient(value, shows)
+                        )
+
+                    None)
+
+        let secretFrom setting =
+            check setting (fun path ->
                 match PrivateInputs.text 8192 path with
                 | Ok value when not (String.IsNullOrWhiteSpace value) -> value.Trim()
-                | _ -> WebStartupDiagnostics.refuse WebStartupProblem.OidcPrivateInputRefused)
+                | _ ->
+                    WebStartupDiagnostics.refuse (
+                        WebStartupProblem.OidcPrivateInputRefused setting
+                    ))
+
+        let secret = secretFrom WebSetting.OidcClientSecretFile
+        let webApprovalSecret = secretFrom WebSetting.OidcWebApprovalClientSecretFile
 
         let namedIdentifiers =
             [
                 WebSetting.OidcClientId, clientId |> Option.toList
                 WebSetting.OidcApiAudience, audience |> Option.toList
                 WebSetting.OidcCliClientId, cliClient |> Option.toList
+                WebSetting.OidcCliApprovalClientId, cliApprovalClient |> Option.toList
+                WebSetting.OidcWebApprovalClientId, webApprovalClient |> Option.toList
                 WebSetting.OidcServiceClientIds, defaultArg serviceClients []
             ]
 
@@ -210,13 +244,28 @@ module Configuration =
 
         let root = trustPath validation read WebSetting.OidcCaCertFile issuer
 
-        match issuer, clientId, audience, cliClient, serviceClients, secret with
+        match
+            issuer,
+            clientId,
+            audience,
+            cliClient,
+            cliApprovalClient,
+            webApprovalClient,
+            serviceClients,
+            acceptedMethods,
+            secret,
+            webApprovalSecret
+        with
         | Some issuer,
           Some clientId,
           Some audience,
           Some cliClient,
+          Some cliApprovalClient,
+          Some webApprovalClient,
           Some serviceClients,
-          Some secret ->
+          Some acceptedMethods,
+          Some secret,
+          Some webApprovalSecret ->
             Some
                 {
                     Issuer = issuer
@@ -225,7 +274,11 @@ module Configuration =
                     ClientSecret = secret
                     ApiAudience = audience
                     CliClientId = cliClient
+                    CliApprovalClientId = cliApprovalClient
+                    WebApprovalClientId = webApprovalClient
+                    WebApprovalClientSecret = webApprovalSecret
                     ServiceClientIds = Set.ofList serviceClients
+                    AcceptedMethods = acceptedMethods
                 },
             root
         | _ -> None, root
@@ -410,7 +463,10 @@ module Configuration =
                     AdmissionPolicy.maximumQueuedWriters)
 
         let login = validation.Check(fun () -> number normal WebSetting.LoginPermits 60 600)
-        let idle = validation.Check(fun () -> number normal WebSetting.SessionIdle 30 30)
+        // A page learns of the end with its next answer, up to 12 seconds later. A shorter limit
+        // would leave too little of the notice before it.
+        let idle =
+            validation.Check(fun () -> numberFrom 2 normal WebSetting.SessionIdle 30 30)
 
         let signIn = int SignInLifetime.maximum.TotalMinutes
 

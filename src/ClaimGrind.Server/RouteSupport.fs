@@ -30,6 +30,10 @@ module internal RouteSupport =
         HttpHeaders.noStore context
         HttpBody.closeIfDeclaredOverTransportLimit context
 
+        // The rest of a body that proved too large while it was read is not worth receiving.
+        if reason = HostFailureReason.BodyTooLarge then
+            HttpBody.closeHttp1 context
+
         if reason = HostFailureReason.RateLimited then
             context.Response.Headers.RetryAfter <- "1"
 
@@ -209,7 +213,7 @@ module internal RouteSupport =
         match result.Response with
         | RouteBody.Json value -> WebWire.reply value.Wire
         | RouteBody.Csv(body, filename, installation) ->
-            WebWire.csv body.Value.Bytes filename installation body.Value.NextCursor
+            WebWire.csv body.Value filename installation
         | RouteBody.Attachment(transfer, content, installation) ->
             WebWire.attachment transfer content.Value installation
 
@@ -222,7 +226,7 @@ module internal RouteSupport =
         context.Abort()
 
     let handleFailures
-        (sink: TextWriter)
+        (report: exn -> unit)
         (stopping: CancellationToken)
         (context: HttpContext)
         (next: RequestDelegate)
@@ -255,7 +259,7 @@ module internal RouteSupport =
                 ->
                 abandon ()
             | error ->
-                RequestLog.reportException sink error
+                report error
 
                 if context.Response.HasStarted then
                     abort DeliveryInterruption.WriteFailed context

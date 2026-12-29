@@ -1,6 +1,7 @@
 import { ReadableStream } from "node:stream/web";
 import { afterEach, expect, it, vi } from "vitest";
-import { requestCsvExport, saveCsvDownload } from "../../../src/api/csvExport";
+import { requestCsvExport } from "../../../src/api/csvExport";
+import { saveFile } from "../../../src/api/saveFile";
 import { csvExportTransport, type ExportRequest } from "@contracts/client";
 import type { OwnerScope } from "../../../src/protocol/ownerScope";
 
@@ -19,10 +20,13 @@ const headers = () => ({
   "Content-Encoding": "identity",
   "Content-Disposition": `attachment; filename="${csvExportTransport.filenames["case.list"]}"`,
   "ClaimGrind-Installation": owner.installationId,
+  [csvExportTransport.requesterHeader]: owner.actorId,
   "ClaimGrind-Export-Complete": "true",
 });
 const response = (override: Record<string, string> = {}) =>
   new Response(bytes, { status: 200, headers: { ...headers(), ...override } });
+const send = (signal = new AbortController().signal) =>
+  requestCsvExport(request, "csrf", owner, signal);
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -30,7 +34,7 @@ afterEach(() => {
 });
 it("admits only a complete identity-encoded file under the original owner", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response()));
-  const result = await requestCsvExport(request, "csrf", owner, () => owner);
+  const result = await send();
   expect(result).toMatchObject({
     kind: "outcome",
     value: { kind: "DOWNLOAD", document: { bytes, filename: "claimgrind-cases.csv" } },
@@ -57,23 +61,25 @@ it.each([
   { "Content-Type": "text/plain" },
   { "Content-Disposition": 'attachment; filename="private.csv"' },
   { "ClaimGrind-Installation": "10000000-0000-4000-8000-000000000099" },
+  { [csvExportTransport.requesterHeader]: "10000000-0000-4000-8000-000000000099" },
+  { [csvExportTransport.requesterHeader]: "" },
 ])("refuses invalid or incomplete CSV metadata/body: %j", async (override) => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(override)));
-  expect((await requestCsvExport(request, "csrf", owner, () => owner)).kind).toBe(
-    "deliveryFailure",
-  );
+  expect((await send()).kind).toBe("deliveryFailure");
 });
-it("refuses a missing length and a cleanly truncated body", async () => {
-  const missing = response();
-  missing.headers.delete("Content-Length");
+it.each(["Content-Length", csvExportTransport.requesterHeader])(
+  "refuses a reply without %s",
+  async (header) => {
+    const missing = response();
+    missing.headers.delete(header);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(missing));
+    expect((await send()).kind).toBe("deliveryFailure");
+  },
+);
+it("refuses a cleanly truncated body", async () => {
   const truncated = new Response(bytes.slice(0, -1), { status: 200, headers: headers() });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(missing).mockResolvedValueOnce(truncated));
-  expect((await requestCsvExport(request, "csrf", owner, () => owner)).kind).toBe(
-    "deliveryFailure",
-  );
-  expect((await requestCsvExport(request, "csrf", owner, () => owner)).kind).toBe(
-    "deliveryFailure",
-  );
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(truncated));
+  expect((await send()).kind).toBe("deliveryFailure");
 });
 it("retains typed late query failures instead of exposing an earlier successful subset", async () => {
   const failure = {
@@ -95,13 +101,13 @@ it("retains typed late query failures instead of exposing an earlier successful 
       }),
     ),
   );
-  expect(await requestCsvExport(request, "csrf", owner, () => owner)).toMatchObject({
+  expect(await send()).toMatchObject({
     kind: "outcome",
     value: { kind: "FAILED", reply: failure },
   });
 });
-it("checks owner again only after the complete response has arrived", async () => {
-  let current: OwnerScope | null = owner;
+it("admits no file that finishes arriving after its transfer ended", async () => {
+  const transfer = new AbortController();
   let finish: ((value: Uint8Array) => void) | undefined;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -117,13 +123,13 @@ it("checks owner again only after the complete response has arrived", async () =
       .fn()
       .mockResolvedValue(new Response(stream as BodyInit, { status: 200, headers: headers() })),
   );
-  const pending = requestCsvExport(request, "csrf", owner, () => current);
+  const pending = send(transfer.signal);
   await Promise.resolve();
-  current = { ...owner, sessionEpoch: 2 };
+  transfer.abort();
   finish!(bytes);
   expect((await pending).kind).toBe("deliveryFailure");
 });
-it("constructs a Blob only for the current admitted owner and releases its object URL", () => {
+it("releases the object URL of a saved file, also if the browser refuses the download", () => {
   vi.useFakeTimers();
   const create = vi.fn().mockReturnValue("blob:synthetic");
   const revoke = vi.fn();
@@ -133,15 +139,18 @@ it("constructs a Blob only for the current admitted owner and releases its objec
   );
   const clicked = vi
     .spyOn(HTMLAnchorElement.prototype, "click")
-    .mockImplementation(() => undefined);
-  const release = saveCsvDownload({ bytes, filename: "claimgrind-cases.csv" }, owner, () => owner);
-  expect(create).toHaveBeenCalledOnce();
-  expect(clicked).toHaveBeenCalledOnce();
+    .mockImplementationOnce(() => undefined)
+    .mockImplementationOnce(() => {
+      throw new Error("refused");
+    });
+  saveFile(bytes, "text/csv;charset=utf-8", "claimgrind-cases.csv");
+  expect(() => {
+    saveFile(bytes, "text/csv;charset=utf-8", "claimgrind-cases.csv");
+  }).toThrow("refused");
+  expect(clicked).toHaveBeenCalledTimes(2);
+  expect(document.querySelector("a[download]")).toBeNull();
   vi.runAllTimers();
-  release();
-  expect(revoke).toHaveBeenCalledTimes(1);
-  saveCsvDownload({ bytes, filename: "claimgrind-cases.csv" }, owner, () => null);
-  expect(create).toHaveBeenCalledTimes(1);
+  expect(revoke).toHaveBeenCalledTimes(2);
 });
 
 it.each([
@@ -164,7 +173,7 @@ it.each([
       "fetch",
       vi.fn().mockResolvedValue(new Response(wire, { headers: { "Content-Type": media } })),
     );
-    const result = await requestCsvExport(request, "csrf", owner, () => owner);
+    const result = await send();
     expect(result.kind).toBe(expected);
   },
 );

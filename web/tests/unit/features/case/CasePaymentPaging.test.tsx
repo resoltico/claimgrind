@@ -1,3 +1,5 @@
+import { useEndpointCache } from "../../../../src/hooks/EndpointProvider";
+import { act } from "react";
 import { rowActions, selectRowAction } from "../../../support/workspace-actions";
 import { operationAffordance } from "../../../support/affordances.fixtures";
 import { afterEach, expect, it, vi } from "vitest";
@@ -8,7 +10,7 @@ import { current as source } from "../../../support/operation-form.fixtures";
 import { workBasis } from "../../../support/inputs";
 import type { CurrentCase } from "../../../../src/protocol/types";
 import type { HumanDocument, Region } from "@contracts/client";
-import { CasePayments } from "../../../../src/features/case/CasePayments";
+import { PaymentsOnPage } from "../../../support/case-payments.fixtures";
 type Handle = { paymentId: string; removalOffered: boolean };
 const ids = [
   "10000000-0000-7000-8000-000000000101",
@@ -142,7 +144,7 @@ it("expands a bounded preview using Core cursors and binds older-row removal to 
   vi.stubGlobal("fetch", fetch);
   const onAct = vi.fn();
   const onChanged = vi.fn();
-  render(<CasePayments region={region} current={current} onAct={onAct} onChanged={onChanged} />);
+  render(<PaymentsOnPage region={region} current={current} onAct={onAct} onChanged={onChanged} />);
   expect(fetch).not.toHaveBeenCalled();
   expect(screen.getByText(moneyText("3.00 EUR"))).toBeVisible();
   await user.click(
@@ -152,8 +154,7 @@ it("expands a bounded preview using Core cursors and binds older-row removal to 
   );
   await screen.findByText(moneyText("41.00 USD"));
   expect(screen.queryByText(moneyText("3.00 EUR"))).not.toBeInTheDocument();
-  const oldestLoadedRow = screen.getByRole("row", { name: /41[.]00 USD/u });
-  expect(rowActions(oldestLoadedRow)).toBeVisible();
+  expect(rowActions(screen.getByRole("row", { name: /41[.]00 USD/u }))).toBeVisible();
   expect(JSON.parse(requestText(fetch.mock.calls[0]?.[1]?.body))).toEqual({
     target: {
       kind: "ID",
@@ -165,7 +166,7 @@ it("expands a bounded preview using Core cursors and binds older-row removal to 
   });
   await user.click(
     screen.getByRole("button", {
-      name: "More payments",
+      name: "Next page",
     }),
   );
   await waitFor(() => {
@@ -178,11 +179,16 @@ it("expands a bounded preview using Core cursors and binds older-row removal to 
     },
     cursor: "core-payment-cursor",
   });
-  await selectRowAction(user, oldestLoadedRow, "Remove payment entry");
+  const [, lastRow] = await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled();
+    return screen.getAllByRole("row");
+  });
+  await selectRowAction(user, lastRow!, "Remove payment entry");
   expect(onAct).toHaveBeenCalledWith(
     expect.objectContaining<{ task: string; binding: unknown }>({
       task: "case.removePayment",
-      binding: expect.objectContaining({ paymentId: older }),
+      binding: expect.objectContaining({ paymentId: last }),
     }),
     expect.any(String),
   );
@@ -208,7 +214,9 @@ it("masks earlier payment rows on an erased continuation and refreshes the case 
       .mockResolvedValueOnce(reply([], null, 8, "ERASED")),
   );
   const onChanged = vi.fn();
-  render(<CasePayments region={region} current={current} onAct={vi.fn()} onChanged={onChanged} />);
+  render(
+    <PaymentsOnPage region={region} current={current} onAct={vi.fn()} onChanged={onChanged} />,
+  );
   await user.click(
     screen.getByRole("button", {
       name: "Show all payments",
@@ -217,7 +225,7 @@ it("masks earlier payment rows on an erased continuation and refreshes the case 
   await screen.findByText(moneyText("41.00 USD"));
   await user.click(
     screen.getByRole("button", {
-      name: "More payments",
+      name: "Next page",
     }),
   );
   await waitFor(() => {
@@ -248,7 +256,9 @@ it("refuses to expose payment rows from a newer case version until its current d
     ),
   );
   const onChanged = vi.fn();
-  render(<CasePayments region={region} current={current} onAct={vi.fn()} onChanged={onChanged} />);
+  render(
+    <PaymentsOnPage region={region} current={current} onAct={vi.fn()} onChanged={onChanged} />,
+  );
   await user.click(
     screen.getByRole("button", {
       name: "Show all payments",
@@ -263,4 +273,63 @@ it("refuses to expose payment rows from a newer case version until its current d
       name: /^Actions for /u,
     }),
   ).not.toBeInTheDocument();
+});
+
+it("keeps the unfolded list and its page through a mask, and starts a new unfolding at the first page", async () => {
+  const user = userEvent.setup();
+  const pages: Record<string, () => Response> = {
+    first: () => reply([{ paymentId: older, removalOffered: true }], "second"),
+    second: () => reply([{ paymentId: last, removalOffered: true }], null),
+  };
+  const asked: (string | undefined)[] = [];
+  let revision = 7;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>().mockImplementation((_address, request) => {
+      const { cursor } = JSON.parse(requestText(request?.body)) as { cursor?: string };
+      asked.push(cursor);
+      return Promise.resolve(
+        revision === 7
+          ? pages[cursor ?? "first"]!()
+          : reply([{ paymentId: older, removalOffered: true }], "second", revision),
+      );
+    }),
+  );
+  let endpoints: ReturnType<typeof useEndpointCache> = null;
+  const Page = ({ masked = false }: { masked?: boolean }) => {
+    endpoints = useEndpointCache();
+    return (
+      <PaymentsOnPage
+        masked={masked}
+        region={region}
+        current={{ ...current, subject: { ...current.subject, revision } }}
+        onAct={vi.fn()}
+        onChanged={vi.fn()}
+      />
+    );
+  };
+  const view = render(<Page />);
+  const unfold = () => user.click(screen.getByRole("button", { name: "Show all payments" }));
+  await unfold();
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
+  await screen.findByText("Page 2");
+
+  act(() => {
+    endpoints!.maskDisplay();
+    view.rerender(<Page masked />);
+  });
+  expect(screen.queryByRole("group", { name: "Pages" })).toBeNull();
+  view.rerender(<Page />);
+  await screen.findByText("Page 2");
+  expect(asked).toEqual([undefined, "second", "second"]);
+
+  // The removal of a payment changes the case, which folds the list.
+  revision = 8;
+  act(() => {
+    endpoints!.invalidate();
+    view.rerender(<Page />);
+  });
+  await unfold();
+  await screen.findByText("Page 1");
+  expect(asked.at(-1)).toBeUndefined();
 });

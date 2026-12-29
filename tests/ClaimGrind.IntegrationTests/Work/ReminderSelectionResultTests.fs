@@ -79,7 +79,7 @@ let private run action =
             let execute number taskName binding values =
                 task {
                     let! result =
-                        Service.executeSubmission
+                        ApprovedService.executeSubmission
                             service
                             (Submissions.create taskName (id fixture number) binding values)
                             token
@@ -89,7 +89,7 @@ let private run action =
 
             for number, reference in [ 10, "STATE-OPEN"; 11, "STATE-CLOSED"; 12, "STATE-VOID" ] do
                 let! reply =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         service
                         (request
                             fixture
@@ -278,7 +278,7 @@ let private pagingAndRights (database: PostgresFixture.Database) service =
                     })
 
         let! registered =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 service
                 (Submissions.create
                     "people.register"
@@ -489,7 +489,7 @@ let private queueSnapshots (database: PostgresFixture.Database) service =
                         Order = Some CaseListOrder.Reference
                     }
                 Page = { AfterCursor = None; Limit = 1 }
-                ConsistentSnapshot = Some true
+                Traversal = None
             }
 
         let reminders =
@@ -497,30 +497,20 @@ let private queueSnapshots (database: PostgresFixture.Database) service =
                 Target = Some(caseTarget database.Fixture "STATE-OPEN")
                 State = Some ReminderStateSelection.Any
                 Limit = 1
-                ConsistentSnapshot = Some true
+                Traversal = None
             }
 
-        let! pinnedCases = Service.list service cases token
-        let! pinnedReminders = Service.reminders service reminders token
-        let! liveCases = Service.list service { cases with ConsistentSnapshot = None } token
-
-        let! liveReminders =
-            Service.reminders
-                service
-                { reminders with
-                    ConsistentSnapshot = None
-                }
-                token
-
-        let pinnedCases = read pinnedCases
-        let pinnedReminders = read pinnedReminders
-        Expect.hasLength pinnedCases.Items 1 "The snapshot holds the first case page"
-        Expect.hasLength pinnedReminders.Items 1 "The snapshot holds the first reminder page"
-        let all = pinnedCases.ViewCounts |> List.find (fun item -> item.View = CaseView.All)
+        let! firstCases = Service.list service cases token
+        let! firstReminders = Service.reminders service reminders token
+        let firstCases = read firstCases
+        let firstReminders = read firstReminders
+        Expect.hasLength firstCases.Items 1 "The snapshot holds the first case page"
+        Expect.hasLength firstReminders.Items 1 "The snapshot holds the first reminder page"
+        let all = firstCases.ViewCounts |> List.find (fun item -> item.View = CaseView.All)
         Expect.equal all.Count 3L "Case tab count covers unpaged membership"
 
         let completed =
-            pinnedReminders.ViewCounts
+            firstReminders.ViewCounts
             |> List.find (fun item -> item.View = ReminderView.Completed)
 
         Expect.equal
@@ -529,7 +519,7 @@ let private queueSnapshots (database: PostgresFixture.Database) service =
             "Reminder tab count covers its targeted selection beyond the first page"
 
         let! opened =
-            Service.executeSubmission
+            ApprovedService.executeSubmission
                 service
                 (Submissions.create
                     "case.reopen"
@@ -543,43 +533,13 @@ let private queueSnapshots (database: PostgresFixture.Database) service =
 
         accepted opened |> ignore
 
-        let! changedCases =
-            Service.list
-                service
-                { cases with
-                    Page =
-                        { cases.Page with
-                            AfterCursor = pinnedCases.NextCursor
-                        }
-                }
-                token
-
-        let! changedReminders =
-            Service.reminders
-                service
-                { reminders with
-                    AfterCursor = pinnedReminders.NextCursor
-                }
-                token
-
-        Expect.equal
-            changedCases
-            (Outcome.Rejected Refusal.TraversalChanged)
-            "A Web case continuation cannot append across a register write"
-
-        Expect.equal
-            changedReminders
-            (Outcome.Rejected Refusal.TraversalChanged)
-            "A Web reminder continuation cannot append across a register write"
-
         let! continuedCases =
             Service.list
                 service
                 { cases with
-                    ConsistentSnapshot = None
                     Page =
                         { cases.Page with
-                            AfterCursor = (read liveCases).NextCursor
+                            AfterCursor = firstCases.NextCursor
                         }
                 }
                 token
@@ -588,20 +548,19 @@ let private queueSnapshots (database: PostgresFixture.Database) service =
             Service.reminders
                 service
                 { reminders with
-                    ConsistentSnapshot = None
-                    AfterCursor = (read liveReminders).NextCursor
+                    AfterCursor = firstReminders.NextCursor
                 }
                 token
 
         Expect.hasLength
             (read continuedCases).Items
             1
-            "Live case consumers retain their membership-bound continuation"
+            "A write that leaves membership and order alone does not end a case traversal"
 
         Expect.hasLength
             (read continuedReminders).Items
             1
-            "Live reminder consumers retain their membership-bound continuation"
+            "A write to another case does not end a reminder traversal"
     }
 
 [<Tests>]
@@ -610,7 +569,7 @@ let tests =
         "reminder selection result boundaries"
         [
             testCaseAsync
-                "queue counts share the row snapshot and bound continuations refuse a changed observation"
+                "queue counts share the row snapshot and continuations survive an unrelated write"
                 (run queueSnapshots)
             testCaseAsync
                 "case Core link returns all three actual states while omitted no-view selection stays pending"

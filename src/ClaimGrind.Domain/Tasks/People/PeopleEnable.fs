@@ -15,6 +15,7 @@ let declaration =
         false
         ActFamily.Business
         Consequence.Routine
+        AccessEffect.Access
         [ Capability.ManageAccess ]
         [ operation; required TaskInputId.ActorId |> bound; revision ]
         []

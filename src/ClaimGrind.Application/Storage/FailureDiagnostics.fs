@@ -176,9 +176,15 @@ module internal FailureDiagnostics =
             List.contains
                 refusal.Fault
                 [
+                    OperatorFault.AccessEndRefused
                     OperatorFault.AlreadyInitialized
+                    OperatorFault.AttachmentRepairRefused
                     OperatorFault.InitialOwnerInvalid
                     OperatorFault.MaintenanceConflict
+                    OperatorFault.OwnerRecoveryIdentityReserved
+                    OperatorFault.OwnerRecoveryNameRequired
+                    OperatorFault.OwnerRecoveryRefused
+                    OperatorFault.PersonNotFound
                     OperatorFault.StaleRecoveryPreparation
                     OperatorFault.TimeZoneInvalid
                 ]

@@ -87,7 +87,14 @@ let private lifecycle (database: PostgresFixture.Database) =
         unregistered RequesterClaims.empty serviceInitial
 
         let! beforeRequest =
-            Service.accessRequests owner { AfterCursor = None; Limit = 10 } token
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = None
+                    Limit = 10
+                    Traversal = None
+                }
+                token
 
         Expect.isEmpty (read beforeRequest).Items "Reading status does not submit a request"
         let! humanRequest = Service.requestAccess caller () token
@@ -112,7 +119,15 @@ let private lifecycle (database: PostgresFixture.Database) =
             2
             "Human and service requests with the same issuer/subject remain distinct"
 
-        let! listed = Service.accessRequests owner { AfterCursor = None; Limit = 10 } token
+        let! listed =
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = None
+                    Limit = 10
+                    Traversal = None
+                }
+                token
 
         let humanRequest =
             (read listed).Items |> List.find (fun item -> item.Principal = human)
@@ -146,7 +161,7 @@ let private lifecycle (database: PostgresFixture.Database) =
                         "people.register"
                         (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.ownerProfile))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         match registered.Outcome with
@@ -305,7 +320,11 @@ let private lockRace (database: PostgresFixture.Database) =
                         "people.register"
                         (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.ownerProfile))
 
-                return! Service.executeSubmission ((core fixture fixture.Owner)) submission (token)
+                return!
+                    ApprovedService.executeSubmission
+                        ((core fixture fixture.Owner))
+                        submission
+                        (token)
             })
 
         do! entered.Task.WaitAsync(TimeSpan.FromSeconds 10.)
@@ -377,7 +396,7 @@ let private administration (database: PostgresFixture.Database) =
                         "people.register"
                         (ClaimGrind.TestSupport.Submissions.profile (DomainInputs.ownerProfile))
 
-                return! Service.executeSubmission (owner) submission (token)
+                return! ApprovedService.executeSubmission (owner) submission (token)
             })
 
         acceptedPeople registered
@@ -406,7 +425,17 @@ let private administration (database: PostgresFixture.Database) =
                 [| box (humanPrincipalKey "https://issuer.example/" "expired-admin") |]
 
         let! before = verified database
-        let! first = Service.accessRequests owner { AfterCursor = None; Limit = 1 } token
+
+        let! first =
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = None
+                    Limit = 1
+                    Traversal = None
+                }
+                token
+
         let first = read first
         Expect.equal first.Items.Length 1 "Owner page uses the requested limit"
 
@@ -415,7 +444,14 @@ let private administration (database: PostgresFixture.Database) =
             |> Option.defaultWith (fun () -> failtest "Two live requests need a continuation")
 
         let! second =
-            Service.accessRequests owner { AfterCursor = Some cursor; Limit = 1 } token
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = Some cursor
+                    Limit = 1
+                    Traversal = None
+                }
+                token
 
         let second = read second
         Expect.equal second.Items.Length 1 "Cursor reaches the second identity"
@@ -441,7 +477,11 @@ let private administration (database: PostgresFixture.Database) =
                     fixture.Store
                     fixture.Calendar
                     fixture.Owner)
-                { AfterCursor = Some cursor; Limit = 1 }
+                {
+                    AfterCursor = Some cursor
+                    Limit = 1
+                    Traversal = None
+                }
                 token
 
         Expect.equal
@@ -464,6 +504,7 @@ let private administration (database: PostgresFixture.Database) =
                     {
                         AfterCursor = Some "malformed"
                         Limit = 0
+                        Traversal = None
                     }
                     token
 
@@ -483,7 +524,16 @@ let private administration (database: PostgresFixture.Database) =
             Service.dismissAccessRequest owner (PrincipalKey.toInput human) token
 
         Expect.equal dismissed (Outcome.Succeeded()) "Owner dismisses one key"
-        let! listed = Service.accessRequests owner { AfterCursor = None; Limit = 50 } token
+
+        let! listed =
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = None
+                    Limit = 50
+                    Traversal = None
+                }
+                token
 
         Expect.equal
             ((read listed).Items |> List.map _.Principal)
@@ -497,7 +547,14 @@ let private administration (database: PostgresFixture.Database) =
         let! _ = Service.requestAccess (core fixture human) () token
 
         let! revisited =
-            Service.accessRequests owner { AfterCursor = None; Limit = 50 } token
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = None
+                    Limit = 50
+                    Traversal = None
+                }
+                token
 
         Expect.equal
             (read revisited).Items.Length
@@ -524,7 +581,16 @@ let private mutableContinuation (database: PostgresFixture.Database) =
 
         do! resealed database
 
-        let! first = Service.accessRequests owner { AfterCursor = None; Limit = 1 } token
+        let! first =
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = None
+                    Limit = 1
+                    Traversal = None
+                }
+                token
+
         let first = read first
         Expect.equal (first.Items |> List.map _.Principal) [ newest ] "Fixture starts at A"
         let! _ = Service.requestAccess (core fixture middle) () token
@@ -535,10 +601,19 @@ let private mutableContinuation (database: PostgresFixture.Database) =
                 {
                     AfterCursor = first.NextCursor
                     Limit = 3
+                    Traversal = None
                 }
                 token
 
-        let! fresh = Service.accessRequests owner { AfterCursor = None; Limit = 3 } token
+        let! fresh =
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = None
+                    Limit = 3
+                    Traversal = None
+                }
+                token
 
         Expect.equal
             continued
@@ -549,6 +624,96 @@ let private mutableContinuation (database: PostgresFixture.Database) =
             ((read fresh).Items |> List.map _.Principal)
             [ middle; newest; oldest ]
             "Fresh access-requests page has B, A and C"
+    }
+
+let private keptPosition (database: PostgresFixture.Database) =
+    task {
+        let fixture = database.Fixture
+        let! owner = bootstrap fixture
+        let make = principal PrincipalKind.Human
+        let newest, middle, oldest = make "audit-a", make "audit-b", make "audit-c"
+
+        for caller in [ oldest; middle; newest ] do
+            let! _ = Service.requestAccess (core fixture caller) () token
+            ()
+
+        let list traversal after limit =
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = after
+                    Limit = limit
+                    Traversal = traversal
+                }
+                token
+
+        let keep = list (Some ListTraversal.KeepPosition)
+
+        let shown (page: AccessRequestPage) =
+            page.Items |> List.map _.Principal, page.ListChanged
+
+        let! first = keep None 1
+        let first = read first
+        Expect.equal (shown first) ([ newest ], false) "The latest request comes first"
+        let! unchanged = keep first.NextCursor 5
+        Expect.equal (shown (read unchanged)) ([ middle; oldest ], false) "The next page"
+
+        let! _ = Service.requestAccess (core fixture middle) () token
+        let! moved = keep first.NextCursor 5
+
+        Expect.equal
+            (shown (read moved))
+            ([ oldest ], true)
+            "The page keeps its place, and says that a request moved to the front"
+
+        let! _ = Service.dismissAccessRequest owner (PrincipalKey.toInput newest) token
+        let! gone = keep first.NextCursor 5
+
+        Expect.equal
+            (shown (read gone))
+            ([ oldest ], true)
+            "The page goes on after the place of a request that is gone"
+
+        let! crossed = list None first.NextCursor 5
+
+        Expect.equal
+            crossed
+            (Outcome.Rejected Refusal.InvalidCursor)
+            "The default takes no cursor that keeps its position"
+
+        let nextDay =
+            { owner with
+                Calendar =
+                    { new IBusinessCalendar with
+                        member _.TimeZoneId = owner.Calendar.TimeZoneId
+                        member _.CivilTime = owner.Calendar.CivilTime
+
+                        member _.DateAt instant =
+                            (owner.Calendar.DateAt instant).AddDays 1
+                    }
+            }
+
+        let! strict = list None None 1
+
+        for traversal, cursor in
+            [
+                Some ListTraversal.KeepPosition, first.NextCursor
+                None, (read strict).NextCursor
+            ] do
+            let! ended =
+                Service.accessRequests
+                    nextDay
+                    {
+                        AfterCursor = cursor
+                        Limit = 5
+                        Traversal = traversal
+                    }
+                    token
+
+            Expect.equal
+                ended
+                (Outcome.Rejected Refusal.TraversalChanged)
+                "A cursor ends with its business date, as for cases and reminders"
     }
 
 let private utcExpiry (database: PostgresFixture.Database) =
@@ -604,7 +769,11 @@ let private utcExpiry (database: PostgresFixture.Database) =
         let! first =
             Service.accessRequests
                 (at (equality.AddTicks(-10L)))
-                { AfterCursor = None; Limit = 1 }
+                {
+                    AfterCursor = None
+                    Limit = 1
+                    Traversal = None
+                }
                 token
 
         let page = read first
@@ -620,6 +789,7 @@ let private utcExpiry (database: PostgresFixture.Database) =
             {
                 AfterCursor = page.NextCursor
                 Limit = 1
+                Traversal = None
             }
 
         let! exact = Service.accessRequests (at equality) next token
@@ -660,7 +830,16 @@ let private unverifiedRequests (database: PostgresFixture.Database) =
 
         let listedPrincipals () =
             task {
-                let! listed = Service.accessRequests owner { AfterCursor = None; Limit = 10 } token
+                let! listed =
+                    Service.accessRequests
+                        owner
+                        {
+                            AfterCursor = None
+                            Limit = 10
+                            Traversal = None
+                        }
+                        token
+
                 return (read listed).Items |> List.map _.Principal
             }
 
@@ -727,7 +906,15 @@ let private replayedRequest (database: PostgresFixture.Database) =
                 kept.Head
                 token
 
-        let! listed = Service.accessRequests owner { AfterCursor = None; Limit = 10 } token
+        let! listed =
+            Service.accessRequests
+                owner
+                {
+                    AfterCursor = None
+                    Limit = 10
+                    Traversal = None
+                }
+                token
 
         Expect.equal
             ((read listed).Items |> List.map _.Principal)
@@ -746,6 +933,9 @@ let tests =
             testCaseAsync
                 "access-request continuation requires restart after a requester refresh"
                 (run mutableContinuation)
+            testCaseAsync
+                "an access request page keeps its place and says that the list changed"
+                (run keptPosition)
             testCaseAsync
                 "owner-only paging and dismissal retain privacy and no ledger effects"
                 (run administration)

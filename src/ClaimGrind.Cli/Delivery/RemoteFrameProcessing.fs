@@ -50,6 +50,26 @@ type internal AuthenticatedFrameAccess =
         Discard: CancellationToken -> Task<unit>
         Clock: TimeProvider
         JournalDirectory: unit -> Result<string, CliFailure>
+        /// Only a person can approve a request, for the credential it will be sent with. The error is
+        /// the setting that this needs and that is missing.
+        Approve:
+            Result<
+                AccessToken
+                    -> (PrincipalKey -> ApprovalFingerprint option)
+                    -> CancellationToken
+                    -> Task<Result<AccessToken * ApprovalToken, CliFailure>>,
+                CliFailure
+             > option
+    }
+
+/// How a caller follows one request while it is prepared and sent.
+[<NoEquality; NoComparison>]
+type internal RequestProgress =
+    {
+        Sending: Invocation -> unit
+        /// The person is about to be asked to approve the request. A caller without it, such as a
+        /// batch, gets the service's refusal instead.
+        Approving: (Invocation -> unit) option
     }
 
 /// What an answer says about the sign-in it was sent with.
@@ -99,16 +119,17 @@ module private FrameInvocation =
     /// sign-in is refused once and the next command starts a new one.
     let private settle
         (access: AuthenticatedFrameAccess)
-        (token: AccessToken)
+        (credential: unit -> AccessToken)
         (cancelled: CancellationToken)
         evidence
         (pending: Task<'result>)
         =
         task {
+            let! result = pending
+            let token = credential ()
+
             let current () =
                 not cancelled.IsCancellationRequested && access.IsCurrent token
-
-            let! result = pending
 
             if current () then
                 let! ended =
@@ -166,15 +187,120 @@ module private FrameInvocation =
                             cancelled
         }
 
-    let rec private prepared
+    /// Asks the person to approve a command that the core declares to need it. A free review comes
+    /// first, so nobody approves a request that would be refused anyway, or that has its receipt.
+    let private approved
         (access: AuthenticatedFrameAccess)
         (token: AccessToken)
+        (target: RemoteServiceCall.Access)
         frame
-        beforeSend
+        progress
+        cancelled
+        =
+        task {
+            match access.Approve, progress.Approving with
+            | Some(Error missing), Some _ when Frames.requiresApproval frame ->
+                return Error(frame, missing)
+            | Some(Ok approve), Some approving when Frames.requiresApproval frame ->
+                // The whole lifetime of a new ID is left for the person to approve it.
+                let frame =
+                    Frames.renewProvisional
+                        (fun () -> Guid.CreateVersion7(access.Clock.GetUtcNow()))
+                        frame
+
+                match Frames.review frame with
+                | None -> return Ok(token, frame)
+                | Some review ->
+                    let! answer =
+                        RemoteServiceCall.send access.Client target review ignore cancelled
+
+                    if not (RemoteServiceCall.reviewed answer) then
+                        // The execution gets the service's own refusal, or its receipt.
+                        return Ok(token, frame)
+                    else
+                        approving frame
+
+                        match! approve token (Frames.fingerprint frame) cancelled with
+                        | _ when cancelled.IsCancellationRequested ->
+                            return Error(frame, CliFailure.Cancelled)
+                        | Error failure -> return Error(frame, failure)
+                        | Ok(current, approval) ->
+                            return Ok(current, Frames.withApproval approval frame)
+            | _ -> return Ok(token, frame)
+        }
+
+    /// Sends a read that the core declares to need an approval. Without one, the service answers whether
+    /// this requester needs it and whether anything else is wrong, so it is asked first.
+    let private approvedRead
+        (access: AuthenticatedFrameAccess)
+        (current: AccessToken ref)
+        (target: RemoteServiceCall.Access)
+        frame
+        progress
+        cancelled
+        =
+        let send (target: RemoteServiceCall.Access) frame =
+            RemoteServiceCall.send
+                access.Client
+                target
+                frame
+                (fun () -> progress.Sending frame)
+                cancelled
+
+        task {
+            match access.Approve, progress.Approving with
+            | Some approve, Some approving ->
+                match approve with
+                | Error missing ->
+                    return CliReply.prepareLocal frame PreparationStep.Approval missing
+                | Ok approve ->
+                    let! answer = send target frame
+
+                    if not (RemoteServiceCall.approvalRequired answer) then
+                        return answer
+                    else
+                        // Drawn at random, because the provider sees the fingerprint that covers it.
+                        let frame = Frames.withApprovalId (Guid.NewGuid()) frame
+                        approving frame
+
+                        match! approve current.Value (Frames.readFingerprint frame) cancelled with
+                        | _ when cancelled.IsCancellationRequested ->
+                            return
+                                CliReply.prepareLocal
+                                    frame
+                                    PreparationStep.Approval
+                                    CliFailure.Cancelled
+                        | Error failure ->
+                            return CliReply.prepareLocal frame PreparationStep.Approval failure
+                        | Ok(token, approval) ->
+                            current.Value <- token
+
+                            return!
+                                Frames.withApproval approval frame
+                                |> send
+                                    { target with
+                                        Authorization = token.Authorization
+                                    }
+            | _ -> return! send target frame
+        }
+
+    /// An approval names the installation. A read that already has a proof goes on with it alone: nobody
+    /// is asked to sign in again half-way.
+    let private asksForApproval frame =
+        Frames.readRequiresApproval frame && (Frames.approvalProof frame).IsNone
+
+    let rec private prepared
+        (access: AuthenticatedFrameAccess)
+        (current: AccessToken ref)
+        frame
+        (progress: RequestProgress)
         consent
         cancelled
         =
         task {
+            let token = current.Value
+            let beforeSend = progress.Sending
+
             let target: RemoteServiceCall.Access =
                 {
                     Service = access.Configuration.Service
@@ -188,6 +314,7 @@ module private FrameInvocation =
                 not (Api.requiresInstallation (Frames.endpoint frame))
                 && (Frames.endpoint frame).Id
                    <> EndpointId.Actor(ActorEndpoint.Operation OperationEndpoint.Preview)
+                && not (asksForApproval frame)
             then
                 return!
                     RemoteServiceCall.send
@@ -227,6 +354,17 @@ module private FrameInvocation =
                                 bound
 
                         match Api.effect (Frames.endpoint bound) with
+                        | EndpointEffect.Read when Frames.readRequiresApproval bound ->
+                            return!
+                                approvedRead
+                                    access
+                                    current
+                                    { target with
+                                        InstallationId = Some context.InstallationId
+                                    }
+                                    bound
+                                    progress
+                                    cancelled
                         | EndpointEffect.Read
                         | EndpointEffect.OperationalWrite ->
                             return!
@@ -239,7 +377,28 @@ module private FrameInvocation =
                                     (fun () -> beforeSend bound)
                                     cancelled
                         | EndpointEffect.LedgerExecution ->
-                            return! handoff access token target context bound beforeSend cancelled
+                            let target =
+                                { target with
+                                    InstallationId = Some context.InstallationId
+                                }
+
+                            match! approved access token target bound progress cancelled with
+                            | Error(frame, failure) ->
+                                return CliReply.prepareLocal frame PreparationStep.Approval failure
+                            | Ok(token, frame) ->
+                                current.Value <- token
+
+                                return!
+                                    handoff
+                                        access
+                                        token
+                                        { target with
+                                            Authorization = token.Authorization
+                                        }
+                                        context
+                                        frame
+                                        beforeSend
+                                        cancelled
 
         }
 
@@ -358,27 +517,7 @@ module private FrameInvocation =
                     match! access.Token cancelled with
                     | Error _ when cancelled.IsCancellationRequested ->
                         return reject CliFailure.Cancelled
-                    | Error AccessFailure.OidcCredentialUnavailable ->
-                        return
-                            reject (
-                                CliFailure.ConfigurationIssue(
-                                    CliSetting.SecretFile,
-                                    ConfigurationIssue.PrivateInputRefused
-                                )
-                            )
-                    | Error AccessFailure.OidcInteractionTimeout ->
-                        return reject CliFailure.AuthenticationTimeout
-                    | Error AccessFailure.OidcIssuerMismatch ->
-                        return
-                            reject (
-                                CliFailure.ConfigurationIssue(
-                                    CliSetting.Issuer,
-                                    ConfigurationIssue.IssuerExactMatch
-                                )
-                            )
-                    | Error AccessFailure.OidcMetadataUnavailable ->
-                        return reject CliFailure.IdentityProviderUnavailable
-                    | Error _ -> return reject CliFailure.AuthenticationFailed
+                    | Error failure -> return reject (AccessFailure.reported failure)
                     | Ok token ->
                         return!
                             run
@@ -394,13 +533,36 @@ module private FrameInvocation =
                                             RecoveryJournal.location (fun name ->
                                                 Environment.GetEnvironmentVariable name
                                                 |> Option.ofObj)
+                                    Approve =
+                                        match access.Configuration.Mode with
+                                        | RemoteClientMode.Automation -> None
+                                        | RemoteClientMode.Interactive ->
+                                            match access.Configuration.ApprovalClientId with
+                                            | Some client ->
+                                                Some(
+                                                    Ok(fun token request cancelled ->
+                                                        access.Approve
+                                                            client
+                                                            (token, request)
+                                                            cancelled)
+                                                )
+                                            | None ->
+                                                CliFailure.ConfigurationIssue(
+                                                    CliSetting.ApprovalClientId,
+                                                    ConfigurationIssue.Missing
+                                                )
+                                                |> Error
+                                                |> Some
                                 }
                                 token
         }
 
-    let invoke access token frame beforeSend consent cancelled =
-        prepared access token frame beforeSend consent cancelled
-        |> settle access token cancelled SignInEvidence.ofReply
+    let invoke access token frame progress consent cancelled =
+        // An approval can outlast the credential it was asked for with.
+        let current = ref token
+
+        prepared access current frame progress consent cancelled
+        |> settle access (fun () -> current.Value) cancelled SignInEvidence.ofReply
 
     let private expectedAttachment (selection: AttachmentReadRequest) (listed: CliReply) =
         match listed.Frame.Result with
@@ -450,7 +612,7 @@ module private FrameInvocation =
 
         settle
             access
-            token
+            (fun () -> token)
             cancelled
             SignInEvidence.ofDownload
             (task {
@@ -509,7 +671,7 @@ module private FrameInvocation =
 
         settle
             access
-            token
+            (fun () -> token)
             cancelled
             SignInEvidence.ofExport
             (task {
@@ -594,7 +756,7 @@ type private RemoteTransport =
     {
         Invoke:
             Invocation
-                -> (Invocation -> unit)
+                -> RequestProgress
                 -> (RemoteClientMode -> ActorContext -> bool) option
                 -> CancellationToken
                 -> Task<CliReply>
@@ -619,13 +781,13 @@ module private RemoteTransport =
 
         {
             Invoke =
-                fun frame beforeSend consent cancelled ->
+                fun frame progress consent cancelled ->
                     FrameInvocation.authenticated
                         holder
                         cancelled
                         (CliReply.prepareLocal frame PreparationStep.Authentication)
                         (fun access token ->
-                            FrameInvocation.invoke access token frame beforeSend consent cancelled)
+                            FrameInvocation.invoke access token frame progress consent cancelled)
             Download =
                 fun selection cancelled ->
                     FrameInvocation.authenticated
@@ -662,7 +824,7 @@ type RemoteFrameProcessor
 
     let invoke = transport.Invoke
 
-    let exchangePrepared frame consent stopped =
+    let exchangeAs approving frame consent stopped =
         delivery.Prepare frame
 
         task {
@@ -673,11 +835,21 @@ type RemoteFrameProcessor
                 let! reply =
                     invoke
                         frame
-                        (fun prepared ->
-                            dispatched <- prepared
-                            delivery.Prepare prepared
-                            delivery.BeforeDispatch prepared
-                            handedOff <- true)
+                        {
+                            Sending =
+                                fun prepared ->
+                                    dispatched <- prepared
+                                    delivery.Prepare prepared
+                                    delivery.BeforeDispatch prepared
+                                    handedOff <- true
+                            Approving =
+                                if approving then
+                                    Some(fun prepared ->
+                                        dispatched <- prepared
+                                        delivery.AwaitApproval prepared)
+                                else
+                                    None
+                        }
                         consent
                         stopped
 
@@ -691,10 +863,12 @@ type RemoteFrameProcessor
                         CliFailure.Cancelled
         }
 
-    let exchange frame consent stopped =
-        task { let! _, reply = exchangePrepared frame consent stopped in return reply }
+    let exchangePrepared frame consent stopped = exchangeAs true frame consent stopped
 
-    let interpret frame stopped =
+    let exchange approving frame consent stopped =
+        task { let! _, reply = exchangeAs approving frame consent stopped in return reply }
+
+    let interpret approving frame stopped =
         match frame with
         | InputFrame.EndOfInput -> None
         | InputFrame.TooLarge ->
@@ -703,7 +877,10 @@ type RemoteFrameProcessor
             match Frames.admitWithReason bytes with
             | Error reason -> Some(CliReply.local (CliFailure.InvalidFrame reason))
             | Ok frame ->
-                Some(exchange frame None stopped |> fun value -> value.GetAwaiter().GetResult())
+                Some(
+                    exchange approving frame None stopped
+                    |> fun value -> value.GetAwaiter().GetResult()
+                )
 
     new
         (
@@ -760,9 +937,9 @@ type RemoteFrameProcessor
             (fun (reply: CliReply) -> reply.Bytes),
             {
                 Invoke =
-                    fun frame beforeSend consent token ->
+                    fun frame progress consent token ->
                         match consent with
-                        | None -> invoke frame (fun () -> beforeSend frame) token
+                        | None -> invoke frame (fun () -> progress.Sending frame) token
                         | Some _ ->
                             Task.FromResult(
                                 CliReply.local CliFailure.Internal
@@ -807,7 +984,7 @@ type RemoteFrameProcessor
     /// Multi-step CLI flows share authentication and the same frozen-delivery state.
     member internal _.Exchange(frame, stopped) =
         delivery.BeginFrame()
-        exchange frame None stopped
+        exchange true frame None stopped
 
     member internal _.ExchangePrepared(frame, stopped) =
         delivery.BeginFrame()
@@ -833,7 +1010,7 @@ type RemoteFrameProcessor
         try
             delivery.BeginFrame()
 
-            match interpret (FrameReader.readDocument input) stopped with
+            match interpret true (FrameReader.readDocument input) stopped with
             | None -> ExitCode.value ExitCode.Success
             | Some reply ->
                 delivery.Write reply
@@ -867,10 +1044,15 @@ type RemoteFrameProcessor
                 delivery.BeginFrame()
                 let incoming = FrameReader.readLine input
 
-                match interpret incoming stopped with
+                match interpret false incoming stopped with
                 | None -> running <- false
                 | Some reply ->
                     delivery.Write reply
+
+                    // A repeated request has its receipt and needs none, so the refusal decides.
+                    if RemoteServiceCall.approvalRequired reply then
+                        delivery.ApprovalOutsideBatch()
+
                     let verdict = Frames.verdict reply.Frame
 
                     match verdict with

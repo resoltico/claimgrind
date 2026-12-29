@@ -34,7 +34,7 @@ let tests =
                                 (OperationBinding.CaseNew 0L)
                                 (Submissions.fields (RegistrationInput.values registration))
 
-                        let! reply = Service.executeSubmission admin submission token
+                        let! reply = ApprovedService.executeSubmission admin submission token
                         return (accepted reply |> caseReceipt).CaseId
                     }
 
@@ -64,7 +64,7 @@ let tests =
                                             }
                                         ))
 
-                                return! Service.executeSubmission (admin) submission (token)
+                                return! ApprovedService.executeSubmission (admin) submission (token)
                             })
 
                         let actorId =
@@ -115,7 +115,7 @@ let tests =
                                 "people.disable"
                                 (Map.empty)
 
-                        return! Service.executeSubmission (admin) submission (token)
+                        return! ApprovedService.executeSubmission (admin) submission (token)
                     })
                     |> Async.AwaitTask
 

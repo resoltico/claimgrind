@@ -29,6 +29,7 @@
     <Compile Include="PrivilegedProcessTests.fs" />
     <Compile Include="OidcLiveBrowser.fs" />
     <Compile Include="OidcLiveApi.fs" />
+    <Compile Include="OidcLiveApproval.fs" />
     <Compile Include="OidcHostFixture.fs" />
     <Compile Include="CliIdentityClient.fs" />
     <Compile Include="OidcLiveTests.fs" />
@@ -38,6 +39,7 @@
     <Compile Include="TransportGuards.fs" />
     <Compile Include="HostTransportTests.fs" />
     <Compile Include="SessionTerminationHttpTests.fs" />
+    <Compile Include="SessionNameHttpTests.fs" />
     <Compile Include="RuntimeCatalogTests.fs" />
     <Compile Include="SpaRouteTests.fs" />
     <Compile Include="PublicAssetTests.fs" />
@@ -47,8 +49,14 @@
     <Compile Include="CsvExportTests.fs" />
     <Compile Include="WriterTransportTests.fs" />
     <Compile Include="WriterSocketTests.fs" />
+    <Compile Include="ApprovalAdmissionTests.fs" />
     <Compile Include="AuditScheduleTests.fs" />
     <Compile Include="SecurityEventLogTests.fs" />
+    <Compile Include="LogoutTokens.fs" />
+    <Compile Include="SignOutTokenTests.fs" />
+    <Compile Include="ProviderSignOutHttpTests.fs" />
+    <Compile Include="AcceptedMethodsTests.fs" />
+    <Compile Include="BoundedLogTests.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ClaimGrind.RecordFormat/ClaimGrind.RecordFormat.fsproj" />

@@ -444,8 +444,9 @@ let private nonLedgerVerbExamples =
         ActorEndpoint.token (TaskRouting.endpoint operation))
 
 let private assertNonLedgerVerbCoverage registry mapped =
-    // Session routes are browser transport; preview is selected by an act option. Retired human history/activity verbs remain explicit API calls.
-    let excluded = Set.ofList [ "session"; "session.logout"; "operation.preview" ]
+    // Session and approval routes are browser transport; preview is selected by an act option. Retired human history/activity verbs remain explicit API calls.
+    let excluded =
+        Set.ofList [ "session"; "session.logout"; "approval.start"; "operation.preview" ]
 
     let eligible =
         registry

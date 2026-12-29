@@ -335,7 +335,7 @@ let internal grant (actor: ServiceContext) operationId target (grant: GrantInput
                 (Binding.People(current.Id, current.Revision))
                 (Submissions.grant grant)
 
-        return! Service.executeSubmission actor input CancellationToken.None
+        return! ApprovedService.executeSubmission actor input CancellationToken.None
     }
 
 let internal grantCaseWork fixture owner =

@@ -67,6 +67,11 @@ let tests =
                                     ClientSecret = "synthetic"
                                     ApiAudience = "api"
                                     CliClientId = "cli"
+                                    CliApprovalClientId = "cli-approval"
+                                    WebApprovalClientId = "web-approval"
+                                    WebApprovalClientSecret = "synthetic"
+                                    AcceptedMethods =
+                                        ClaimGrind.TestSupport.SyntheticMethod.accepted
                                     ServiceClientIds = Set.singleton "synthetic-service"
                                 }
                     }
@@ -132,16 +137,18 @@ let tests =
                 let mutable dispatched = 0
 
                 let handler =
-                    ClaimGrind.Server.Route.bind Api.operationExecute (fun _ input _ ->
-                        dispatched <- dispatched + 1
+                    ClaimGrind.Server.Route.represented
+                        Api.operationExecute
+                        Api.operationExecuteUnavailable
+                        (fun _ _ -> failwith "The request selects DATA")
+                        (fun _ input _ ->
+                            dispatched <- dispatched + 1
 
-                        Task.FromResult(
-                            RepresentationReply.Data
+                            Task.FromResult
                                 {
                                     ExecuteReply.OperationId = input.OperationId
                                     Outcome = ExecuteResult.OutcomeUnknown
-                                }
-                        ))
+                                })
 
                 let body =
                     Encoding.UTF8.GetBytes

@@ -33,7 +33,7 @@ let tests =
                     Service.list
                         actor
                         {
-                            ConsistentSnapshot = None
+                            Traversal = None
                             Page = { AfterCursor = cursor; Limit = 1 }
                             Filter = filter
                         }

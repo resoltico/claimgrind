@@ -14,6 +14,21 @@
     "source": "dfb0a6878428",
     "machineMade": true
   },
+  "cli.approvalSignIn": {
+    "text": "此更改需要您批准。请在浏览器中重新登录，仅批准此请求：{request}",
+    "source": "0dacd8bb4874",
+    "machineMade": true
+  },
+  "cli.readApprovalSignIn": {
+    "text": "读取此内容需要您的批准。请在浏览器中重新登录，以批准这一确切的请求：{request}",
+    "source": "c0e4c3ea0983",
+    "machineMade": true
+  },
+  "cli.approvalOutsideBatch": {
+    "text": "此请求需要您批准，而批处理无法请求批准。请单独发送：{command}",
+    "source": "5ae2c82ecf00",
+    "machineMade": true
+  },
   "cli.callbackAccepted": {
     "text": "已登录。您可以关闭此标签页并返回终端。",
     "source": "1fccb6eb38a8",
@@ -77,6 +92,16 @@
   "cli.configuration.privateInputRefused": {
     "text": "ClaimGrind 无法将 {setting} 指定的文件作为私有输入文件读取。",
     "source": "98249678d137",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootUnreadable": {
+    "text": "ClaimGrind 无法读取 {setting} 指定的 CA 证书文件。",
+    "source": "c9928a704385",
+    "machineMade": true
+  },
+  "cli.configuration.trustRootChangeable": {
+    "text": "其他人可以写入 {setting} 指定的 CA 证书文件。请取消该文件的组和其他所有人的写入权限。",
+    "source": "f63f364de90b",
     "machineMade": true
   },
   "cli.configuration.trustRootInvalid": {
@@ -335,8 +360,8 @@
     "machineMade": true
   },
   "cli.help.liveTraversal": {
-    "text": "读取文本和 JSON 分页时会重新检查访问权限，可能需要从第一页重新开始。如果支持 --consistent-snapshot，可以用它要求登记册状态保持一致。\nCSV 会检查专用的续页游标，不能与 --consistent-snapshot 一起使用。如果 --all --format csv 的后续页面被拒绝，已写入 stdout 的字节会保留，命令会提示导出未完成并退出。",
-    "source": "446bd2885523",
+    "text": "读取文本和 JSON 分页时会重新检查访问权限。如果列表自第一页以来发生了变化，就会在该处结束，需要重新开始。如果支持 --traversal KEEP_POSITION，列表会从同一位置继续，并说明已发生变化。\nCSV 会检查专用的续页游标，不能与 --traversal 一起使用。如果 --all --format csv 的后续页面被拒绝，已写入 stdout 的字节会保留，命令会提示导出未完成并退出。",
+    "source": "d8bc50120168",
     "machineMade": true
   },
   "cli.help.recovery": {

@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { chooseAttachmentAction, uploadAttachment } from "./attachment-workflow";
 import { redPage, syntheticPdf } from "./attachment-pdf-fixtures";
 import { expect, test } from "./fixtures";
-import { openCase } from "./case-workflow";
-import { login, openAuthenticated, seedSignedOut } from "./session-helpers";
+import { lookupCase, openCase, startAct } from "./case-workflow";
+import { authenticateSteward, login, openAuthenticated, seedSignedOut } from "./session-helpers";
 
 test("a delayed timer cannot keep private views visible past the foreground deadline @engine", async ({
   page,
@@ -24,7 +24,7 @@ test("a delayed timer cannot keep private views visible past the foreground dead
     Object.defineProperty(window, "setTimeout", {
       configurable: true,
       value: (handler: TimerHandler, delay?: number, ...args: unknown[]) =>
-        schedule(handler, delay === 15_000 ? 600_000 : delay, ...args),
+        schedule(handler, delay === 1_000 ? 600_000 : delay, ...args),
     });
   });
   await openAuthenticated(page);
@@ -49,6 +49,10 @@ test("a delayed timer cannot keep private views visible past the foreground dead
   const dialog = page.getByRole("dialog", { name: "View details", exact: true });
   await expect(dialog).toContainText(fact);
   await expect(workspace.locator("iframe")).toHaveCount(1);
+  // Someone who left the preview below the window finds it finished when they return to it.
+  await page.evaluate(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  });
 
   const prepared = Promise.withResolvers<boolean>();
   const release = Promise.withResolvers<void>();
@@ -77,23 +81,216 @@ test("a delayed timer cannot keep private views visible past the foreground dead
       return {
         elapsed: performance.now() - start,
         visible: document.visibilityState === "visible",
-        staleFact: document.body.textContent.includes(marker),
+        // Texts, names, titles and every other attribute, of the dialog too.
+        staleFact: document.documentElement.outerHTML.includes(marker),
+        staleValue: [...document.querySelectorAll("input, textarea")].some((field) =>
+          (field as HTMLInputElement | HTMLTextAreaElement).value.includes(marker),
+        ),
         retainedPreview: document.querySelector(".case-workspace iframe") !== null,
       };
     }, fact);
     expect(afterFrames.elapsed).toBeGreaterThan(15_000);
     expect(afterFrames.visible).toBe(true);
     expect(afterFrames.staleFact).toBe(false);
+    expect(afterFrames.staleValue).toBe(false);
     expect(afterFrames.retainedPreview).toBe(false);
     expect(await prepared.promise).toBe(true);
-    await expect(page.locator("body")).not.toContainText(fact);
+    // The dialog stays, but holds nothing for anyone who reads it, and no frame shows the file.
+    await expect(dialog.getByRole("status")).toHaveText("Loading…");
+    expect(await page.content()).not.toContain(fact);
+    expect(page.frames()).toHaveLength(1);
     release.resolve();
+    await expect(dialog).toContainText(fact);
     await expect(workspace).toContainText(fact);
-    await expect(dialog).toHaveCount(0);
-    await expect(workspace.locator("iframe")).toHaveCount(0);
+    await expect(row.locator("iframe")).not.toBeInViewport();
+    await expect(row.locator('[role="status"]')).toHaveText("Page 1 of 1");
   } finally {
     release.resolve();
   }
+});
+
+test("private facts are masked before the first paint after a sleep the monotonic clock missed @engine", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const now = Date.now.bind(Date);
+    let slept = 0;
+    Date.now = () => now() + slept;
+    window.addEventListener("qualification-sleep", () => {
+      slept = 60 * 60 * 1000;
+    });
+  });
+  await openAuthenticated(page);
+  const fact = `PRIVATE-SLEPT-${randomUUID().slice(0, 8)}`;
+  await openCase(page, fact);
+  const workspace = page.locator(".case-workspace");
+  await expect(workspace).toContainText(fact);
+  const release = Promise.withResolvers<void>();
+  await page.route("**/api/case.get", async (route) => {
+    await release.promise;
+    await route.continue().catch(() => undefined);
+  });
+  try {
+    const visibleAfterWaking = await page.evaluate(async (marker) => {
+      window.dispatchEvent(new Event("qualification-sleep"));
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      });
+      return document.body.textContent.includes(marker);
+    }, fact);
+    expect(visibleAfterWaking).toBe(false);
+    release.resolve();
+    await expect(workspace).toContainText(fact);
+  } finally {
+    release.resolve();
+  }
+});
+
+test("a visible window that gets no frames masks overdue facts within two seconds @engine", async ({
+  page,
+}, testInfo) => {
+  await page.addInitScript(() => {
+    const now = Date.now.bind(Date);
+    const request = window.requestAnimationFrame.bind(window);
+    let passed = 0;
+    let covered = false;
+    Date.now = () => now() + passed;
+    // A covered window stays visible to the page, but its frame callbacks no longer run.
+    window.requestAnimationFrame = (callback) =>
+      request((time) => {
+        if (!covered) {
+          callback(time);
+        }
+      });
+    window.addEventListener("qualification-cover", () => {
+      covered = true;
+    });
+    window.addEventListener("qualification-overdue", () => {
+      passed += 16_000;
+    });
+  });
+  const fact = `PRIVATE-COVERED-${randomUUID().slice(0, 8)}`;
+  await openAuthenticated(page);
+  await openCase(page, fact);
+  const address = page.url();
+  const delays: number[] = [];
+  // The check runs once a second, so the delay depends on where in that second the lease ends.
+  for (const phase of [0, 250, 500, 750, 950]) {
+    await page.goto(address);
+    await expect(page.locator(".case-workspace")).toContainText(fact);
+    delays.push(
+      await page.evaluate(
+        async ({ marker, wait }) => {
+          window.dispatchEvent(new Event("qualification-cover"));
+          await new Promise((resolve) => {
+            setTimeout(resolve, wait);
+          });
+          if (
+            document.visibilityState !== "visible" ||
+            !document.body.textContent.includes(marker)
+          ) {
+            throw new Error("The covered window must still show the fact.");
+          }
+          const started = performance.now();
+          return new Promise<number>((resolve) => {
+            const observer = new MutationObserver(() => {
+              if (!document.body.textContent.includes(marker)) {
+                observer.disconnect();
+                resolve(performance.now() - started);
+              }
+            });
+            observer.observe(document.body, {
+              childList: true,
+              subtree: true,
+              characterData: true,
+            });
+            window.dispatchEvent(new Event("qualification-overdue"));
+          });
+        },
+        { marker: fact, wait: phase },
+      ),
+    );
+  }
+  testInfo.annotations.push({
+    type: "covered window, ms from the deadline to the mask",
+    description: delays.map(Math.round).join(", "),
+  });
+  expect(Math.max(...delays)).toBeLessThan(2_000);
+});
+
+for (const editor of ["New case", "Void", "Amend registration"] as const) {
+  test(`every character typed for 40 seconds arrives in ${editor} @engine`, async ({
+    page: owner,
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(150_000);
+    await openAuthenticated(owner);
+    let page = owner;
+    if (editor === "New case") {
+      await page.goto("/cases/new");
+    } else {
+      const { caseReference } = await openCase(page, `PRIVATE-TYPING-${randomUUID().slice(0, 8)}`);
+      if (editor === "Void") {
+        const cookies = await authenticateSteward(browser, baseURL);
+        const context = await browser.newContext({ baseURL: baseURL!, ignoreHTTPSErrors: true });
+        page = await context.newPage();
+        await openAuthenticated(page, "Cases", cookies);
+        await lookupCase(page, caseReference);
+      }
+      await startAct(page, editor === "Void" ? "case.void" : "case.amendRegistration", "en");
+    }
+    const field = page
+      .getByRole("dialog")
+      .locator("textarea:visible, input[type=text]:visible")
+      .first();
+    await field.click();
+    await field.press("End");
+    const element = await field.elementHandle();
+    let typed = await field.inputValue();
+    const end = Date.now() + 40_000;
+    while (Date.now() < end) {
+      const character = String.fromCodePoint(97 + (typed.length % 26));
+      typed += character;
+      await page.keyboard.press(character);
+      await page.waitForTimeout(500);
+    }
+    await expect(field).toHaveValue(typed);
+    await expect(field).toBeFocused();
+    expect(await element.evaluate((node) => node.isConnected)).toBe(true);
+  });
+}
+
+test("a refresh keeps the filter panel and the dialog around it, and Escape closes one @engine", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.clock.install();
+  await openAuthenticated(page);
+  await page.locator(".worklist-toolbar").getByRole("button").last().click();
+  const trigger = page.locator('.worklist-filter-controls button[aria-haspopup="dialog"]');
+  await trigger.focus();
+  await trigger.press("Enter");
+  const dialogs = page.getByRole("dialog");
+  await expect(dialogs).toHaveCount(2);
+  const opened = await dialogs.elementHandles();
+
+  const renewed = page.waitForResponse("**/api/case.list");
+  await page.clock.fastForward(12_500);
+  expect((await renewed).ok()).toBe(true);
+  await page.clock.fastForward(3_500);
+  await expect(dialogs).toHaveCount(2);
+  for (const dialog of opened) {
+    expect(await dialog.evaluate((element) => element.isConnected)).toBe(true);
+  }
+
+  await page.keyboard.press("Escape");
+  await expect(dialogs).toHaveCount(1);
+  await expect(trigger).toBeFocused();
 });
 
 test("private facts expire on the monotonic clock and await a new admission @engine", async ({
@@ -121,7 +318,7 @@ test("private facts expire on the monotonic clock and await a new admission @eng
     await page.clock.setSystemTime(wall - 6 * 60 * 60 * 1000);
     await page.clock.fastForward(16_000);
     await parked.promise;
-    await expect(workspace).not.toContainText(fact);
+    await expect(page.locator("body")).not.toContainText(fact);
 
     permit.resolve();
     await expect(workspace).toContainText(fact);
@@ -178,9 +375,11 @@ for (const initial of ["hidden", "offline"] as const) {
     await expect(page.locator(".workspace-shell")).toBeAttached();
     if (initial === "offline") {
       await expect(page.locator(".workspace-shell")).toBeHidden();
-      await expect(page.getByRole("status")).toHaveText(
+      // The second one stands ready to announce the end of the session, and is empty until then.
+      await expect(page.getByRole("status")).toHaveText([
         "The browser is offline. Draft text stays in this tab.",
-      );
+        "",
+      ]);
     }
     expect(requests).toBe(0);
     await expect(page.locator("body")).not.toContainText(fact);

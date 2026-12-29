@@ -121,24 +121,24 @@ module internal LedgerAdministration =
             existing
             token
 
-    /// Owner recovery, with `beforeCommit` run on its connection after the operation is recorded
-    /// and before the commit, so a test can add work to the very transaction that records it.
-    let internal recoverOwnerWith
-        (beforeCommit: NpgsqlConnection -> System.Threading.Tasks.Task)
+    let private refuse fault = raise (OperatorFaultException fault)
+
+    /// Runs one operator operation in a transaction of its own. `work` gets the services of a chosen
+    /// principal and the operation's identity, and answers its result and whether it recorded anything;
+    /// only then is the transaction committed.
+    let private record
         (source: NpgsqlDataSource)
         masterKey
         (ledgerKey: LedgerSigningKey)
         productVersion
-        (input: OwnerRecoveryInput)
         token
+        work
         =
-        let refuse fault = raise (OperatorFaultException fault)
-
         task {
             let! reserved =
                 EncryptionBudget.reserveActive source InstallationCipher.operationAllowance token
 
-            let! result =
+            let! result, recorded =
                 DatabaseSession.transaction
                     source
                     Data.IsolationLevel.ReadCommitted
@@ -186,22 +186,6 @@ module internal LedgerAdministration =
                                     ignore
                                 )
 
-                            let! actorId =
-                                match input.ActorId with
-                                | Some _ -> System.Threading.Tasks.Task.FromResult input.ActorId
-                                | None -> PersonAcquisition.principalOwner tx input.Principal
-
-                            let! target =
-                                match actorId with
-                                | Some id -> PersonAcquisition.person tx id
-                                | None -> System.Threading.Tasks.Task.FromResult None
-
-                            let binding =
-                                match actorId, target with
-                                | Some id, Some person -> Binding.People(id, person.Revision)
-                                | None, None -> Binding.PeopleNew Revision.zero
-                                | _ -> refuse OperatorFault.OwnerRecoveryRefused
-
                             let store =
                                 LedgerStore(
                                     source,
@@ -212,7 +196,7 @@ module internal LedgerAdministration =
                                 )
                                 :> IStore
 
-                            let services =
+                            let services principal =
                                 Service.create
                                     // Administration serves an operator, not a request; the ledger records who ran it.
                                     ignore
@@ -222,49 +206,22 @@ module internal LedgerAdministration =
                                     (BusinessCalendar.calendar
                                         installation.BusinessTimeZone
                                         (BusinessCalendar.civilTime zone))
-                                    input.Principal
+                                    principal
 
                             let operation =
                                 Transactions.operationId observed
                                 |> OperationId.create
                                 |> Option.get
 
-                            let! result =
-                                OperationService.recoverOwnerInTransaction
-                                    services
-                                    tx
-                                    operation
-                                    binding
-                                    input.Name
+                            let! result, recorded = work connection tx services operation
 
-                            match result with
-                            | Verdict.Proceed _ ->
-                                let owner =
-                                    actorId
-                                    |> Option.defaultValue (ActorId.ofOperationId operation)
-
-                                do! beforeCommit connection
+                            if recorded then
                                 do! DatabaseSession.commit transaction token
-                                return OwnerRecoveryResult.Recovered(owner, operation)
-                            | Verdict.Refuse(Refusal.NoChanges) when actorId.IsSome ->
-                                return OwnerRecoveryResult.Unchanged actorId.Value
-                            | Verdict.Refuse(Refusal.People PeopleRefusal.IdentityReserved) ->
-                                return refuse OperatorFault.OwnerRecoveryIdentityReserved
-                            | Verdict.Refuse(Refusal.InvalidInput _) when
-                                input.Name.IsNone && target.IsNone
-                                ->
-                                return refuse OperatorFault.OwnerRecoveryNameRequired
-                            | Verdict.Refuse _ -> return refuse OperatorFault.OwnerRecoveryRefused
-                            | Verdict.Fail _
-                            | Verdict.Replay _ ->
-                                return
-                                    raise (
-                                        RecordCorruptException "Owner recovery recording failed."
-                                    )
+
+                            return result, recorded
                         })
 
-            match result with
-            | OwnerRecoveryResult.Recovered _ ->
+            if recorded then
                 do!
                     Transactions.settleCredentials
                         source
@@ -272,10 +229,73 @@ module internal LedgerAdministration =
                         (fun connection ct ->
                             task { let! _ = Baseline.require connection ct in return () })
                         token
-            | OwnerRecoveryResult.Unchanged _ -> ()
 
             return result
         }
+
+    /// Owner recovery, with `beforeCommit` run on its connection after the operation is recorded
+    /// and before the commit, so a test can add work to the very transaction that records it.
+    let internal recoverOwnerWith
+        (beforeCommit: NpgsqlConnection -> System.Threading.Tasks.Task)
+        source
+        masterKey
+        ledgerKey
+        productVersion
+        (input: OwnerRecoveryInput)
+        token
+        =
+        record
+            source
+            masterKey
+            ledgerKey
+            productVersion
+            token
+            (fun connection tx services operation ->
+                task {
+                    let! actorId =
+                        match input.ActorId with
+                        | Some _ -> System.Threading.Tasks.Task.FromResult input.ActorId
+                        | None -> PersonAcquisition.principalOwner tx input.Principal
+
+                    let! target =
+                        match actorId with
+                        | Some id -> PersonAcquisition.person tx id
+                        | None -> System.Threading.Tasks.Task.FromResult None
+
+                    let binding =
+                        match actorId, target with
+                        | Some id, Some person -> Binding.People(id, person.Revision)
+                        | None, None -> Binding.PeopleNew Revision.zero
+                        | _ -> refuse OperatorFault.OwnerRecoveryRefused
+
+                    let! result =
+                        OperationService.recoverOwnerInTransaction
+                            (services input.Principal)
+                            tx
+                            operation
+                            binding
+                            input.Name
+
+                    match result with
+                    | Verdict.Proceed _ ->
+                        let owner =
+                            actorId |> Option.defaultValue (ActorId.ofOperationId operation)
+
+                        do! beforeCommit connection
+                        return OwnerRecoveryResult.Recovered(owner, operation), true
+                    | Verdict.Refuse(Refusal.NoChanges) when actorId.IsSome ->
+                        return OwnerRecoveryResult.Unchanged actorId.Value, false
+                    | Verdict.Refuse(Refusal.People PeopleRefusal.IdentityReserved) ->
+                        return refuse OperatorFault.OwnerRecoveryIdentityReserved
+                    | Verdict.Refuse(Refusal.InvalidInput _) when
+                        input.Name.IsNone && target.IsNone
+                        ->
+                        return refuse OperatorFault.OwnerRecoveryNameRequired
+                    | Verdict.Refuse _ -> return refuse OperatorFault.OwnerRecoveryRefused
+                    | Verdict.Fail _
+                    | Verdict.Replay _ ->
+                        return raise (RecordCorruptException "Owner recovery recording failed.")
+                })
 
     let recoverOwner source masterKey ledgerKey productVersion input token =
         recoverOwnerWith
@@ -286,6 +306,53 @@ module internal LedgerAdministration =
             productVersion
             input
             token
+
+    /// Ends the access a person has obtained so far. An identity that is no longer the person's own
+    /// selects nobody.
+    let endAccess source masterKey ledgerKey productVersion selector token =
+        record source masterKey ledgerKey productVersion token (fun _ tx services operation ->
+            task {
+                let! actorId =
+                    match selector with
+                    | AccessSelector.Person id -> System.Threading.Tasks.Task.FromResult(Some id)
+                    | AccessSelector.SignInIdentity principal ->
+                        PersonAcquisition.principalOwner tx principal
+
+                let! person =
+                    match actorId with
+                    | Some id -> PersonAcquisition.person tx id
+                    | None -> System.Threading.Tasks.Task.FromResult None
+
+                let person =
+                    match person, selector with
+                    | Some person, AccessSelector.SignInIdentity principal when
+                        person.Actor.Principal <> principal
+                        ->
+                        refuse OperatorFault.PersonNotFound
+                    | Some person, _ -> person
+                    | None, _ -> refuse OperatorFault.PersonNotFound
+
+                let! result =
+                    OperationService.endAccessInTransaction
+                        (services person.Actor.Principal)
+                        tx
+                        operation
+                        (Binding.People(person.Id, person.Revision))
+
+                match result with
+                | Verdict.Proceed _ ->
+                    return
+                        {
+                            AccessEnded.ActorId = person.Id
+                            OperationId = operation
+                        },
+                        true
+                | Verdict.Refuse _ -> return refuse OperatorFault.AccessEndRefused
+                | Verdict.Fail _
+                | Verdict.Replay _ ->
+                    return
+                        raise (RecordCorruptException "The end of access could not be recorded.")
+            })
 
 module internal AdministrationFailures =
     let private installation =
@@ -494,6 +561,15 @@ type Administration
             (signing ())
             productVersion
             input
+            cancellationToken
+
+    member _.EndAccess(selector, cancellationToken) =
+        LedgerAdministration.endAccess
+            source
+            masterKey
+            (signing ())
+            productVersion
+            selector
             cancellationToken
 
     /// With the recovery witness connection, verify also requires the anchored trail position.

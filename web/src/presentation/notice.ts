@@ -1,4 +1,4 @@
-import type { Notice } from "../protocol/notices";
+import type { Notice, OutcomeNotice } from "../protocol/notices";
 import { diagnosticMessageKeys } from "@contracts/messages";
 import { exactInteger, recordedTime } from "./format";
 import { renderKey, translate, renderCatalogKey } from "./messages";
@@ -11,6 +11,8 @@ const localMessageKey = (reason: Extract<Notice, { kind: "local" }>["reason"]): 
       return "ui.invalidAmountFormat";
     case "downloadFailed":
       return "ui.downloadFailed";
+    case "reviewChanged":
+      return "diagnostic.REVISION_CONFLICT";
     case "resourceUnavailable":
       return "ui.resourceUnavailable";
     case "recoveryCleanupUnavailable":
@@ -21,6 +23,8 @@ const localMessageKey = (reason: Extract<Notice, { kind: "local" }>["reason"]): 
       return "ui.recoveryListingUnavailable";
     case "recoveryUnavailable":
       return "ui.recoveryUnavailable";
+    case "approvalMissed":
+      return "ui.approval.missed";
     case "unresolved":
       return "ui.operationUnresolved";
     case "incomplete":
@@ -49,13 +53,15 @@ const renderClientNotice = (
       return renderKey(preferences, "label.attachmentSingleFile");
     case "attachmentPreviewFailed":
       return renderKey(preferences, "ui.attachmentPreviewFailed");
+    case "attachmentPreviewEnded":
+      return renderKey(preferences, "ui.attachmentPreviewEnded");
     case "sessionTerminationUnconfirmed":
       return renderKey(preferences, "ui.sessionTerminationUnconfirmed");
   }
 };
 export const renderNotice = (
   preferences: Preferences,
-  notice: Exclude<Notice, { kind: "human" | "humanIssues" }>,
+  notice: Exclude<OutcomeNotice, { kind: "human" | "humanIssues" }>,
 ): string => {
   switch (notice.kind) {
     case "local": {

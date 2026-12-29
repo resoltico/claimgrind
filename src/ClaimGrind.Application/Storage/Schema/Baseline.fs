@@ -76,6 +76,9 @@ module internal Baseline =
                 && DatabaseSession.optional<string> 2 row = Some identifier
                 ->
                 return ()
+            | [ row ] when DatabaseSession.optional<string> 2 row <> Some identifier ->
+                let fault = AdministrationAdmission.refusal (DatabaseSession.optional<string> 2 row)
+                return raise (OperatorFaultException fault)
             | _ -> return raise (OperatorFaultException OperatorFault.SchemaMismatch)
         }
 

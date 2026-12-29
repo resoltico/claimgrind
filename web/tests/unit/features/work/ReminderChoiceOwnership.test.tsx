@@ -83,6 +83,7 @@ it("uses the core query selection, order, input label and shared wording in the 
   await waitFor(() => {
     expect(JSON.parse(requestText(reads.mock.calls.at(-1)?.[1]?.body))).toEqual({
       state: "CANCELLED",
+      traversal: "KEEP_POSITION",
       limit: 50,
     });
   });

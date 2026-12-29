@@ -101,6 +101,55 @@ balance changes.
 The [deployment qualification](../web/e2e/deployment-qualification.mjs) checks the framed mark in
 Web and Keycloak using the served SVG and rendered pixels.
 
+## Pages of a list
+
+A long list shows one page at a time: cases, reminders, people, roles, access requests, both
+histories, the access and export log, payments, notes and the choices of a form field. A page has at
+most 50 rows, or 20 payments, so a refresh costs the same on every page. The
+[page hook](../web/src/hooks/useEndpointPage.ts) and its [buttons](../web/src/ui/PageMoves.tsx) are
+the same everywhere.
+
+- **Previous page** and **Next page** keep their place and are disabled where there is no page.
+  The page number counts from the first page. The server gives no number of pages.
+- A new page begins at the top of the list. Focus goes to the start of the list, and the page number
+  is announced.
+- A refresh or a mask keeps the person on their page, which shows what now follows its place in the
+  list. If the server says that the list changed, the list says so and offers the first page.
+  Screen readers announce this once, not at every refresh.
+- If the server no longer accepts the place, the list shows its first page and says so.
+- A new filter, order or search starts at the first page. The place is not part of the address.
+- A chosen access request counts as gone only when its own page was read again without it.
+
+Printing and the browser's own search cover the page on screen. The CSV download of cases, reminders,
+a timeline, the account history or the case report has the whole selection. Whoever leaves a list, also
+to open a case, comes back to its first page, even if access was being checked when they left. All
+payments or notes of a case stay unfolded while access is checked. Recording a note or changing the
+payments folds them, and they start at the first page when they are unfolded again.
+
+The further changes in a comparison after a conflict work the same way. Their first page came with the
+refused command. The case report differs: it moves forwards only and restarts when the facts behind its
+totals change.
+
+## Approvals
+
+A change that needs an [approval](operating.md#approvals) is reviewed first. Confirming it opens the
+identity provider in a second window, and the page with the reviewed form stays open. The person signs in
+there with the account they use in ClaimGrind. The window closes by itself, and the page sends exactly
+the reviewed request. If the browser opens no window, or the person closes it, the page's link opens
+another one. **Cancel**, or five minutes without an approval, returns to the form with its entries, and
+nothing is sent. If the account changed meanwhile, the change is refused and can be reviewed against the
+latest state.
+
+If the answer to an approved change is lost, **Send again** first sends the same request without asking. A
+change that was recorded shows its receipt, and one that can no longer be sent says so. Only if the server
+answers that it still needs an approval does the page ask for one, and then it sends the same request once more.
+Because the browser may open no window by then, the link opens it.
+
+**Access and export log** asks in the same way before it shows anything. **Approve and show** opens the
+window; then the pages of that choice of filters stay readable for 30 minutes from the sign-in. At the end the
+entries leave the page and the button returns, and a new approval goes on at the same page. Other
+filters, and a reload, need an approval of their own.
+
 ## Lifetime of private views
 
 Private endpoint views start masked when the document is hidden or the browser reports it is
@@ -109,20 +158,142 @@ authorization. A document suspended for history restoration stays masked until i
 page-show event.
 When the browser goes offline, the workspace masks private facts and shows an offline status.
 Draft text stays in the tab. Settings remains available for local preferences until the connection returns.
-A session rejection masks private views and leaves authored draft text readable. **Sign in** opens a new tab.
-Returning to the original tab rechecks the requester and installation before restoring the draft. A different
-account or installation clears it. The draft stays in memory. An operation with an uncertain result keeps its
-existing recovery identity.
+When the session ends, the text goes too, as [described below](#when-a-session-ends). An operation with an
+uncertain result keeps its existing recovery identity.
 
-An authorized display generation has a 15-second foreground lifetime measured by the browser's
-monotonic clock. The app masks its endpoint views when that generation ends and waits for fresh
-authorization. Foreground animation frames check the same deadline before paint, even if the
-refresh timer is late. If the browser suspends script execution, masking runs when it can process
-the next lifecycle event or frame. An earlier reply cannot restore a masked view. Attachment
-previews and CSV downloads under app control use the same display generation. Screenshots, copied
-text, and files already saved are outside this control.
+Private facts stay on screen for at most 15 seconds after the request that authorized them was
+sent. This is their display lease. While the page is in front, the app asks again 12 seconds after
+the oldest answer on screen was sent, first for the requester and then for the other views, at most
+three at a time. It starts no such round within a second of the last one, whatever came of that.
+New answers replace the old ones without masking. If one view has no fresh answer
+in time, the whole page is masked at the old deadline, because editors combine facts from several
+views. A refusal masks the page at once. An earlier reply cannot restore a masked view.
+While someone presses a button of the page, new answers wait for the release and the click, so that a list that
+renews itself does not move the button away. They wait for at most 1.5 seconds, and their time goes on meanwhile.
+A refusal, an erasure, changed access, a hidden page and the deadline still take facts away at once.
+If a refresh that the person asked for fails, the list says so and keeps its rows until their deadline.
+
+The reason a command was refused can name facts of the case, such as the state it must have. It is
+shown as long as the case is. A mask hides it, renewed access to the case brings it back, and a
+refused read, an erasure or another requester removes it.
+
+An open editor stays open while the page is masked: its draft, step, focus and caret stay as they
+are. The form shows only what the person entered. A prefilled field that nobody touched is empty and
+read-only until access is confirmed. The form keeps its height and scroll position. Once someone has
+typed in a prefilled field, its text is their draft. **It stays on screen during a mask with
+whatever private fact it began with**, also if it is typed back to its original value. Nothing
+starts from a masked form, and hidden values reach neither a request, a message nor the stored
+draft. A request already under way goes on. While the name of a chosen person is hidden, the picker
+shows "Account" instead.
+
+An open account, the details of an entry and the dialog that ends sessions stay open in the same way, without
+their facts. The details of an entry close once the page has all its answers, or their failures, and nothing on it
+shows that entry any more. Only one source on a page fills the dialog. Technical details that were open
+inside a dialog are open again when its facts return, until the dialog closes.
+
+While masked, the page keeps the facts of an open editor in memory. They leave it when access is refused,
+to a view or to a request of the form itself, when the case is erased, and when the session ends or another requester signs in, also in a hidden page. What the
+person entered stays, and so does the text of a command that they already sent.
+
+When access is granted again, the form starts from the case as it is now, with what the person entered. The draft
+keeps the revision it was opened at. If the case has changed since, the server refuses to save it until the person
+has compared their draft with the latest case.
+
+The form of an account works the same way: it goes on with the control in the page's next answer about that account.
+A reminder, payment, note or attachment is read on its own for this. If the case, the entry or the account no longer offers the
+action, the form closes, what was typed in it is lost, and the page says why. If the account has changed since,
+the server refuses the review and the person chooses to go on from the latest account. The form of a new account goes
+on with what the requester may do now, or stays read-only until the person discards it. What was typed is lost in a
+form opened from an access request, which closes after any refusal, and in an account's form when the list of accounts
+itself is refused.
+
+When the requester's own roles change, everything that was read before leaves the page at once, also on pages that
+were left, and is asked for again. An open form follows the same rules as after a refusal: it goes on with what the
+person entered if the action is still offered, or closes and says why. A review made before the change does not
+return; the person asks for it again. Another person, or a new session, starts with an empty workspace.
+
+The mask covers the page. It covers neither the address nor the browser's history. An address names its page by
+the identifier of the case, person or reminder, and may hold search text and filters.
+
+An open review, a comparison after a conflict, a receipt and the results of unresolved changes are asked
+for again with the rest of the page. A review that comes back unchanged except for the time of the
+reading changes nothing on screen, so a typed confirmation and the focus stay. If anything else in it
+changed, the form returns with a notice and the confirmation is gone. **Confirm** therefore always sends
+the review on screen. For an attachment, this sends the name, length and digest, not the file. A comparison goes on
+with the latest state of the case; the changes that came with the refusal stay as they were.
+
+A review, a comparison and the result of an unresolved change without a fresh answer leave the page
+alone at their own deadline, and so does everything under a mask. They are asked for again once access is
+confirmed. That a change was recorded stays on the page all the time, with its operation ID.
+
+A download, an export or an upload that the person started goes on while the page is masked, because
+the server authorized it when it began. It ends when the person cancels it or leaves its page, when access is refused, when
+the case is erased, and when the session ends or another person signs in. The app saves a file only if the
+reply names the account that started the transfer. If a transfer ended without a file, the page says so when it
+returns. An export also ends after 20 seconds without a reply.
+
+An open attachment preview stays as long as the renewed list of attachments still offers it with the same content.
+Its bytes are not asked for again. They leave memory when the preview closes, when the list no longer offers it, when the page is
+left and when access is refused.
+
+A masked page is short, so it moves to its top, where it says what it waits for. Once it has all its answers, or
+their failures, it returns to where the person had scrolled. It stays where it is if they scrolled, pressed a key or
+moved the focus meanwhile, after a refusal, for another person, on another page, or if it became too short.
+
+A read that was refused before and is refused again masks nothing. After a new refusal, each view is
+asked once more, and those still granted return.
+
+Search suggestions are not asked for again. They leave the page at their own deadline and the rest
+stays. Screenshots, copied text and files already saved are outside this control.
+
+The lease ends when either the monotonic clock or the wall clock says that 15 seconds have passed,
+so time asleep counts and a wall clock set back does not extend it. Animation frames check it before
+paint, even if a timer is late. After a sleep, the facts are masked before the first paint that the
+browser makes. What the operating system shows before that from its own picture of the window is
+outside the app's control.
+
+A browser may draw no frames in a covered window that it still reports as visible. A timer checks
+the lease there every second, so overdue facts stay for about one second more (1,008 ms was the
+longest in measurements with Chromium, Firefox and WebKit), or longer if the browser delays its timers. A browser that suspends the page altogether can leave its last picture on
+screen. In each case the check runs before the next frame is drawn.
+
+Component state must not hold documents, screens, rows or controls. Lint type-checks the sources
+against [state hooks that refuse them](../web/private-facts/react.d.ts), and
+[holders.mjs](../web/private-facts/holders.mjs) names the exceptions with their reasons.
+To act on a chosen row later, keep its key and
+look it up in the current answer. To show the reply to a component's own request, ask with
+`useAskPrivately` and keep it with `useKeptAnswer`. Lint refuses direct requests elsewhere, except in
+the files that [private-facts-lint.config.ts](../web/private-facts-lint.config.ts) names. Neither
+check sees a private fact copied out as text or a number, kept in a module variable or a closure, or
+hidden by a type assertion. Reviewers check those.
 
 The [read timing probe](../tests/ClaimGrind.IntegrationTests/Storage/ReadTimingProbe.fs) measures
 the requester context, work counts and a case page with their audit writes over repeated
 foreground refreshes. The display deadline leaves room for those reads to complete while
 bounding how long an idle visible view keeps its current authorization.
+
+## When a session ends
+
+A session ends at the [idle limit or the 8-hour limit](operating.md#access-review-and-sessions), when
+someone ends it, or when the identity provider reports a sign-out.
+
+Two minutes before either limit, or a third of a shorter idle limit, a notice at the top of the page says
+when the session will end. It speaks once more 30 seconds before, or halfway through a shorter notice.
+Before the idle limit it has the button **Stay signed in**, and any other input keeps the session as well.
+Before the 8-hour limit it has no button, because only a new sign-in helps. The notice is announced to
+assistive technology, takes no focus and stays in reach over an open dialog.
+
+After any end, the page removes everything private, **what the person typed included**, because nobody may
+be at the screen. The text stays in the memory of the tab, and the page says only that it is kept. A lost
+connection alone does not end anything, but if the last limit that the page heard of passes while it is
+offline, it removes the text then.
+
+**Sign in** opens a new tab. Back in the original one, the page checks who signed in. The same account in
+the same installation finds its text in the form again or, if that form did not open, above the page with
+a button to discard it. Any other account or installation never sees the text, and the page forgets it.
+Reloading or closing the tab, **Sign out** in it, and ending your own browser sessions in it lose the text
+as well.
+
+A tab works in the session it was opened in. If someone signs in again from another tab, the older tab's next
+request is refused. It then asks the server which session the browser holds, puts its text away as after any
+other end, and goes on in the new session. A refusal alone ends nothing.

@@ -1,6 +1,7 @@
 namespace ClaimGrind.Server
 
 open ClaimGrind.Domain
+open ClaimGrind.Application
 open ClaimGrind.Application.Contracts
 open ClaimGrind.Wire
 open ClaimGrind.Presentation
@@ -35,13 +36,10 @@ type private EncodedJsonResult(bytes: byte array, status: int) =
 
 [<Sealed>]
 type private CompleteCsvResult
-    (
-        bytes: byte array,
-        filename: string,
-        installation: Guid,
-        nextCursor: string option,
-        budget: TimeSpan
-    ) =
+    (export: ReleasedExport, filename: string, installation: Guid, budget: TimeSpan) =
+    let bytes = export.Body.Bytes
+    let nextCursor = export.Body.NextCursor
+
     interface IResult with
         member _.ExecuteAsync context =
             task {
@@ -96,6 +94,9 @@ type private CompleteCsvResult
                 context.Response.Headers[ExportTransport.installationHeader] <-
                     Microsoft.Extensions.Primitives.StringValues(installation.ToString("D"))
 
+                context.Response.Headers[ExportTransport.requesterHeader] <-
+                    (ActorId.value export.AuthorizedFor).ToString("D")
+
                 context.Response.Headers.CacheControl <- "no-store, no-transform, max-age=0"
 
                 try
@@ -135,6 +136,9 @@ type private CompleteAttachmentResult
 
                 context.Response.Headers["ClaimGrind-Installation"] <- installation.ToString("D")
 
+                context.Response.Headers[AttachmentTransport.requesterHeader] <-
+                    (ActorId.value content.AuthorizedFor).ToString("D")
+
                 disposition
                 |> Option.iter (fun value -> context.Response.Headers.ContentDisposition <- value)
 
@@ -144,7 +148,9 @@ type private CompleteAttachmentResult
             :> Task
 
 module internal WebWire =
-    let csvWithBudget budget (bytes: byte array) filename installation nextCursor =
+    let csvWithBudget budget (export: ReleasedExport) filename installation =
+        let bytes = export.Body.Bytes
+
         if
             bytes.Length > ExportTransport.MaximumObjectBytes
             || not (List.contains filename ExportTransport.filenames)
@@ -152,10 +158,10 @@ module internal WebWire =
         then
             invalidArg "bytes" "A complete bounded CSV response requires declared metadata."
 
-        CompleteCsvResult(bytes, filename, installation, nextCursor, budget) :> IResult
+        CompleteCsvResult(export, filename, installation, budget) :> IResult
 
-    let csv bytes filename installation nextCursor =
-        csvWithBudget (TimeSpan.FromSeconds 30.) bytes filename installation nextCursor
+    let csv export filename installation =
+        csvWithBudget (TimeSpan.FromSeconds 30.) export filename installation
 
     let attachment transfer (content: AttachmentContent) installation =
         let name = content.Bytes |> VerifiedAttachment.intent |> AttachmentIntent.name

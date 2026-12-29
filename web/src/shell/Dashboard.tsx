@@ -1,4 +1,5 @@
 import { SessionDraftContext } from "../session/SessionDraft";
+import { KeptDraft } from "./KeptDraft";
 import { useAcceptedOperation } from "../hooks/useAcceptedOperation";
 import { Page } from "../ui/Page";
 import { DocumentTitleScope, PhoneTitleTarget, useDocumentTitle } from "../hooks/useDocumentTitle";
@@ -14,6 +15,8 @@ import type { OwnerScope } from "../protocol/ownerScope";
 import { isDisclosureRefused } from "../api/outcomes";
 import { OperationFeedback, receiptOutcomeMessage } from "../features/operation/ReceiptFeedback";
 import { useWorkspaceMutationLock } from "../hooks/useWorkspaceMutationLock";
+import { DetailsProvider } from "../ui/Details";
+import { useKeptScroll } from "./useKeptScroll";
 import { ScreenView } from "../ui/ScreenView";
 import { SettingsWorkspace } from "../features/settings/SettingsWorkspace";
 
@@ -46,7 +49,7 @@ import {
   type ReactNode,
 } from "react";
 
-import type { Notice } from "../protocol/notices";
+import type { OpenNotice } from "../protocol/notices";
 import { useEndpoint } from "../hooks/useEndpoint";
 import { useEndpointCache } from "../hooks/EndpointProvider";
 import { usePresentation } from "../presentation/context";
@@ -124,9 +127,16 @@ const routeFocusTarget = (root: HTMLElement, id: string | null) => {
       (candidate) => candidate.closest('[hidden],[inert],[aria-hidden="true"]') === null,
     ) ?? null;
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-  return { element: requested ?? dialog ?? heading, restored: requested !== null };
+  // An open dialog has settled its focus already; only one without any gets it here.
+  const active = document.activeElement;
+  const settled =
+    active instanceof HTMLElement && dialog?.contains(active) === true ? active : dialog;
+  return { element: requested ?? settled ?? heading, restored: requested !== null };
 };
-const moveRouteFocus = (element: HTMLElement, scrollY: number | null) => {
+const moveRouteFocus = (
+  element: HTMLElement,
+  { scrollY, scroll }: { scrollY: number | null; scroll: boolean },
+) => {
   const closed = element.closest<HTMLDetailsElement>("details:not([open])");
   if (closed !== null) {
     closed.open = true;
@@ -134,7 +144,7 @@ const moveRouteFocus = (element: HTMLElement, scrollY: number | null) => {
   if (element.matches("h1,h2,h3")) {
     element.tabIndex = -1;
   }
-  element.focus({ preventScroll: scrollY !== null });
+  element.focus({ preventScroll: scrollY !== null || !scroll });
   if (scrollY !== null) {
     window.scrollTo(0, scrollY);
   }
@@ -181,10 +191,12 @@ const useRouteHeading = (
     }
     const { id, scrollY } = intent;
     const focus = () => {
-      // A departing sheet or guard can still own focus during the route render.
+      // A departing dialog, sheet or guard can still own focus during the route render.
       if (
         loading ||
-        document.querySelector("[data-navigation-guard], .shell-more, .find-dialog") !== null
+        document.querySelector(
+          ".ui-dialog-overlay[data-exiting], [data-navigation-guard], .shell-more, .find-dialog",
+        ) !== null
       ) {
         return false;
       }
@@ -200,7 +212,11 @@ const useRouteHeading = (
         return false;
       }
       intent.complete = false;
-      const moved = moveRouteFocus(element, restored ? scrollY : null);
+      // Only a new page starts at its title. After a mask, the reader stays where they were.
+      const moved = moveRouteFocus(element, {
+        scrollY: restored ? scrollY : null,
+        scroll: !replacedHeading,
+      });
       intent.complete = moved.complete;
       intent.heading = moved.heading;
       return moved.complete;
@@ -307,9 +323,50 @@ const workspaceRequester = (
       : null);
   return requester;
 };
+type RequesterState = RequesterDocument["subject"]["state"];
+const unknownRequester = (state: RequesterState): RequesterDocument => ({
+  subject: {
+    kind: "REQUESTER",
+    state,
+    installationId: null,
+    actorId: null,
+    authorityVersion: null,
+  },
+  screen: { regions: [] },
+  actions: [],
+  links: [],
+  history: null,
+  nextCursor: null,
+  basis: { kind: "UNAVAILABLE" },
+  disclosure: "CURRENT",
+});
+/**
+ * Someone without access keeps a page of their own while no answer says whether that still holds. It
+ * claims nothing about them; what they opened on it stays.
+ */
+const useWorkspaceRequester = (
+  context: ReturnType<typeof useEndpoint<typeof apiEndpoints.context>>,
+  refused: boolean,
+) => {
+  const { epoch } = useSessionContext().state;
+  const observed = workspaceRequester(context);
+  const [inactive, setInactive] = useState<{ epoch: number; state: RequesterState } | null>(null);
+  let next = refused || inactive?.epoch !== epoch ? null : inactive;
+  if (observed !== null) {
+    next = isActiveRequester(observed) ? null : { epoch, state: observed.subject.state };
+  }
+  if (JSON.stringify(next) !== JSON.stringify(inactive)) {
+    setInactive(next);
+  }
+  if (observed !== null || next === null) {
+    return observed;
+  }
+  return unknownRequester(next.state);
+};
 const useWorkspaceAccess = (route: Route) => {
   const context = useEndpoint(apiEndpoints.context, {});
-  const requester = workspaceRequester(context);
+  const refused = context.result !== null && isDisclosureRefused(context.result);
+  const requester = useWorkspaceRequester(context, refused);
   const presentation = requester?.screen ?? null;
   const actorContext = requester !== null && isActiveRequester(requester) ? requester : null;
   const views =
@@ -319,7 +376,17 @@ const useWorkspaceAccess = (route: Route) => {
   const active = category(route);
   const noViews = !context.loading && actorContext !== null && views.length === 0;
   useInitialAllowedRoute(route, views, actorContext !== null);
-  return { context, requester, actorContext, presentation, views, active, noViews };
+  return {
+    context,
+    requester,
+    refused,
+    unanswered: requester === null && !refused,
+    actorContext,
+    presentation,
+    views,
+    active,
+    noViews,
+  };
 };
 const refusalEndpoint: Partial<Record<Route["screen"], Link["endpoint"]>> = {
   disclosureTrail: apiEndpoints.disclosureTrail,
@@ -407,12 +474,17 @@ const WorkspaceContents = ({
   }
   return known ? fallback : null;
 };
-type WorkspaceRouteProps = Omit<Parameters<typeof RoutedContent>[0], "peopleAvailable"> & {
+type WorkspaceRouteProps = Omit<
+  Parameters<typeof RoutedContent>[0],
+  "peopleAvailable" | "unanswered"
+> & {
   views: ReadonlyArray<Link["endpoint"]>;
   noViews: boolean;
   tasks: ReadonlyArray<TaskId>;
   known: boolean;
   checking: boolean;
+  /** No answer says what the person may do now: access is checked, or the server is not reached. */
+  unanswered: boolean;
 };
 const WorkspaceArea = ({
   views,
@@ -420,6 +492,7 @@ const WorkspaceArea = ({
   tasks,
   known,
   checking,
+  unanswered,
   ...routing
 }: WorkspaceRouteProps) => {
   const active = category(routing.route);
@@ -433,7 +506,8 @@ const WorkspaceArea = ({
       advertised={advertised}
       retainOperation={
         ["people", "caseAct", "newCase"].includes(routing.route.screen) ||
-        ((routing.route.screen === "case" || recovery) && checking)
+        // While access is checked, no answer says that this screen is no longer offered.
+        checking
       }
       noViews={routing.route.screen === "home" && noViews}
       known={known}
@@ -442,6 +516,7 @@ const WorkspaceArea = ({
       <RoutedContent
         {...routing}
         peopleAvailable={views.includes(apiEndpoints.peopleList)}
+        unanswered={unanswered}
         caseAvailable={views.includes(apiEndpoints.caseList)}
         caseAuthoringAvailable={views.includes(apiEndpoints.caseList) || checking}
       />
@@ -458,8 +533,8 @@ const WorkspaceRoute = ({
 );
 type WorkspaceOwner = OwnerScope & {
   credential: string;
-  authorityVersion: number | null;
-  authorityEpoch: number;
+  /** Counts the people this window has worked for. Each starts with an empty workspace. */
+  workspace: number;
 };
 const BusinessDateNotice = ({ date, refresh }: { date: string; refresh: () => void }) => {
   const p = usePresentation();
@@ -473,26 +548,21 @@ const BusinessDateNotice = ({ date, refresh }: { date: string; refresh: () => vo
   );
 };
 
-const nextAuthorityEpoch = (owner: WorkspaceOwner | null, requester: ActiveRequester) =>
-  owner === null
-    ? 0
-    : owner.authorityEpoch +
-      Number(
-        owner.actorId === requester.subject.actorId &&
-          owner.installationId === requester.subject.installationId &&
-          owner.authorityVersion !== requester.subject.authorityVersion,
-      );
+const worksForAnother = (owner: WorkspaceOwner | null, requester: ActiveRequester | null) =>
+  owner !== null &&
+  requester !== null &&
+  (owner.actorId !== requester.subject.actorId ||
+    owner.installationId !== requester.subject.installationId);
 
 const useVerifiedWorkspaceOwner = (requester: ActiveRequester | null) => {
   const { state: session } = useSessionContext();
   const [owner, setOwner] = useState<WorkspaceOwner | null>(null);
+  const anotherPerson = worksForAnother(owner, requester);
   if (
     requester !== null &&
     session.kind === "authenticated" &&
     (owner === null ||
-      owner.actorId !== requester.subject.actorId ||
-      owner.installationId !== requester.subject.installationId ||
-      owner.authorityVersion !== requester.subject.authorityVersion ||
+      anotherPerson ||
       owner.sessionEpoch !== session.epoch ||
       owner.credential !== session.token)
   ) {
@@ -502,11 +572,10 @@ const useVerifiedWorkspaceOwner = (requester: ActiveRequester | null) => {
       installationId: requester.subject.installationId,
       sessionEpoch: session.epoch,
       credential: session.token,
-      authorityVersion: requester.subject.authorityVersion,
-      authorityEpoch: nextAuthorityEpoch(owner, requester),
+      workspace: owner === null ? 0 : owner.workspace + Number(anotherPerson),
     });
   }
-  return { owner, session };
+  return { owner, session, workspace: owner?.workspace ?? 0 };
 };
 const WorkspacePresence = ({
   inactive,
@@ -514,18 +583,26 @@ const WorkspacePresence = ({
   locked,
   onCheck,
   feedback,
+  unanswered,
   children,
 }: {
   inactive: RequesterDocument | null;
   retained: boolean;
   locked: boolean;
   onCheck: () => void;
-  feedback: { message: Notice | null; loading: boolean };
+  feedback: { message: OpenNotice | null; loading: boolean };
+  unanswered: boolean;
   children: ReactNode;
 }) => (
   <>
     {inactive === null ? null : (
-      <AccessState requester={inactive} locked={locked} onCheck={onCheck} feedback={feedback} />
+      <AccessState
+        requester={inactive}
+        locked={locked}
+        onCheck={onCheck}
+        feedback={feedback}
+        unanswered={unanswered}
+      />
     )}
     {retained ? (
       <div hidden={inactive !== null} inert={inactive !== null}>
@@ -570,35 +647,21 @@ const requesterTasks = (requester: ActiveRequester | null): ReadonlyArray<TaskId
       ];
 const inactiveRequester = (requester: RequesterDocument | null) =>
   requester?.subject.state === "ACTIVE" ? null : requester;
-const useWorkspaceDraftScope = (
-  owner: WorkspaceOwner | null,
-  route: Route,
-  cache: ReturnType<typeof useEndpointCache>,
-) => {
-  const authorityEpoch = owner?.authorityEpoch ?? 0;
-  const caseEditor = route.screen === "caseAct";
-  const [scope, setScope] = useState(authorityEpoch);
-  if (!caseEditor && scope !== authorityEpoch) {
-    setScope(authorityEpoch);
-  }
-  const observed = useRef(authorityEpoch);
-  useLayoutEffect(() => {
-    const changed = observed.current !== authorityEpoch;
-    observed.current = authorityEpoch;
-    if (caseEditor && changed) {
-      cache?.maskDisplay();
-    }
-  }, [authorityEpoch, cache, caseEditor]);
-  // Keep the original reducer and its private basis while fresh access is checked.
-  return caseEditor ? scope : authorityEpoch;
-};
 export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLElement | null }) => {
   const route = useRoute();
-  const { context, requester, actorContext, presentation, views, active, noViews } =
-    useWorkspaceAccess(route);
+  const {
+    context,
+    requester,
+    refused: requesterRefused,
+    unanswered,
+    actorContext,
+    presentation,
+    views,
+    active,
+    noViews,
+  } = useWorkspaceAccess(route);
   const cache = useEndpointCache();
-  const { owner, session } = useVerifiedWorkspaceOwner(actorContext);
-  const draftScope = useWorkspaceDraftScope(owner, route, cache);
+  const { owner, session, workspace } = useVerifiedWorkspaceOwner(actorContext);
   const retainedDraft = useContext(SessionDraftContext);
   useLayoutEffect(() => {
     if (retainedDraft === null || requester === null || session.kind !== "authenticated") {
@@ -619,8 +682,8 @@ export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLEl
       setRouteFocusOwner(null);
     };
   }, [focusScope]);
+  useKeptScroll(focusScope);
   const lockOwner = matchingLockOwner(owner, session, requester);
-  const requesterRefused = context.result !== null && isDisclosureRefused(context.result);
   const feedback = useAcceptedOperation(
     requester,
     feedbackDenied(
@@ -668,81 +731,86 @@ export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLEl
   };
   const inactive = inactiveRequester(requester);
   return (
-    <InlineNoteDraftProvider key={draftScope} owner={lockOwner}>
+    <InlineNoteDraftProvider key={workspace} owner={lockOwner}>
       <RequesterContext value={requester}>
-        <WorkspacePresence
-          inactive={inactive}
-          retained={inactive === null}
-          locked={locked}
-          onCheck={context.reload}
-          feedback={{ message: context.message, loading: context.loading }}
-        >
-          <RecoveryProvider identity={requesterRefused ? null : lockOwner}>
-            <InlineNoteRecovery />
-            <WorkspaceViewsProvider>
-              <div className="workspace-shell">
-                <Shell
-                  route={route}
-                  presentation={presentation}
-                  active={route.screen === "reminders" ? "reminders" : active}
-                  views={views}
-                  tasks={tasks}
-                  locked={locked}
-                  onFind={find.onFind}
-                  phoneActionRef={setPhoneAction}
-                  phoneTitle={
-                    phoneTitle?.path === location.pathname + location.search
-                      ? phoneTitle.title
-                      : undefined
-                  }
-                />
-                <FindCase
-                  open={find.open}
-                  returnFocusId={find.returnFocusId}
-                  setOpen={find.dismiss}
-                />
-                <PhoneTitleTarget value={publishPhoneTitle}>
-                  <PhoneActionTarget value={phoneAction}>
-                    <OperationFeedback feedback={feedback}>
-                      <main className="workspace-main">
-                        <div ref={content}>
-                          <LinkNavigationContext value={caseNavigation.linkNavigation}>
-                            <WorkspaceRoute
-                              key={route.screen === "missing" ? "missing" : ownerIdentity}
-                              route={route}
-                              offlineSettings={offlineSettings}
-                              caseNavigation={caseNavigation}
-                              onFind={find.onFind}
-                              views={views}
-                              noViews={noViews}
-                              tasks={tasks}
-                              known={actorContext !== null}
-                              checking={context.loading}
-                              setLocked={setLocked}
-                              committed={committed}
-                              refresh={refresh}
+        <DetailsProvider>
+          <WorkspacePresence
+            inactive={inactive}
+            retained={inactive === null}
+            locked={locked}
+            onCheck={context.reload}
+            feedback={{ message: context.message, loading: context.loading }}
+            unanswered={context.value === null}
+          >
+            <RecoveryProvider identity={requesterRefused ? null : lockOwner}>
+              <InlineNoteRecovery />
+              <WorkspaceViewsProvider>
+                <div className="workspace-shell">
+                  <Shell
+                    route={route}
+                    presentation={presentation}
+                    active={route.screen === "reminders" ? "reminders" : active}
+                    views={views}
+                    tasks={tasks}
+                    locked={locked}
+                    onFind={find.onFind}
+                    phoneActionRef={setPhoneAction}
+                    phoneTitle={
+                      phoneTitle?.path === location.pathname + location.search
+                        ? phoneTitle.title
+                        : undefined
+                    }
+                  />
+                  <FindCase
+                    open={find.open}
+                    returnFocusId={find.returnFocusId}
+                    setOpen={find.dismiss}
+                  />
+                  <PhoneTitleTarget value={publishPhoneTitle}>
+                    <PhoneActionTarget value={phoneAction}>
+                      <OperationFeedback feedback={feedback}>
+                        <main className="workspace-main">
+                          <div ref={content}>
+                            <LinkNavigationContext value={caseNavigation.linkNavigation}>
+                              <WorkspaceRoute
+                                key={route.screen === "missing" ? "missing" : ownerIdentity}
+                                route={route}
+                                offlineSettings={offlineSettings}
+                                caseNavigation={caseNavigation}
+                                onFind={find.onFind}
+                                views={views}
+                                noViews={noViews}
+                                tasks={tasks}
+                                known={actorContext !== null}
+                                checking={context.loading}
+                                unanswered={unanswered}
+                                setLocked={setLocked}
+                                committed={committed}
+                                refresh={refresh}
+                              />
+                            </LinkNavigationContext>
+                          </div>
+                          <KeptDraft owner={lockOwner} />
+                          <RecoveryBanner />
+                          {businessDate.changedDate === null ? null : (
+                            <BusinessDateNotice
+                              date={businessDate.changedDate}
+                              refresh={businessDate.refresh}
                             />
-                          </LinkNavigationContext>
-                        </div>
-                        <RecoveryBanner />
-                        {businessDate.changedDate === null ? null : (
-                          <BusinessDateNotice
-                            date={businessDate.changedDate}
-                            refresh={businessDate.refresh}
-                          />
-                        )}
-                        <WorkspaceStatus context={context} />
-                        {presentation === null ? null : (
-                          <ScreenView view={presentation} roles={["NOTICE"]} />
-                        )}
-                      </main>
-                    </OperationFeedback>
-                  </PhoneActionTarget>
-                </PhoneTitleTarget>
-              </div>
-            </WorkspaceViewsProvider>
-          </RecoveryProvider>
-        </WorkspacePresence>
+                          )}
+                          <WorkspaceStatus context={context} />
+                          {presentation === null ? null : (
+                            <ScreenView view={presentation} roles={["NOTICE"]} />
+                          )}
+                        </main>
+                      </OperationFeedback>
+                    </PhoneActionTarget>
+                  </PhoneTitleTarget>
+                </div>
+              </WorkspaceViewsProvider>
+            </RecoveryProvider>
+          </WorkspacePresence>
+        </DetailsProvider>
       </RequesterContext>
     </InlineNoteDraftProvider>
   );

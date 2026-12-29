@@ -83,11 +83,11 @@ let private privateForms () =
         File.WriteAllBytes(path, Array.create CliConfigurationLimits.MaximumTrustRootBytes 42uy)
 
         Expect.isOk
-            (PrivateFile.read CliConfigurationLimits.MaximumTrustRootBytes path)
+            (PrivateFile.readPublic CliConfigurationLimits.MaximumTrustRootBytes path)
             "Trust-root byte admission maximum"
 
         Expect.equal
-            (PrivateFile.read (CliConfigurationLimits.MaximumTrustRootBytes - 1) path)
+            (PrivateFile.readPublic (CliConfigurationLimits.MaximumTrustRootBytes - 1) path)
             (Error PrivateFileFailure.TooLarge)
             "Trust-root byte bound remains distinct"
     finally

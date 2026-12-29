@@ -258,7 +258,8 @@ let private securityRequirements () =
         let expected =
             match Api.id endpoint with
             | "session" -> [ Set.empty; Set.singleton "cookieAuth"; Set.singleton "bearerAuth" ]
-            | "session.logout" -> [ Set.ofList [ "cookieAuth"; "antiforgery" ] ]
+            | "session.logout"
+            | "approval.start" -> [ Set.ofList [ "cookieAuth"; "antiforgery" ] ]
             | _ -> [ Set.ofList [ "cookieAuth"; "antiforgery" ]; Set.singleton "bearerAuth" ]
 
         Expect.equal

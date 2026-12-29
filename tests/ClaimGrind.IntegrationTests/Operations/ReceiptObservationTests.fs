@@ -47,7 +47,9 @@ let tests =
                             RegistrationInput.values (registration)
                         ))))
 
-                let! reply = Service.executeSubmission service input token |> Async.AwaitTask
+                let! reply =
+                    ApprovedService.executeSubmission service input token |> Async.AwaitTask
+
                 let initial = accepted reply
 
                 Expect.equal
@@ -94,7 +96,9 @@ let tests =
                         (Some(JsonValue.String(format initial.RecordedAt)))
                         "Wire acceptance time stays historical"
 
-                let! replay = Service.executeSubmission service input token |> Async.AwaitTask
+                let! replay =
+                    ApprovedService.executeSubmission service input token |> Async.AwaitTask
+
                 check (replayReceipt replay)
 
                 let lookup = { OperationId = input.OperationId }

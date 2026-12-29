@@ -78,7 +78,11 @@ it("masks a draft without access and restores its opening seeds and authored val
   expect(invalidate).toBeDefined();
   act(() => invalidate?.());
   view.rerender(workspace(null));
-  expect(screen.queryByDisplayValue("Authored policy")).toBeNull();
+  // What the person entered stays; what the form was opened with is hidden and can't be changed.
+  expect(policy()).toHaveValue("Authored policy");
+  expect(policy()).not.toHaveAttribute("readonly");
+  expect(other()).toHaveValue("");
+  expect(other()).toHaveAttribute("readonly");
   expect(screen.queryByRole("button", { name: "Compare with latest" })).toBeNull();
 
   view.rerender(workspace(latest));

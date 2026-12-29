@@ -635,7 +635,7 @@ let familyMarkers =
                 acceptedPeople permission
 
                 let! opened =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         service
                         (request
                             fixture
@@ -650,7 +650,7 @@ let familyMarkers =
                 let parent = accepted opened |> _.OperationId |> CaseId.ofOperationId
 
                 let! decided =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         service
                         (request
                             fixture
@@ -673,7 +673,7 @@ let familyMarkers =
                         |> Submissions.fields
 
                     let! paid =
-                        Service.executeSubmission
+                        ApprovedService.executeSubmission
                             service
                             (request
                                 fixture
@@ -696,7 +696,9 @@ let familyMarkers =
                         (Binding.CasePayment(CaseSelector.Id parent, first))
                         Map.empty
 
-                let! removed = Service.executeSubmission service removal token |> Async.AwaitTask
+                let! removed =
+                    ApprovedService.executeSubmission service removal token |> Async.AwaitTask
+
                 accepted removed |> ignore
 
                 use! connection =
@@ -733,7 +735,10 @@ let familyMarkers =
                     "Other payment remains active before erasure"
 
                 let erase = request fixture 15 "CASE-MARKERS" 5L "case.erase" Map.empty
-                let! erased = Service.executeSubmission service erase token |> Async.AwaitTask
+
+                let! erased =
+                    ApprovedService.executeSubmission service erase token |> Async.AwaitTask
+
                 accepted erased |> ignore
                 let! after = markers () |> Async.AwaitTask
 

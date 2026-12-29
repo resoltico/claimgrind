@@ -249,12 +249,21 @@ let internal replies () : IEndpointOutput list =
                         Session.Authenticated = true
                         ContractIdentity = ContractIdentity.value
                         AntiforgeryToken = Some "csrf"
+                        SessionName = Some(String.replicate 64 "a")
                     })
         yield!
             hostRead
                 Api.logout
                 (fun _ -> ContextScreen.logoutView ())
                 (Outcome.Succeeded(LogoutHandoff.Provider "https://issuer.example.test/logout"))
+        yield!
+            hostRead
+                Api.startApproval
+                (fun _ -> ContextScreen.approvalView ())
+                (Outcome.Succeeded
+                    {
+                        ApprovalHandoff.Location = "https://issuer.example.test/authorize"
+                    })
         yield!
             actorRead
                 Api.context
@@ -359,6 +368,7 @@ let internal replies () : IEndpointOutput list =
                         Items = []
                         Offers = []
                         NextCursor = None
+                        ListChanged = false
                         ExactReference = None
                         Order = CaseListOrder.Recent
                         WrongReferenceCheckDigits = false
@@ -486,7 +496,7 @@ let internal replies () : IEndpointOutput list =
                 Api.reminders
                 (ReminderListScreen.document (
                     {
-                        ConsistentSnapshot = None
+                        Traversal = None
                         View = None
                         Target = None
                         State = None
@@ -506,6 +516,7 @@ let internal replies () : IEndpointOutput list =
                         Basis = basis
                         Items = []
                         NextCursor = None
+                        ListChanged = false
                     })
         yield!
             actorRead
@@ -552,6 +563,7 @@ let internal replies () : IEndpointOutput list =
                         Basis = basis
                         Items = []
                         NextCursor = None
+                        ListChanged = false
                     })
         yield!
             actorRead

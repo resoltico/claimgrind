@@ -1,4 +1,5 @@
 import { CasePayments } from "./CasePayments";
+import type { ListOpening } from "../../hooks/useListOpening";
 import type { CurrentCase } from "../../protocol/types";
 import { RegionView } from "../../ui/regions/RegionView";
 import type { Affordance } from "@contracts/client";
@@ -6,11 +7,13 @@ import type { Affordance } from "@contracts/client";
 export const CaseFactRegions = ({
   current,
   view,
+  payments: opening,
   onAct,
   onChanged,
 }: {
   current: CurrentCase;
   view: CurrentCase["screen"];
+  payments: ListOpening;
   onAct: (action: Affordance, origin?: string) => void;
   onChanged: () => void;
 }) => {
@@ -40,7 +43,13 @@ export const CaseFactRegions = ({
       {parties === undefined ? null : <div className="case-area-parties">{display(parties)}</div>}
       {payments === undefined ? null : (
         <div className="case-area-payments">
-          <CasePayments region={payments} current={current} onAct={onAct} onChanged={onChanged}>
+          <CasePayments
+            region={payments}
+            current={current}
+            opening={opening}
+            onAct={onAct}
+            onChanged={onChanged}
+          >
             {paymentCoverage === undefined ? null : display(paymentCoverage)}
           </CasePayments>
         </div>

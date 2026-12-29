@@ -55,6 +55,10 @@
       "owner"
     ]
   },
+  "task.people.endAccess.label": {
+    "text": "End current access",
+    "terms": []
+  },
   "task.people.recoverOwner.meaning": {
     "text": "Restore installation Owner access for a human account or register a new Owner.",
     "terms": [
@@ -67,6 +71,12 @@
         "term": "register",
         "sense": "Verb for registering an account, rather than the noun for the records of the installation."
       }
+    ]
+  },
+  "task.people.endAccess.meaning": {
+    "text": "End every sign-in this account has now. Its roles stay unchanged, and so does whether it is enabled.",
+    "terms": [
+      "account"
     ]
   },
   "diagnostic.IDENTITY_RESERVED": {
@@ -84,6 +94,19 @@
         "term": "change",
         "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
       }
+    ]
+  },
+  "notice.approvalNeeded": {
+    "text": "This change needs your approval: you sign in again to approve exactly this request.",
+    "terms": [
+      "approval",
+      "change"
+    ]
+  },
+  "notice.readApprovalNeeded": {
+    "text": "Reading this needs your approval: you sign in again to approve it, and can then read on for a limited time.",
+    "terms": [
+      "approval"
     ]
   },
   "notice.changesOwnSignInIdentity": {
@@ -747,6 +770,12 @@
     "terms": [
       "case",
       "change"
+    ]
+  },
+  "diagnostic.APPROVAL_REQUIRED": {
+    "text": "Sign in again to approve this request. An approval counts only for the exact request it was given for, and only for a few minutes.",
+    "terms": [
+      "approval"
     ]
   },
   "diagnostic.REMINDER_ID_REQUIRED": {
@@ -1960,6 +1989,14 @@
     "terms": [
       "account"
     ]
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.label": {
+    "text": "Second factor required",
+    "terms": []
+  },
+  "requesterState.SECOND_FACTOR_REQUIRED.meaning": {
+    "text": "Sign out, then sign in with a passkey, an authenticator app or another second factor that ClaimGrind accepts. If you have just set one up, sign in again with it. If you have none, ask an administrator.",
+    "terms": []
   },
   "requesterState.FORMER_IDENTITY.label": {
     "text": "Sign-in identity replaced",
@@ -4279,6 +4316,10 @@
       "case"
     ]
   },
+  "label.actionNotCurrentlyOffered": {
+    "text": "This action is not currently offered.",
+    "terms": []
+  },
   "task.case.correctPayment.label": {
     "text": "Correct payment entry",
     "terms": [
@@ -6560,23 +6601,31 @@
       "reminder"
     ]
   },
-  "input.consistentSnapshot.label": {
-    "text": "Keep the same register state",
-    "terms": [
-      "register"
-    ]
-  },
-  "input.consistentSnapshot.rule": {
-    "text": "If the register changes while loading more, start again from the first page.",
-    "terms": [
-      "register"
-    ],
+  "input.traversal.label": {
+    "text": "When the list changes",
+    "terms": [],
     "not": [
       {
         "term": "change",
         "sense": "Verb asking the user to alter a value or describing alteration, rather than the noun for a recorded change."
       }
     ]
+  },
+  "input.traversal.rule": {
+    "text": "Choose what a later page does if the list changed since the first page. When unset, the pages end and you start again.",
+    "terms": []
+  },
+  "listTraversal.END_ON_CHANGE.label": {
+    "text": "Start again from the first page",
+    "terms": []
+  },
+  "listTraversal.KEEP_POSITION.label": {
+    "text": "Continue from the same place",
+    "terms": []
+  },
+  "notice.listChanged": {
+    "text": "This list has changed.",
+    "terms": []
   },
   "label.review.exactInstruction": {
     "text": "Type {target} exactly to confirm.",
@@ -7174,6 +7223,12 @@
     "text": "Owner access recovered",
     "terms": [
       "owner"
+    ]
+  },
+  "task.people.endAccess.activity": {
+    "text": "Account’s earlier sign-ins ended",
+    "terms": [
+      "account"
     ]
   },
   "label.accountName": {

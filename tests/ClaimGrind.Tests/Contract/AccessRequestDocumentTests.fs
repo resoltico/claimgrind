@@ -17,6 +17,7 @@ let private document name verified =
     AccessRequestsScreen.document
         {
             Basis = DomainInputs.workBasis
+            ListChanged = false
             NextCursor = Some "request-next"
             Items =
                 [

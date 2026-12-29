@@ -39,7 +39,7 @@ let private summaries () =
                     |> Map.add (TaskCollectionId.input TaskCollectionId.Parties) parties
 
                 let! result =
-                    Service.executeSubmission
+                    ApprovedService.executeSubmission
                         owner
                         (request fixture number reference 0L "case.open" fields)
                         token
@@ -48,7 +48,7 @@ let private summaries () =
                 accepted result |> ignore
 
             let! decided =
-                Service.executeSubmission
+                ApprovedService.executeSubmission
                     owner
                     (((request
                         (database.Fixture)
@@ -81,7 +81,7 @@ let private summaries () =
                                 ClaimGrind.TestSupport.DomainInputs.actorProfile
                             ))
 
-                    return! Service.executeSubmission (owner) submission (token)
+                    return! ApprovedService.executeSubmission (owner) submission (token)
                 })
                 |> Async.AwaitTask
 
