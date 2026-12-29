@@ -1,102 +1,25 @@
 // Requires the evaluation provider to refuse the authenticator codes and passkey answers that the
-// realm's settings are there to stop. Playwright's virtual passkey gives only good answers, so this
-// signs its own, without a browser. Each refused answer differs in one thing from one that is accepted
-// here. The provider's own record tells the refusals apart: its pages say the same for a wrong code
-// and for a locked account. An interrupted run leaves its people and their failed sign-ins recorded.
+// realm's settings are there to stop. Playwright's virtual passkey gives only good answers, so the
+// factors here are synthetic, and no browser takes part. Each refused answer differs in one thing
+// from one that is accepted here. The provider's own record tells the refusals apart: its pages say
+// the same for a wrong code and for a locked account. An interrupted run leaves its people and their
+// failed sign-ins recorded.
 // Usage: refused-factors-smoke.mjs CONFIG PROVIDER
-import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { expect, request } from "@playwright/test";
 import { administerIdentity } from "../../deployment/identity-administration.mjs";
-import { cliAuthorization, cliRedirect, formAction, totp } from "./identity-sign-in.mjs";
+import { cliAuthorization, cliRedirect, formAction } from "./identity-sign-in.mjs";
+import { newAuthenticator, newPasskey, stepLength } from "./synthetic-factors.mjs";
 
 const [configuration, provider] = process.argv.slice(2);
 if (provider === undefined) {
   throw new Error("Supply the configuration directory and the provider.");
 }
 
-const stepLength = 30_000;
 const pause = (milliseconds) =>
   new Promise((resume) => {
     setTimeout(resume, milliseconds);
   });
-const sha256 = (value) => createHash("sha256").update(value).digest();
-
-/** An authenticator app whose codes near the present all differ, so that each names its step. */
-const newAuthenticator = (now) => {
-  const present = Math.floor(now / stepLength);
-  const steps = Array.from({ length: 11 }, (_, index) => present - 3 + index);
-  for (;;) {
-    const secret = randomBytes(20).toString("hex");
-    const codes = steps.map((step) => totp(secret, step));
-    if (new Set(codes).size === codes.length) {
-      return {
-        code: (step) => totp(secret, step),
-        wrongCode: ["000000", "111111", ...Array.from({ length: 10 }, (_, n) => `22222${n}`)].find(
-          (code) => !codes.includes(code),
-        ),
-        credential: {
-          type: "otp",
-          userLabel: "Synthetic authenticator",
-          secretData: JSON.stringify({ value: secret }),
-          credentialData: JSON.stringify({
-            subType: "totp",
-            digits: 6,
-            counter: 0,
-            period: 30,
-            algorithm: "HmacSHA1",
-          }),
-        },
-      };
-    }
-  }
-};
-
-/** A passkey that can also give answers no real device would. Like a synced one, it counts nothing. */
-const newPasskey = () => {
-  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const { x, y } = publicKey.export({ format: "jwk" });
-  const id = randomBytes(32);
-  // The COSE form of an ES256 key: five entries, the last two being its coordinates.
-  const cose = Buffer.concat([
-    Buffer.from("a5010203262001215820", "hex"),
-    Buffer.from(x, "base64url"),
-    Buffer.from("225820", "hex"),
-    Buffer.from(y, "base64url"),
-  ]);
-  return {
-    id: id.toString("base64url"),
-    credential: {
-      type: "webauthn-passwordless",
-      userLabel: "Synthetic passkey",
-      secretData: "{}",
-      credentialData: JSON.stringify({
-        aaguid: "00000000-0000-0000-0000-000000000000",
-        // Keycloak reads this one as plain base64 and would skip the characters of base64url.
-        credentialId: id.toString("base64"),
-        counter: 0,
-        credentialPublicKey: cose.toString("base64url"),
-        attestationStatementFormat: "none",
-        transports: [],
-      }),
-    },
-    answer: ({ challenge, rpId }, person, { verified = true, origin = provider } = {}) => {
-      const client = Buffer.from(
-        JSON.stringify({ type: "webauthn.get", challenge, origin, crossOrigin: false }),
-      );
-      // The person was present (1) and verified (4); then the signature counter.
-      const flags = Buffer.from([verified ? 5 : 1, 0, 0, 0, 0]);
-      const authenticator = Buffer.concat([sha256(rpId), flags]);
-      const signature = sign("sha256", Buffer.concat([authenticator, sha256(client)]), privateKey);
-      return {
-        credentialId: id.toString("base64url"),
-        clientDataJSON: client.toString("base64url"),
-        authenticatorData: authenticator.toString("base64url"),
-        signature: signature.toString("base64url"),
-        userHandle: Buffer.from(person.id).toString("base64url"),
-      };
-    },
-  };
-};
 
 const inNewBrowser = async (work) => {
   const context = await request.newContext({ ignoreHTTPSErrors: true, maxRedirects: 0 });
@@ -161,7 +84,12 @@ const signInWithPasskey = (person, passkey, difference) =>
       challenge: written(page, /challenge\s*:\s*"([^"]+)"/u),
       rpId: written(page, /rpId\s*:\s*"([^"]+)"/u),
     };
-    return send(context, page, "webauth", passkey.answer(asked, person, difference));
+    return send(
+      context,
+      page,
+      "webauth",
+      passkey.answer(asked, person, { origin: provider, ...difference }),
+    );
   });
 
 // Each attempt's outcome, with what the provider recorded about it and about nothing else.
