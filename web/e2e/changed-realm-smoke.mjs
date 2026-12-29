@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { administerIdentity } from "../../deployment/identity-administration.mjs";
+import { operatorOnlyPolicy, signInPagePolicy } from "../../deployment/identity-realm.mjs";
 import { requireStrictSignIn } from "../../deployment/identity-realm-state.mjs";
 import {
   cliTokens,
@@ -233,6 +234,7 @@ const declared = await administer(async ({ admin }) => {
   });
   expect(written.realm.ssoSessionMaxLifespan).toBe(28_800);
   expect(written.realm.otpPolicyLookAheadWindow).toBe(1);
+  expect(written.realm).toMatchObject({ ...operatorOnlyPolicy, ...signInPagePolicy });
   await requireStrictSignIn(admin);
   return written;
 });
@@ -272,6 +274,8 @@ await administer(async ({ admin }) => {
     [{ otpPolicyCodeReusable: true }, "older or used before"],
     [{ failureFactor: 1000 }, "more wrong passwords and codes"],
     [{ bruteForceProtected: false }, "more wrong passwords and codes"],
+    [{ registrationAllowed: true }, "without the operator"],
+    [{ resetPasswordAllowed: true }, "without the operator"],
   ]) {
     const undo = await realmSettings(settings)(admin);
     await expect(requireStrictSignIn(admin), JSON.stringify(settings)).rejects.toThrow(refusal);

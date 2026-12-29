@@ -5,6 +5,7 @@
 ### Action required
 
 - If someone loosened the evaluation realm's limits on codes, lockout or passkey addresses, put them back; `reset-sign-in.mjs` now refuses it ([details](docs/operating.md#reset-a-persons-sign-in)).
+- If someone switched on registration or password reset in the evaluation realm, switch it off; `reset-sign-in.mjs` now refuses it ([details](docs/operating.md#reset-a-persons-sign-in)).
 
 ### Fixed
 

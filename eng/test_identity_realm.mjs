@@ -9,7 +9,7 @@ import {
   sessionMaximumSeconds,
   signInClients,
 } from "../deployment/identity-realm.mjs";
-import { requireStrongFactors } from "../deployment/identity-realm-state.mjs";
+import { requireOperatorOnly, requireStrongFactors } from "../deployment/identity-realm-state.mjs";
 
 const newRealm = importedRealm({
   webOrigin: "https://claimgrind.test",
@@ -148,6 +148,22 @@ test("a realm may be stricter than declared, never weaker", () => {
     [{ failureFactor: undefined }, /more wrong/u],
   ]) {
     assert.throws(withSettings(settings), refusal, JSON.stringify(settings));
+  }
+});
+
+test("only the operator gives accounts and new passwords", () => {
+  assert.doesNotThrow(() => requireOperatorOnly(newRealm));
+  for (const settings of [
+    { registrationAllowed: true },
+    { resetPasswordAllowed: true },
+    { registrationAllowed: undefined },
+    { resetPasswordAllowed: undefined },
+  ]) {
+    assert.throws(
+      () => requireOperatorOnly({ ...newRealm, ...settings }),
+      /without the operator/u,
+      JSON.stringify(settings),
+    );
   }
 });
 

@@ -684,9 +684,10 @@ node deployment/reset-sign-in.mjs CONFIG USERNAME
   disabled; run it again.
 - It first checks that the realm still asks everyone for what the [evaluation
   realm](../deployment/identity-realm.mjs) declares, and has not loosened the limits on
-  authenticator codes, on wrong passwords and codes or on the addresses where passkeys work. If
-  someone changed that, it names the difference and changes nothing. A stricter choice, such as
-  fewer attempts or a longer wait, is fine.
+  authenticator codes, on wrong passwords and codes or on the addresses where passkeys work. The
+  realm must also let nobody register or reset their password without you. If someone changed any
+  of that, it names the difference and changes nothing. A stricter choice, such as fewer attempts
+  or a longer wait, is fine.
 - It works through a temporary administration client in Keycloak's `master` realm, `claimgrind-setup-`
   and eight characters. It prints that name first and its removal at the end. The next run removes a
   client that an interrupted one left, so run it once at a time.

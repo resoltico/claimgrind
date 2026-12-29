@@ -111,6 +111,19 @@ export const guessingPolicy = {
   permanentLockout: false,
 };
 
+// Only the operator decides who has an account and who gets a new password (reset-sign-in.mjs).
+export const operatorOnlyPolicy = { registrationAllowed: false, resetPasswordAllowed: false };
+
+// Which other choices the sign-in pages give. Declared although they are Keycloak's defaults, because
+// the pages' texts rest on them.
+export const signInPagePolicy = {
+  loginWithEmailAllowed: false,
+  organizationsEnabled: false,
+  rememberMe: false,
+  verifyEmail: false,
+  webAuthnPolicyPasswordlessPasskeysEnabled: false,
+};
+
 // What the provider can ask of a person, and so what people can set up. Keycloak would hand out a set of
 // recovery codes to whoever uses the operator's code, and its security key for a second step would
 // never be asked for.
@@ -302,7 +315,8 @@ export const importedRealm = ({
   adminEventsEnabled: true,
   adminEventsDetailsEnabled: false,
   attributes: { adminEventsExpiration: String(eventRetentionSeconds) },
-  loginWithEmailAllowed: false,
+  ...operatorOnlyPolicy,
+  ...signInPagePolicy,
   displayName: "ClaimGrind",
   loginTheme: "claimgrind",
   internationalizationEnabled: true,
