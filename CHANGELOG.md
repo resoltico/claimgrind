@@ -14,6 +14,7 @@
 - The evaluation stack's sign-in page names ClaimGrind and uses one word for signing in, in every language; Latvian texts in Web and the CLI now use that word too.
 - The evaluation stack's sign-in pages, passkey errors included, no longer show English texts in the other languages.
 - The evaluation stack's sign-in pages call the code of an authenticator app an authenticator code; only the operator's code is a one-time code.
+- The evaluation stack's sign-in pages after the first one no longer scroll sideways on a phone.
 
 ### Contributors
 
