@@ -1129,9 +1129,9 @@ CREATE TABLE claimgrind.access_request (
     subject text COLLATE "C" NOT NULL CHECK (octet_length(subject) BETWEEN 1 AND 32768 AND claimgrind.is_interchange_text(subject)),
     first_seen timestamptz NOT NULL,
     last_seen timestamptz NOT NULL CHECK (last_seen>=first_seen),
-    name text CHECK (name IS NULL OR (char_length(name) BETWEEN 1 AND 200 AND claimgrind.is_interchange_text(name))),
-    preferred_username text CHECK (preferred_username IS NULL OR (char_length(preferred_username) BETWEEN 1 AND 200 AND claimgrind.is_interchange_text(preferred_username))),
-    email text CHECK (email IS NULL OR (char_length(email) BETWEEN 1 AND 200 AND claimgrind.is_interchange_text(email))),
+    name text CHECK (name IS NULL OR (octet_length(name) BETWEEN 1 AND 32768 AND claimgrind.is_interchange_text(name))),
+    preferred_username text CHECK (preferred_username IS NULL OR (octet_length(preferred_username) BETWEEN 1 AND 32768 AND claimgrind.is_interchange_text(preferred_username))),
+    email text CHECK (email IS NULL OR (octet_length(email) BETWEEN 1 AND 32768 AND claimgrind.is_interchange_text(email))),
     email_verified boolean NOT NULL DEFAULT false CHECK (email IS NOT NULL OR NOT email_verified),
     -- HMAC-SHA-256 of every other column under a key derived from the installation data key; the
     -- writer omits a row that does not verify.
