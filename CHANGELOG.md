@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Contributors
+
+- Install Node 26.15.1; the frontend checks and builds refuse another version.
+
 ## [0.5.0] - 2026-12-29
 
 ### Action required
