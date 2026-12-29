@@ -15,7 +15,8 @@ type Result =
 let private maximumOutputBytes = 1_048_576
 
 
-let dotnet
+let dotnetUntilLost
+    (lost: unit -> bool)
     (timeout: int)
     (dll: string)
     (arguments: string list)
@@ -49,10 +50,18 @@ let dotnet
     start.Environment["TERM"] <- "dumb"
 
     let result =
-        ClaimGrind.TestSupport.BoundedProcess.run start standardInput maximumOutputBytes timeout
+        ClaimGrind.TestSupport.BoundedProcess.runUntilLost
+            lost
+            start
+            standardInput
+            maximumOutputBytes
+            timeout
 
     {
         ExitCode = result.ExitCode
         StandardOutput = result.StandardOutput
         StandardError = result.StandardError
     }
+
+let dotnet timeout dll arguments environment standardInput =
+    dotnetUntilLost (fun () -> false) timeout dll arguments environment standardInput

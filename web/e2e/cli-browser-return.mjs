@@ -10,11 +10,10 @@ const parsed = (value, base) => {
 };
 export const callbackAddress = (url) =>
   url?.protocol === "http:" && url.hostname === "127.0.0.1" && url.pathname === "/";
-export const isAuthorizationResponse = (source, status, callback, issuer, expectedCallback) =>
+export const isAuthorizationResponse = (source, status, callback, issuer) =>
   parsed(source)?.origin === issuer.origin &&
   [302, 303, 307, 308].includes(status) &&
   callbackAddress(callback) &&
-  (expectedCallback === undefined || callback.origin === expectedCallback.origin) &&
   Boolean(callback.searchParams.get("code")) &&
   Boolean(callback.searchParams.get("state")) &&
   !callback.searchParams.has("error");
@@ -121,9 +120,9 @@ const observePage = (page, issuer, state, target) => {
     }
   });
 };
-export const browserReturn = (issuer, expectedCallback) => {
+export const browserReturn = (issuer) => {
   const state = {
-    origin: expectedCallback?.origin,
+    origin: undefined,
     redirect: false,
     requested: false,
     response: "none",
@@ -138,7 +137,6 @@ export const browserReturn = (issuer, expectedCallback) => {
   };
   return {
     observe: (page) => observePage(page, issuer, state, target),
-    callbackOrigin: () => state.origin,
     report: async (page, error, connected) => {
       const failure = failureClass(error, connected, page?.isClosed() === true, state.crashed);
       const snapshot = {

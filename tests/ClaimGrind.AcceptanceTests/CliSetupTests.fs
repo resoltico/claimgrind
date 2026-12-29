@@ -34,6 +34,7 @@ let private failureEvidence () =
         [
             "callback-observed\n", "callback-observed"
             "context-created", "context-created"
+            "authorization-not-pushed", "authorization-not-pushed"
             "page-created", "page-created"
             "authorization-navigation-started", "authorization-navigation-started"
             "driver-refused-after-browser-missing", "driver-refused-after-browser-missing"

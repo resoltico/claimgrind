@@ -15,6 +15,7 @@ let private stages =
             "start"
             "launcher-started"
             "driver-started"
+            "authorization-not-pushed"
             "browser-launch-started"
             "browser-missing"
             "browser-launched"
@@ -75,6 +76,38 @@ let internal readStage path =
     match readText 128L path with
     | Ok value -> safeStage value
     | Error category -> category
+
+/// Where a browser that has closed cannot have submitted anything. The driver leaves the first three
+/// without a prefix when it refuses to launch.
+let private closedBeforeSubmission =
+    let refused =
+        [
+            "driver-started"
+            "browser-launch-started"
+            "browser-missing"
+            "browser-launched"
+            "context-created"
+            "page-created"
+            "authorization-navigation-started"
+            "authorization-opened"
+            "login-form-missing"
+            "username-filled"
+            "password-filled"
+        ]
+        |> List.map (fun stage -> "driver-refused-after-" + stage)
+
+    set ([ "launcher-started"; "driver-started"; "authorization-not-pushed" ] @ refused)
+
+/// Whether the browser of a sign-in, or of an approval, closed before it submitted anything. Nothing
+/// can return to the CLI then, which would wait two minutes, as it does for a person. The driver
+/// cannot end that wait: the CLI pushes its request, so the browser never learns the callback address.
+let internal signInLost progress =
+    // The driver writes its last stage before the receipt.
+    let lost path =
+        File.Exists(path + ".closed")
+        && Set.contains (readStage path) closedBeforeSubmission
+
+    progress |> Option.exists (fun path -> lost path || lost (path + ".approval"))
 
 let internal browserReturn progress =
     progress

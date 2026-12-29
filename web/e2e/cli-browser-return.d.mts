@@ -18,12 +18,8 @@ type BrowserReturnEvidence = {
         | "resource";
 };
 export declare const callbackAddress: (url: URL | undefined) => boolean;
-export declare const browserReturn: (
-    issuer: URL,
-    expectedCallback: URL | undefined,
-) => {
+export declare const browserReturn: (issuer: URL) => {
     observe: (page: Page) => void;
-    callbackOrigin: () => string | undefined;
     report: (
         page: Page | undefined,
         error: unknown,
@@ -36,7 +32,6 @@ export declare const isAuthorizationResponse: (
     status: number,
     callback: URL,
     issuer: URL,
-    expectedCallback: URL | undefined,
 ) => boolean;
 
 export declare const browserCompletion: (

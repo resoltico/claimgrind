@@ -33,13 +33,13 @@ const response = (address: string, status: number, location?: string) => ({
 });
 
 it("remembers only the issuer callback origin and emits exactly closed return facts", async () => {
-  const observer = browserReturn(issuer, undefined);
+  const observer = browserReturn(issuer);
   const { page, events } = fakePage(callback);
   observer.observe(page);
   events.emit("response", response(issuer.href, 302, callback));
   events.emit("request", request(callback));
   events.emit("response", response(callback, 200));
-  expect(observer.callbackOrigin()).toBe("http://127.0.0.1:49152");
+  events.emit("requestfailed", request("http://127.0.0.1:49153/", "net::ERR_CONNECTION_RESET"));
   const facts = await observer.report(page, { name: "TimeoutError", message: "PRIVATE_ERROR" });
   expect(facts).toEqual({
     location: "callback",
@@ -53,19 +53,18 @@ it("remembers only the issuer callback origin and emits exactly closed return fa
   expect(JSON.stringify(facts)).not.toContain("PRIVATE");
 });
 
-it("refuses foreign, nonredirect and mismatched callback-origin observations", async () => {
-  const observer = browserReturn(issuer, new URL(callback));
+it("refuses foreign, nonredirect and upgraded callback observations", async () => {
+  const observer = browserReturn(issuer);
   const { page, events } = fakePage("https://identity.example.test.evil/private");
   observer.observe(page);
   for (const observed of [
     response("https://evil.example.test/", 302, callback),
     response(issuer.href, 200, callback),
-    response(issuer.href, 302, "http://127.0.0.1:49153/?code=PRIVATE"),
     response(issuer.href, 302, "https://127.0.0.1:49152/?code=PRIVATE"),
   ]) {
     events.emit("response", observed);
   }
-  events.emit("requestfailed", request("http://127.0.0.1:49153/", "net::ERR_CONNECTION_RESET"));
+  events.emit("requestfailed", request("http://localhost:49152/", "net::ERR_CONNECTION_RESET"));
   expect(await observer.report(page, new Error("PRIVATE"))).toEqual({
     location: "other",
     redirect: false,
@@ -85,7 +84,7 @@ it.each([
   ["http://localhost:49152/", "other"],
   ["http://127.0.0.1:49152/private", "other"],
 ])("classifies the final address without exporting it: case %#", async (address, location) => {
-  const observer = browserReturn(issuer, undefined);
+  const observer = browserReturn(issuer);
   const { page } = fakePage(address);
   expect((await observer.report(page, new Error("PRIVATE"))).location).toBe(location);
 });
@@ -104,7 +103,7 @@ it.each([
 ])(
   "reduces callback network failures to closed categories: case %#",
   async (errorText, network) => {
-    const observer = browserReturn(issuer, undefined);
+    const observer = browserReturn(issuer);
     const { page, events } = fakePage(callback);
     observer.observe(page);
     events.emit("requestfailed", request(callback, errorText));
@@ -122,7 +121,7 @@ it.each([
   ["PRIVATE_PROVIDER_TEXT", "other"],
   ["", "none"],
 ])("reduces dedicated provider errors to closed categories: case %#", async (message, provider) => {
-  const observer = browserReturn(issuer, undefined);
+  const observer = browserReturn(issuer);
   const { page } = fakePage(issuer.href, [message]);
   const facts = await observer.report(page, new Error("PRIVATE"));
   expect(facts.provider).toBe(provider);
@@ -135,7 +134,7 @@ it("retains response refusals while unknown statuses remain closed", async () =>
     [500, "refused"],
     [302, "other"],
   ] as const) {
-    const observer = browserReturn(issuer, undefined);
+    const observer = browserReturn(issuer);
     const { page, events } = fakePage(callback);
     observer.observe(page);
     events.emit("response", response(callback, status));
@@ -146,7 +145,7 @@ it("retains response refusals while unknown statuses remain closed", async () =>
 });
 
 it("bounds optional provider inspection when the browser does not answer", async () => {
-  const observer = browserReturn(issuer, undefined);
+  const observer = browserReturn(issuer);
   const page = {
     url: () => issuer.href,
     isClosed: () => false,
@@ -162,7 +161,7 @@ it("bounds optional provider inspection when the browser does not answer", async
 
 it("reports a failed browser launch without exposing its error", async () => {
   expect(
-    await browserReturn(issuer, undefined).report(undefined, {
+    await browserReturn(issuer).report(undefined, {
       name: "TimeoutError",
       message: "PRIVATE_URL_AND_CREDENTIAL",
     }),
@@ -179,7 +178,10 @@ it("reports a failed browser launch without exposing its error", async () => {
 
 it("prioritizes issuer origins and excludes a different known callback port", async () => {
   const localIssuer = new URL("https://127.0.0.1:5444/realms/synthetic");
-  const observer = browserReturn(localIssuer, new URL(callback));
+  const observer = browserReturn(localIssuer);
+  const { page: returning, events } = fakePage(localIssuer.href);
+  observer.observe(returning);
+  events.emit("response", response(localIssuer.href, 302, callback));
   for (const [address, location] of [
     ["https://127.0.0.1:5444/", "issuer"],
     ["http://127.0.0.1:49153/", "other"],
@@ -192,8 +194,8 @@ it("prioritizes issuer origins and excludes a different known callback port", as
 
 it("requires the original provider code and state before the wrong-state control is delivered", () => {
   const original = new URL(callback);
-  expect(isAuthorizationResponse(issuer.href, 302, original, issuer, undefined)).toBe(true);
-  expect(isAuthorizationResponse(issuer.href, 303, original, issuer, original)).toBe(true);
+  expect(isAuthorizationResponse(issuer.href, 302, original, issuer)).toBe(true);
+  expect(isAuthorizationResponse(issuer.href, 303, original, issuer)).toBe(true);
   expect(original.searchParams.get("code")).toBe("PRIVATE_CODE");
   expect(original.searchParams.get("state")).toBe("PRIVATE_STATE");
 });
@@ -206,27 +208,22 @@ it.each([
   "http://127.0.0.1:49152/?code=PRIVATE_CODE&state=",
   "http://127.0.0.1:49152/?code=PRIVATE_CODE&state=PRIVATE_STATE&error=",
 ])("refuses non-code provider returns before marking delivery: case %#", (address) => {
-  expect(isAuthorizationResponse(issuer.href, 302, new URL(address), issuer, undefined)).toBe(
-    false,
-  );
+  expect(isAuthorizationResponse(issuer.href, 302, new URL(address), issuer)).toBe(false);
 });
 
-it("refuses authorization-response evidence from another origin, port or nonredirect status", () => {
+it("refuses authorization-response evidence from another origin or nonredirect status", () => {
   const original = new URL(callback);
-  expect(
-    isAuthorizationResponse("https://foreign.example.test/", 302, original, issuer, undefined),
-  ).toBe(false);
-  expect(isAuthorizationResponse(issuer.href, 200, original, issuer, undefined)).toBe(false);
-  expect(
-    isAuthorizationResponse(issuer.href, 302, original, issuer, new URL("http://127.0.0.1:49153/")),
-  ).toBe(false);
+  expect(isAuthorizationResponse("https://foreign.example.test/", 302, original, issuer)).toBe(
+    false,
+  );
+  expect(isAuthorizationResponse(issuer.href, 200, original, issuer)).toBe(false);
 });
 
 it.each(["pthread_create", "Resource temporarily unavailable", "Failed to create thread"])(
   "reduces known resource failures to a static label: case %#",
   async (marker) => {
     const { page } = fakePage(callback);
-    const facts = await browserReturn(issuer, undefined).report(
+    const facts = await browserReturn(issuer).report(
       page,
       new Error(`PRIVATE ${marker} PRIVATE`),
       false,
@@ -238,7 +235,7 @@ it.each(["pthread_create", "Resource temporarily unavailable", "Failed to create
 
 it("captures browser disconnection before page or timeout classifications", async () => {
   const { page } = fakePage(callback);
-  const facts = await browserReturn(issuer, undefined).report(
+  const facts = await browserReturn(issuer).report(
     page,
     { name: "TimeoutError", message: "PRIVATE" },
     false,
@@ -247,7 +244,7 @@ it("captures browser disconnection before page or timeout classifications", asyn
 });
 
 it("observes a page crash while the browser remains connected", async () => {
-  const observer = browserReturn(issuer, undefined);
+  const observer = browserReturn(issuer);
   const { page, events } = fakePage(callback);
   observer.observe(page);
   events.emit("crash");
@@ -257,7 +254,7 @@ it("observes a page crash while the browser remains connected", async () => {
 it("distinguishes a closed page from the known target-closed error constructor", async () => {
   const { page } = fakePage(callback);
   const closed = { ...page, isClosed: () => true } as Page;
-  const observer = browserReturn(issuer, undefined);
+  const observer = browserReturn(issuer);
   expect((await observer.report(closed, new Error("PRIVATE"), true)).failure).toBe("page-closed");
   class TargetClosedError extends Error {}
   expect((await observer.report(page, new TargetClosedError("PRIVATE"), true)).failure).toBe(
@@ -280,7 +277,7 @@ it("freezes failure facts before asynchronous inspection and later cleanup", asy
     isClosed: () => closed,
     locator: () => ({ allTextContents: () => messages }),
   } as unknown as Page;
-  const observer = browserReturn(issuer, undefined);
+  const observer = browserReturn(issuer);
   observer.observe(page);
   const original = observer.report(page, new Error("PRIVATE"), true);
   closed = true;
@@ -291,7 +288,7 @@ it("freezes failure facts before asynchronous inspection and later cleanup", asy
 });
 
 it("tracks only failed issuer main-frame navigations alongside callback failures", async () => {
-  const observer = browserReturn(issuer, undefined);
+  const observer = browserReturn(issuer);
   const { page, events } = fakePage(issuer.href);
   observer.observe(page);
   const navigation = (address: string, frame = "synthetic-main-frame", navigating = true) => ({
@@ -315,7 +312,7 @@ it.each([
   ["net::ERR_CERT_AUTHORITY_INVALID", "tls"],
   ["net::ERR_PRIVATE_UNKNOWN", "other"],
 ])("reduces navigation error messages to known network labels: case %#", async (code, network) => {
-  const facts = await browserReturn(issuer, undefined).report(undefined, {
+  const facts = await browserReturn(issuer).report(undefined, {
     message: `PRIVATE ${code} at https://PRIVATE.invalid/?code=PRIVATE`,
   });
   expect(facts.network).toBe(network);
