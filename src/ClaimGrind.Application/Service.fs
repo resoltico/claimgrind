@@ -362,7 +362,7 @@ module Service =
                     else
                         QueryResults.unavailable
 
-                return! DisclosureReads.release services token (outcome, Some refusal)
+                return! DisclosureRelease.release services token (outcome, Some refusal)
             else
                 let disclosure =
                     { DisclosureReads.success after.Actor DisclosureKind.Export caseId None with
@@ -370,7 +370,7 @@ module Service =
                     }
 
                 return!
-                    DisclosureReads.release
+                    DisclosureRelease.release
                         services
                         token
                         (Outcome.Succeeded
@@ -399,7 +399,7 @@ module Service =
                 |> Option.map (fun id -> DisclosureReads.redacted id DisclosureKind.Export)
 
             task {
-                let! released = DisclosureReads.release services token (outcome, event)
+                let! released = DisclosureRelease.release services token (outcome, event)
 
                 return
                     Outcome.fold
@@ -434,7 +434,7 @@ module Service =
                             (Ok >> Outcome.Succeeded)
                             Outcome.Rejected
                             Outcome.Failed
-                            (DisclosureReads.content released)
+                            (DisclosureRelease.content released)
                 | (Outcome.Succeeded(Error _, after, _), actor) ->
                     let outcome =
                         if changedTraversal before after then
@@ -522,10 +522,10 @@ module Service =
             Refusal.Access(AccessRefusal.RequesterNotActive RequesterKind.SecondFactorRequired)
 
         let unprovenRead () =
-            DisclosureReads.safeOutcome (Outcome.Rejected unprovenRefusal)
+            DisclosureRelease.safeOutcome (Outcome.Rejected unprovenRefusal)
 
         let unprovenContext () =
-            DisclosureReads.safeContext (
+            DisclosureRelease.safeContext (
                 Outcome.Succeeded
                     {
                         ContextReply.Requester = RequesterState.SecondFactorRequired
@@ -535,17 +535,17 @@ module Service =
             )
 
         let unprovenLookup (input: OperationLookup) =
-            DisclosureReads.lookup input.OperationId (unprovenRead ())
+            DisclosureRelease.lookup input.OperationId (unprovenRead ())
 
         let unprovenPreview (input: OperationSubmission) =
-            DisclosureReads.preview input.OperationId (unprovenRead ())
+            DisclosureRelease.preview input.OperationId (unprovenRead ())
 
         let unprovenExecute (input: OperationSubmission) =
-            DisclosureReads.safeExecute (ExecuteResult.Rejected unprovenRefusal)
-            |> DisclosureReads.execute input.OperationId
+            DisclosureRelease.safeExecute (ExecuteResult.Rejected unprovenRefusal)
+            |> DisclosureRelease.execute input.OperationId
 
         let unprovenTermination () =
-            DisclosureReads.safeTermination (SessionTerminationResult.Rejected unprovenRefusal)
+            DisclosureRelease.safeTermination (SessionTerminationResult.Rejected unprovenRefusal)
 
         let context services () token =
             RequesterContextQueries.context services token
@@ -579,7 +579,7 @@ module Service =
         let operationGet services (input: OperationLookup) token =
             task {
                 let! outcome = OperationQueries.get services input token
-                return DisclosureReads.lookup input.OperationId outcome
+                return DisclosureRelease.lookup input.OperationId outcome
             }
 
         let caseAttachments services (input: CaseGetRequest) token =
@@ -588,7 +588,7 @@ module Service =
         let private attachment preview services input token =
             task {
                 let! result = AttachmentReads.content preview services input token
-                return DisclosureReads.content result
+                return DisclosureRelease.content result
             }
 
         let downloadAttachment = attachment false

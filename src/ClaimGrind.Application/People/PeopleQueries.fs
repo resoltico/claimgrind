@@ -210,7 +210,7 @@ module internal PeopleQueries =
                 return! RequestRefusals.protectedLimit services token
             else
                 match ActorId.create request.ActorId with
-                | None -> return DisclosureReads.safeOutcome unavailable
+                | None -> return DisclosureRelease.safeOutcome unavailable
                 | Some actorId ->
                     let! result =
                         DisclosureReads.pageRead

@@ -177,15 +177,15 @@ module internal SessionTerminationQueries =
 
             match result with
             | Error(StoreFailure.CommitOutcomeUnknown | StoreFailure.CommittedUnanchored) ->
-                return DisclosureReads.safeTermination (SessionTerminationResult.OutcomeUnknown)
+                return DisclosureRelease.safeTermination (SessionTerminationResult.OutcomeUnknown)
             | Error StoreFailure.Cancelled ->
                 return
-                    DisclosureReads.safeTermination (
+                    DisclosureRelease.safeTermination (
                         SessionTerminationResult.Failed CoreFault.StoreUnavailable
                     )
             | Error failure ->
                 return
-                    DisclosureReads.safeTermination (
+                    DisclosureRelease.safeTermination (
                         SessionTerminationResult.Failed(QueryResults.fault failure)
                     )
             | Ok(Verdict.Proceed(Account actor, Terminated value)) ->
@@ -193,24 +193,24 @@ module internal SessionTerminationQueries =
                     DisclosureReads.success actor DisclosureKind.SessionTermination None None
 
                 let! released =
-                    DisclosureReads.release services token (Outcome.Succeeded value, Some event)
+                    DisclosureRelease.release services token (Outcome.Succeeded value, Some event)
 
-                return DisclosureReads.termination released
+                return DisclosureRelease.termination released
             | Ok(Verdict.Proceed(Principal _, Terminated value)) ->
                 // Bootstrap sign-outs affect only the principal that authenticated this session.
-                return DisclosureReads.bootstrapTermination value
+                return DisclosureRelease.bootstrapTermination value
             | Ok(Verdict.Proceed(_, RetirementCommitted)) ->
                 return
-                    DisclosureReads.safeTermination (SessionTerminationResult.RetirementConfirmed)
+                    DisclosureRelease.safeTermination (SessionTerminationResult.RetirementConfirmed)
             | Ok(Verdict.Proceed(_, Missing)) ->
-                return DisclosureReads.safeTermination (SessionTerminationResult.OutcomeUnknown)
+                return DisclosureRelease.safeTermination (SessionTerminationResult.OutcomeUnknown)
             | Ok(Verdict.Refuse refusal) ->
-                return DisclosureReads.safeTermination (SessionTerminationResult.Rejected refusal)
+                return DisclosureRelease.safeTermination (SessionTerminationResult.Rejected refusal)
             | Ok(Verdict.Fail fault) ->
-                return DisclosureReads.safeTermination (SessionTerminationResult.Failed fault)
+                return DisclosureRelease.safeTermination (SessionTerminationResult.Failed fault)
             | Ok(Verdict.Replay _) ->
                 return
-                    DisclosureReads.safeTermination (
+                    DisclosureRelease.safeTermination (
                         SessionTerminationResult.Failed CoreFault.StoreIntegrityError
                     )
 

@@ -136,7 +136,7 @@ module internal RequesterContextQueries =
                     }
 
             match result with
-            | Error error -> return DisclosureReads.safeOutcome (QueryResults.failure error)
+            | Error error -> return DisclosureRelease.safeOutcome (QueryResults.failure error)
             | Ok facts ->
                 let outcome =
                     contextResult
@@ -174,6 +174,6 @@ module internal RequesterContextQueries =
                             None
                             None
 
-                    return! DisclosureReads.release services token (outcome, Some evidence)
-                | _ -> return DisclosureReads.safeContext outcome
+                    return! DisclosureRelease.release services token (outcome, Some evidence)
+                | _ -> return DisclosureRelease.safeContext outcome
         }
