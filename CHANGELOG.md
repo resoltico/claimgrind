@@ -7,6 +7,10 @@
 - If someone loosened the evaluation realm's limits on codes, lockout or passkey addresses, put them back; `reset-sign-in.mjs` now refuses it ([details](docs/operating.md#reset-a-persons-sign-in)).
 - If someone switched on registration or password reset in the evaluation realm, switch it off; `reset-sign-in.mjs` now refuses it ([details](docs/operating.md#reset-a-persons-sign-in)).
 
+### Changes
+
+- The evaluation stack's provider no longer offers signing in another device with a code, which none of ClaimGrind's clients may use.
+
 ### Fixed
 
 - A new evaluation stack accepts an authenticator code up to 30 seconds early or late, such as one that changed while you typed it ([details](docs/operating.md#second-factors)).

@@ -66,9 +66,10 @@ COPY --from=identity-theme /theme /opt/keycloak/themes/claimgrind/login
 COPY --from=identity-locale /claimgrind-script-locale.jar /opt/keycloak/providers/
 # Outside providers/: the healthcheck runs it, Keycloak never loads it.
 COPY --from=identity-probe /claimgrind-realm-probe.jar /opt/claimgrind/
-# Build-time options are fixed here: its own PostgreSQL, health checks, the locale selector and no
-# admin console. The service starts with --optimized and supplies runtime options only.
-RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true --features-disabled=admin,identity-brokering-api,twitter-broker \
+# Build-time options are fixed here: its own PostgreSQL, health checks, the locale selector, no admin
+# console and no device sign-in, where one person approves another device's sign-in by a code. The
+# service starts with --optimized and supplies runtime options only.
+RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true --features-disabled=admin,device-flow,identity-brokering-api,twitter-broker \
     --spi-locale-selector--provider=claimgrind-script
 
 FROM --platform=$BUILDPLATFORM sdk AS build

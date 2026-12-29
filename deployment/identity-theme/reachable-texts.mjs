@@ -44,7 +44,7 @@ export const otherPages = {
   ],
   "organizations are not switched on": ["select-organization"],
   "no client asks for consent": ["login-oauth-grant"],
-  "no client may start a device sign-in": ["login-oauth2-device-verify-user-code"],
+  "the image leaves out device sign-in": ["login-oauth2-device-verify-user-code"],
   "the flow has no such step": [
     "login-username",
     "login-password",
