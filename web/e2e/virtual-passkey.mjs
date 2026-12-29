@@ -1,7 +1,8 @@
 // Passkeys in automated sign-ins. Without a virtual device a page would ask the machine's own, and so
-// a security key that someone has plugged in. Every browser context that opens the provider's pages
-// therefore comes from here, and nothing is pressed on a passkey page before the page itself shows
-// that its passkey calls are replaced.
+// a security key that someone has plugged in. Every browser context that opens the evaluation
+// provider's pages therefore comes from here, and nothing is pressed on a passkey page before the page
+// itself shows that its passkey calls are replaced. The acceptance tests sign in at a realm of their
+// own, whose sign-in has no passkey step.
 
 /** A context whose passkey calls Playwright answers, in every engine. */
 export const passkeyContext = async (browser, options) => {
