@@ -73,6 +73,34 @@ let tests =
                 (Codec.decode Limits.MaximumResponseBytes Replies.codec bytes)
                 "The timed result follows its actual codec")
 
+/// Rebuild, restore admission and attachment repair also report a divergence, but measure no time.
+[<Tests>]
+let unmeasured =
+    testCase "a divergence found outside a verification states no time" (fun () ->
+        let finding =
+            {
+                VerificationDivergence.Sequence = None
+                Finding = VerificationFinding.all |> List.head |> fst
+                Attachment = None
+            }
+
+        for bytes, _ in
+            [
+                Replies.rebuild (Error finding)
+                Replies.restoreAdmission (Error finding)
+                Replies.attachmentRepair (Error finding)
+            ] do
+            let value =
+                StrictJson.read Limits.MaximumResponseBytes bytes
+                |> Result.defaultWith (fun _ -> failtest "Invalid database result JSON")
+
+            Expect.equal (field "kind" value) (JsonValue.String "DIVERGED") "The finding is kept"
+            Expect.isNone (JsonValue.tryMember "elapsedMilliseconds" value) "No time is claimed"
+
+            Expect.isOk
+                (Codec.decode Limits.MaximumResponseBytes Replies.codec bytes)
+                "The reply follows its codec")
+
 /// An accepted gap is a notice on a passing verification: the exit stays success, and the reply
 /// names the notice kind, its reason and the waived anchor.
 [<Tests>]

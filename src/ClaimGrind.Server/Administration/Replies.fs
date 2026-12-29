@@ -32,7 +32,8 @@ type DatabaseSuccess =
 type Reply =
     | Succeeded of DatabaseSuccess
     | OutcomeUnknown of OperationId option
-    | Diverged of VerificationDivergence * elapsedMilliseconds: int64
+    /// Only a verification measures its time.
+    | Diverged of VerificationDivergence * elapsedMilliseconds: int64 option
     /// The register verified, but the recovery witness does not hold it as its active primary.
     | Unanchored of elapsedMilliseconds: int64
     /// The register verified alone: the witness fences the restore the operator named, so it
@@ -446,7 +447,7 @@ module Replies =
                         Attachment = attachment
                     },
                     elapsed)
-                 : Fields<VerificationDivergence * int64, _>)
+                 : Fields<VerificationDivergence * int64 option, _>)
                  |> field
                      "sequence"
                      (fst >> _.Sequence)
@@ -456,7 +457,7 @@ module Replies =
                      ))
                  |> field "finding" (fst >> _.Finding) (enumeration VerificationFinding.all)
                  |> field "attachment" (fst >> _.Attachment) (nullable attachmentEvidence)
-                 |> field "elapsedMilliseconds" snd (integer 0L SafeInteger.Maximum))
+                 |> optionalField "elapsedMilliseconds" snd (integer 0L SafeInteger.Maximum))
         ]
 
     let private witnessVariants =
@@ -590,7 +591,7 @@ module Replies =
             encode (Reply.RegisterVerified(position, notices, elapsed))
         | VerificationResult.Verified(position, notices), WitnessAgreement.Agrees ->
             encode (Reply.Succeeded(DatabaseSuccess.Verified(position, notices, elapsed)))
-        | VerificationResult.Diverged finding, _ -> encode (Reply.Diverged(finding, elapsed))
+        | VerificationResult.Diverged finding, _ -> encode (Reply.Diverged(finding, Some elapsed))
 
     let rebuild =
         function
@@ -599,12 +600,12 @@ module Replies =
                  Position = position
              } -> encode (Reply.Succeeded(DatabaseSuccess.ProjectionsCurrent position))
         | Ok report -> encode (Reply.Succeeded(DatabaseSuccess.Rebuilt report))
-        | Error finding -> encode (Reply.Diverged(finding, 0L))
+        | Error finding -> encode (Reply.Diverged(finding, None))
 
     let restoreAdmission =
         function
         | Ok report -> encode (Reply.Succeeded(DatabaseSuccess.RestoredInstallationAdmitted report))
-        | Error finding -> encode (Reply.Diverged(finding, 0L))
+        | Error finding -> encode (Reply.Diverged(finding, None))
 
     let usage error = encode (Reply.Usage error)
 
@@ -638,4 +639,4 @@ module Replies =
     let attachmentRepair =
         function
         | Ok report -> encode (Reply.Succeeded(DatabaseSuccess.AttachmentRepaired report))
-        | Error finding -> encode (Reply.Diverged(finding, 0L))
+        | Error finding -> encode (Reply.Diverged(finding, None))
