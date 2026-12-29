@@ -1,5 +1,5 @@
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831 AS sdk
-FROM --platform=$BUILDPLATFORM node:26.15.0-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255 AS node
+FROM --platform=$BUILDPLATFORM node:26.15.1-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be AS node
 
 # Prepare SOURCE.tar.gz with eng/source-archive.sh before building. Both producers
 # consume that exact source inventory, which is also offered by the publications.
