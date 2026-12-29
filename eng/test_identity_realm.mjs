@@ -1,6 +1,7 @@
 // That the declared realm lets nobody in with a password alone and states how people signed in.
 // compose-restart-smoke.sh checks the live realm.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   importedRealm,
@@ -151,5 +152,21 @@ test("every client that people use states the methods in both tokens", () => {
     assert.deepEqual(others, []);
     assert.equal(mapper?.config["id.token.claim"], "true", name);
     assert.equal(mapper?.config["access.token.claim"], "true", name);
+  }
+});
+
+// Keycloak's own texts name no product, and in some languages use another word than ClaimGrind does.
+test("the sign-in page names ClaimGrind and its button in every language", () => {
+  for (const locale of newRealm.supportedLocales) {
+    const file = `../deployment/identity-theme/messages/messages_${locale.replace("-", "_")}.properties`;
+    const messages = new Map(
+      readFileSync(new URL(file, import.meta.url), "utf8")
+        .split("\n")
+        .filter((line) => line !== "" && !line.startsWith("#"))
+        .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
+    );
+    assert.match(messages.get("loginAccountTitle") ?? "", /ClaimGrind/u, locale);
+    assert.match(messages.get("claimgrindApprovalTitle") ?? "", /ClaimGrind/u, locale);
+    assert.notEqual(messages.get("doLogIn") ?? "", "", locale);
   }
 });
