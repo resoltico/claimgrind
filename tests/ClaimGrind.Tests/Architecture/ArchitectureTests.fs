@@ -50,7 +50,12 @@ let private model =
                     [|
                         typeof<ClockCall>.Assembly
                         typeof<Guid>.Assembly
+                        typeof<System.Security.Cryptography.RandomNumberGenerator>.Assembly
                         typeof<System.Net.Http.HttpClient>.Assembly
+                        typeof<System.Net.Sockets.Socket>.Assembly
+                        typeof<System.Net.Dns>.Assembly
+                        Assembly.Load "System.Net.Requests"
+                        Assembly.Load "System.Net.WebClient"
                         typeof<System.Text.Json.JsonSerializer>.Assembly
                     |]
             )
@@ -79,6 +84,51 @@ let private rejects rule (fixture: System.Type) =
     Expect.throwsT<InvalidOperationException>
         (fun () -> ApiRules.check model.Value rule fixture.Name subjects)
         "The compiled prohibited dependency must be detected"
+
+let private explicitInputs = ArchitectureRule.NotReach ApiRules.surroundings
+
+/// One planted call for each part of the surroundings, by its name.
+let private surroundingsControls =
+    [
+        "clock", typeof<ClockCall>
+        "environment", typeof<EnvironmentCall>
+        "filesystem", typeof<FilesystemCall>
+        "randomness", typeof<RandomnessCall>
+        "HTTP", typeof<HttpCall>
+        "sockets", typeof<SocketCall>
+        "name resolution", typeof<NameResolutionCall>
+        "time zones", typeof<TimeZoneCall>
+        "current culture", typeof<CurrentCultureCall>
+        "embedded resources", typeof<EmbeddedResourceCall>
+    ]
+
+let private surroundingsRejected () =
+    Expect.equal
+        (ApiRules.surroundings |> List.map _.Name)
+        (surroundingsControls |> List.map fst)
+        "Every part of the surroundings has a control"
+
+    for part, (_, fixture) in List.zip ApiRules.surroundings surroundingsControls do
+        rejects (ArchitectureRule.NotReach [ part ]) fixture
+
+    let unmatched =
+        {
+            ApiRules.Name = "a type of an assembly that is not loaded"
+            Targets =
+                [
+                    Target.DeclaredBy @"^System\.IO\.File$"
+                    Target.DeclaredBy @"^System\.Net\.Mail\.SmtpClient$"
+                ]
+        }
+
+    Expect.throwsT<InvalidOperationException>
+        (fun () ->
+            ApiRules.rule
+                model.Value
+                (ArchitectureRule.NotReach [ unmatched ])
+                (ApiRules.subjects typeof<ClockCall>.Assembly)
+            |> ignore)
+        "A target that matches nothing fails even beside one that matches"
 
 let private ambientEffects () =
     for name in
@@ -118,11 +168,9 @@ let private ambientEffects () =
                 + @")(?:\+|$)"
 
             let selected = (ApiRules.subjects assembly).And().DoNotHaveFullNameMatching excluded
-            ApiRules.check model.Value ArchitectureRule.Pure name selected
+            ApiRules.check model.Value explicitInputs name selected
         else
-            check ArchitectureRule.Pure assembly
-
-    rejects ArchitectureRule.Pure typeof<ClockCall>
+            check explicitInputs assembly
 
 let private importedReference projects =
     let directory = Directory.CreateTempSubdirectory("claimgrind-project-edge-")
@@ -260,6 +308,9 @@ let tests =
             testCase
                 "pure projects reject ambient effects including timezone and resources"
                 ambientEffects
+            testCase
+                "each forbidden part of the surroundings rejects its control"
+                surroundingsRejected
             testCase "clients use the task registry rather than implementations" taskModules
             testCase "JSON has no project dependencies" jsonDependencies
             testCase "evaluated product edges" projectEdges

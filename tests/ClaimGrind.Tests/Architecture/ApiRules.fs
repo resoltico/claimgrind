@@ -5,83 +5,128 @@ open ArchUnitNET.Domain
 open ArchUnitNET.Fluent
 open type ArchUnitNET.Fluent.ArchRuleDefinition
 
-let private fileTypes =
-    Types()
-        .That()
-        .HaveFullName("System.IO.File")
-        .Or()
-        .HaveFullName("System.IO.Directory")
-        .Or()
-        .HaveFullName("System.IO.FileStream")
-        .Or()
-        .HaveFullName("System.IO.FileInfo")
-        .Or()
-        .HaveFullName("System.IO.DirectoryInfo")
+/// Members that a rule forbids. Each target is looked up alone, so one that matches nothing fails
+/// instead of hiding behind its neighbours.
+[<RequireQualifiedAccess>]
+type Target =
+    /// Every member declared by a type whose full name matches.
+    | DeclaredBy of pattern: string
+    | Member of pattern: string
 
-let private randomTypes =
-    Types()
-        .That()
-        .HaveFullName("System.Random")
-        .Or()
-        .HaveFullName("System.Security.Cryptography.RandomNumberGenerator")
+/// One part of the surrounding world, such as the clock, with the ways to reach it.
+type Surroundings = { Name: string; Targets: Target list }
 
-let private networkTypes =
-    Types()
-        .That()
-        // HttpMethod carries the method token in the endpoint registry.
-        .HaveFullNameMatching(@"^System\.Net\.Http\.(?!HttpMethod$)")
-        .Or()
-        .HaveFullNameMatching(@"^System\.Net\.Sockets\.")
-        .Or()
-        .HaveFullName("System.Net.WebRequest")
-        .Or()
-        .HaveFullName("System.Net.WebClient")
-        .Or()
-        .HaveFullName("System.Net.Dns")
+let private exactly (fullName: string) =
+    Target.DeclaredBy("^" + System.Text.RegularExpressions.Regex.Escape fullName + "$")
 
-let private forbiddenCalls =
-    MethodMembers()
-        .That()
-        .HaveFullNameMatching(@"\bSystem\.(DateTime|DateTimeOffset)::get_(Now|UtcNow|Today)\(")
-        .Or()
-        .AreDeclaredIn(Types().That().HaveFullName("System.TimeProvider"))
-        .Or()
-        .AreDeclaredIn(Types().That().HaveFullName("System.Diagnostics.Stopwatch"))
-        .Or()
-        .AreDeclaredIn(Types().That().HaveFullName("System.Environment"))
-        .Or()
-        .AreDeclaredIn(fileTypes)
-        .Or()
-        .AreDeclaredIn(randomTypes)
-        .Or()
-        .HaveFullNameMatching(@"\bSystem\.Guid::NewGuid\(")
-        .Or()
-        .HaveFullNameMatching(@"\bSystem\.IO\.Stream(Reader|Writer)::\.ctor\(System\.String")
-        .Or()
-        .AreDeclaredIn(networkTypes)
-        .Or()
-        .HaveFullNameMatching(@"\bSystem\.Globalization\.CultureInfo::get_Current(UI)?Culture\(")
-        .Or()
-        .AreDeclaredIn(Types().That().HaveFullName("System.TimeZoneInfo"))
-        .Or()
-        .HaveFullNameMatching(
-            @"\bSystem\.Reflection\.(Assembly|RuntimeAssembly)::GetManifestResource"
-        )
-        .Or()
-        .AreDeclaredIn(
-            Types()
-                .That()
-                .HaveFullNameMatching(
-                    @"^System\.Resources\.(ResourceManager|ResourceReader|ResourceSet)$"
-                )
-        )
+/// What code that computes from explicit inputs must be given rather than reach for.
+let surroundings =
+    [
+        {
+            Name = "clock"
+            Targets =
+                [
+                    Target.Member @"\bSystem\.DateTime::get_(Now|UtcNow|Today)\("
+                    Target.Member @"\bSystem\.DateTimeOffset::get_(Now|UtcNow)\("
+                    exactly "System.TimeProvider"
+                    exactly "System.Diagnostics.Stopwatch"
+                ]
+        }
+        {
+            Name = "environment"
+            Targets = [ exactly "System.Environment" ]
+        }
+        {
+            Name = "filesystem"
+            Targets =
+                [
+                    exactly "System.IO.File"
+                    exactly "System.IO.Directory"
+                    exactly "System.IO.FileStream"
+                    exactly "System.IO.FileInfo"
+                    exactly "System.IO.DirectoryInfo"
+                    Target.Member @"\bSystem\.IO\.StreamReader::\.ctor\(System\.String"
+                    Target.Member @"\bSystem\.IO\.StreamWriter::\.ctor\(System\.String"
+                ]
+        }
+        {
+            Name = "randomness"
+            Targets =
+                [
+                    exactly "System.Random"
+                    exactly "System.Security.Cryptography.RandomNumberGenerator"
+                    Target.Member @"\bSystem\.Guid::NewGuid\("
+                ]
+        }
+        {
+            Name = "HTTP"
+            Targets =
+                [
+                    // HttpMethod carries the method token in the endpoint registry.
+                    Target.DeclaredBy @"^System\.Net\.Http\.(?!HttpMethod$)"
+                    exactly "System.Net.WebRequest"
+                    exactly "System.Net.WebClient"
+                ]
+        }
+        {
+            Name = "sockets"
+            Targets = [ Target.DeclaredBy @"^System\.Net\.Sockets\." ]
+        }
+        {
+            Name = "name resolution"
+            Targets = [ exactly "System.Net.Dns" ]
+        }
+        {
+            Name = "time zones"
+            Targets = [ exactly "System.TimeZoneInfo" ]
+        }
+        {
+            Name = "current culture"
+            Targets =
+                [
+                    Target.Member @"\bSystem\.Globalization\.CultureInfo::get_CurrentCulture\("
+                    Target.Member @"\bSystem\.Globalization\.CultureInfo::get_CurrentUICulture\("
+                ]
+        }
+        {
+            Name = "embedded resources"
+            Targets =
+                [
+                    Target.Member @"\bSystem\.Reflection\.Assembly::GetManifestResource"
+                    Target.Member @"\bSystem\.Reflection\.RuntimeAssembly::GetManifestResource"
+                    exactly "System.Resources.ResourceManager"
+                    exactly "System.Resources.ResourceReader"
+                    exactly "System.Resources.ResourceSet"
+                ]
+        }
+    ]
+
+let private members architecture target =
+    let provider =
+        match target with
+        | Target.DeclaredBy pattern ->
+            MethodMembers().That().AreDeclaredIn(Types().That().HaveFullNameMatching pattern)
+        | Target.Member pattern -> MethodMembers().That().HaveFullNameMatching pattern
+
+    let found = provider.GetObjects architecture |> Seq.toArray
+
+    if found.Length = 0 then
+        invalidOp $"{target}: no loaded member matches"
+
+    found
 
 [<RequireQualifiedAccess>]
 type ArchitectureRule =
-    | Pure
+    | NotReach of Surroundings list
     | Serializer
     | ClosedVocabularyCodecs
     | TaskModules
+
+let private describe =
+    function
+    | ArchitectureRule.NotReach surroundings ->
+        "may not reach " + (surroundings |> List.map _.Name |> String.concat ", ")
+    | rule -> string rule
 
 let nonEmptyTargets architecture name (provider: IObjectProvider<'T>) =
     if provider.GetObjects architecture |> Seq.isEmpty then
@@ -96,11 +141,12 @@ let rule architecture name (subjects: IObjectProvider<IType>) =
         nonEmptyTargets architecture label provider
 
     match name with
-    | ArchitectureRule.Pure ->
-        nonEmptyTargets architecture "filesystem types" fileTypes |> ignore
-        nonEmptyTargets architecture "random types" randomTypes |> ignore
-        nonEmptyTargets architecture "network types" networkTypes |> ignore
-        clauses.NotCallAny(nonEmptyTargets architecture "ambient calls" forbiddenCalls) :> IArchRule
+    | ArchitectureRule.NotReach surroundings ->
+        surroundings
+        |> Seq.collect _.Targets
+        |> Seq.collect (members architecture)
+        |> clauses.NotCallAny
+        :> IArchRule
     | ArchitectureRule.ClosedVocabularyCodecs ->
         let enumeration =
             MethodMembers()
@@ -157,4 +203,4 @@ let check architecture name project selected =
 
     if not (policy.HasNoViolations architecture) then
         let details = policy.Evaluate architecture |> Seq.map string |> String.concat "\n"
-        invalidOp (project + " " + string name + ": " + details)
+        invalidOp (project + " " + describe name + ": " + details)
