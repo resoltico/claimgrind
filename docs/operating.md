@@ -699,8 +699,8 @@ node deployment/reset-sign-in.mjs CONFIG USERNAME
   it opens when they sign in again with what they set up.
 - **Set up the factor in one go.** The one-time code is used up as soon as it is entered. Whoever
   closes the page after that and before the passkey or authenticator app is set up cannot sign in any
-  more: the provider answers the password with "Cannot login, credential setup required". Run the
-  command again and hand over the new file.
+  more: the provider answers the password with "You cannot sign in: a credential must be set up
+  first". Run the command again and hand over the new file.
 - `--create` adds the account if the provider has none of that name. The provider asks the person for
   their email address and name at the first sign-in. Then
   [add the person](people-and-access.md#add-a-person) in ClaimGrind.

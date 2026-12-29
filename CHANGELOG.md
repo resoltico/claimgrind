@@ -12,6 +12,8 @@
 - A new evaluation stack accepts an authenticator code up to 30 seconds early or late, such as one that changed while you typed it ([details](docs/operating.md#second-factors)).
 - An attachment transfer sent right after the reply to an upload, or to a refused transfer, is no longer refused as busy.
 - The evaluation stack's sign-in page names ClaimGrind and uses one word for signing in, in every language; Latvian texts in Web and the CLI now use that word too.
+- The evaluation stack's sign-in pages, passkey errors included, no longer show English texts in the other languages.
+- The evaluation stack's sign-in pages call the code of an authenticator app an authenticator code; only the operator's code is a one-time code.
 
 ### Contributors
 
