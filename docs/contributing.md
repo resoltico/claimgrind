@@ -336,12 +336,14 @@ every seeded policy number exactly once. Use
 without timing it. Dispose of the evaluation installation after collecting the results.
 
 The [engineering guide](../eng/README.md) describes the verification tools and hosted checks.
-Run the focused independent consumer with `bash eng/verify.sh automation-contract` from a clean
-checkout. It requires Docker, the pinned .NET, Node and npm toolchains, and Python 3.14.11.
+The acceptance stages, `automation-contract` and a scale run with a browser start the browsers pinned
+by Playwright. `bash eng/verify.sh browsers` installs them, with their Linux dependencies. A stage that
+needs one that does not start stops before it builds anything.
+Run the focused independent consumer with `bash eng/verify.sh browsers automation-contract` from a
+clean checkout. It requires Docker, the pinned .NET, Node and npm toolchains, and Python 3.14.11.
 Set `CLAIMGRIND_AUTOMATION_BOOTSTRAP_PYTHON` if that interpreter is installed under a different name.
 The stage installs [pinned Python dependencies](../tests/ClaimGrind.AcceptanceTests/AutomationContract/requirements.txt)
-in a temporary environment and provisions the Chromium pinned by Playwright, including Linux browser
-dependencies through the existing browser setup. It builds the Release applications and production Web
+in a temporary environment. It builds the Release applications and production Web
 bundle, then runs one published fixture with strict discovery. It sends the synthetic descriptor over stdin. The consumer
 uses direct HTTPS, published JSON schemas and CLI subprocesses, including PTYs. Its handwritten
 assertions are independent of the product codecs.

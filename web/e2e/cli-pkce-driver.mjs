@@ -9,6 +9,7 @@ import {
   callbackAddress,
   isAuthorizationResponse,
 } from "./cli-browser-return.mjs";
+import { missingBrowser } from "./missing-browser.mjs";
 
 const progressFile = process.env.CLAIMGRIND_CLI_TEST_PROGRESS_FILE;
 const retainCompletion = (completion) => {
@@ -196,7 +197,15 @@ const run = async () => {
   let browser;
   let page;
   try {
-    browser = await chromium.launch({ headless: true });
+    progress("browser-launch-started");
+    try {
+      browser = await chromium.launch({ headless: true });
+    } catch (error) {
+      if (missingBrowser(error)) {
+        progress("browser-missing");
+      }
+      throw error;
+    }
     progress("browser-launched");
     const context = await browser.newContext({ ignoreHTTPSErrors: true });
     progress("context-created");

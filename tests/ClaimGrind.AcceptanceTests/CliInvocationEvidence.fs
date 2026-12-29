@@ -15,6 +15,8 @@ let private stages =
             "start"
             "launcher-started"
             "driver-started"
+            "browser-launch-started"
+            "browser-missing"
             "browser-launched"
             "context-created"
             "page-created"

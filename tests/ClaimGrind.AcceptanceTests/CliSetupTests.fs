@@ -36,6 +36,7 @@ let private failureEvidence () =
             "context-created", "context-created"
             "page-created", "page-created"
             "authorization-navigation-started", "authorization-navigation-started"
+            "driver-refused-after-browser-missing", "driver-refused-after-browser-missing"
             "driver-refused-after-password-filled", "driver-refused-after-password-filled"
             "login-submission-started", "login-submission-started"
             "callback-wait-started", "callback-wait-started"

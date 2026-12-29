@@ -10,6 +10,7 @@
 ### Contributors
 
 - Install Node 26.15.1; the frontend checks and builds refuse another version.
+- Run `bash eng/verify.sh browsers` before the acceptance and `automation-contract` stages; they now stop at once when a browser is missing.
 
 ## [0.5.0] - 2026-12-29
 

@@ -378,17 +378,42 @@ install_browsers() {
   fi
 }
 
-browsers() {
-  local engines=(chromium firefox webkit)
+# The history probe needs full Chromium. CLI PKCE uses its headless shell on every shard.
+select_browser_engines() {
+  browser_engines=(chromium firefox webkit)
   if [[ -n "${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE+x}" ]]; then
     case "${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE}" in
-      chromium) engines=(chromium) ;;
-      firefox | webkit) engines=(chromium "${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE}") ;;
+      chromium) browser_engines=(chromium) ;;
+      firefox | webkit) browser_engines=(chromium "${CLAIMGRIND_ACCEPTANCE_BROWSER_ENGINE}") ;;
       *) echo "invalid browser engine" >&2; return 64 ;;
     esac
   fi
-  # The history probe needs full Chromium. CLI PKCE uses its headless shell on every shard.
-  install_browsers "${engines[@]}"
+}
+
+browsers() {
+  select_browser_engines
+  install_browsers "${browser_engines[@]}"
+}
+
+# A missing browser would otherwise show only after the builds, in the middle of a stage. A `browsers`
+# stage installs them for the stages after it.
+require_browsers() {
+  local stage required=()
+  for stage in "${stages[@]}"; do
+    case "${stage}" in
+      browsers) break ;;
+      acceptance-native | automation-contract) required+=(chromium) ;;
+      acceptance | acceptance-browser)
+        select_browser_engines
+        required+=("${browser_engines[@]}") ;;
+      scale)
+        if [[ "${CLAIMGRIND_SCALE_BROWSER:-0}" == 1 ]]; then required+=(firefox); fi ;;
+      *) : ;;
+    esac
+  done
+  if [[ "${#required[@]}" -eq 0 ]]; then return; fi
+  restore_node
+  node eng/require-browsers.mjs "${required[@]}"
 }
 
 acceptance_prepared=false
@@ -447,7 +472,6 @@ automation-contract() (
     printf 'The independent consumer requires Python %s. Set CLAIMGRIND_AUTOMATION_BOOTSTRAP_PYTHON to that interpreter.\n' "${required}" >&2
     return 69
   fi
-  install_browsers chromium
   local scratch
   scratch="$(mktemp -d)"
   trap 'rm -rf -- "${scratch}"' EXIT
@@ -484,6 +508,7 @@ acceptance() {
   acceptance-browser
 }
 
+require_browsers
 for stage in "${stages[@]}"; do
   "${stage}"
 done
