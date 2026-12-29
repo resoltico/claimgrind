@@ -49,8 +49,7 @@ import { isDisclosureRefused } from "../api/outcomes";
 import type { Notice } from "../protocol/notices";
 import type { Asked, EndpointCache } from "../hooks/endpointCache";
 
-type RecoveryOwner = OwnerScope & { scope: RecoveryScope; credential: string };
-type RecoveryOwnerIdentity = OwnerScope & { credential: string };
+type RecoveryOwner = OwnerScope & { scope: RecoveryScope };
 type RecoveryObserver = (answer: RecoveryAnswer, owner: RecoveryOwner) => void;
 
 type RecoveryView = RecoveryAnswers & {
@@ -140,6 +139,8 @@ const renewNothing = (_record: RecoveryRecord): Promise<RefreshResult> =>
 
 type Workspace = {
   owner: RecoveryOwner;
+  /** What the next request is sent with. The session may get another meanwhile. */
+  credential: () => string;
   journal: ReturnType<typeof useRecoveryJournal>;
   cache: EndpointCache;
   update: UpdateRecovery;
@@ -219,11 +220,17 @@ const checkAttempt = async (
   let asked = asking();
   const releases = workspace.cache.press.releases();
   try {
-    const result = await recoveryLookup(record, owner.credential, owner.sessionEpoch, signal, {
-      asking,
-      admitted: current,
-      automatic,
-    });
+    const result = await recoveryLookup(
+      record,
+      workspace.credential(),
+      owner.sessionEpoch,
+      signal,
+      {
+        asking,
+        admitted: current,
+        automatic,
+      },
+    );
     if (automatic) {
       await workspace.cache.pressBefore(result.reply, releases);
     }
@@ -244,12 +251,12 @@ const renewAttempt = async (
   signal: AbortSignal,
   current: () => boolean,
 ): Promise<RefreshResult> => {
-  const { owner, cache } = workspace;
+  const { cache } = workspace;
   const asked = cache.asking();
   const releases = cache.press.releases();
   const result = await service.operationGet(
     record.operationId,
-    owner.credential,
+    workspace.credential(),
     record.installationId,
     signal,
   );
@@ -272,17 +279,9 @@ const renewAttempt = async (
 };
 
 /** Repeated identity-only reads become final on the service; recovery never resubmits a change. */
-const verifiedRecoveryIdentity = (
-  identity: RecoveryOwnerIdentity | null,
-  credential: string,
-  epoch: number,
-) =>
-  identity?.credential === credential &&
-  identity.serviceOrigin === location.origin &&
-  identity.sessionEpoch === epoch
-    ? identity
-    : null;
-const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
+const verifiedRecoveryIdentity = (identity: OwnerScope | null, epoch: number) =>
+  identity?.serviceOrigin === location.origin && identity.sessionEpoch === epoch ? identity : null;
+const useRecoveryNotice = (identity: OwnerScope | null) => {
   const cache = useEndpointCache();
   if (cache === null) {
     throw new Error("Recovery requires its endpoint cache.");
@@ -295,7 +294,7 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
   const credential = useCredential();
   const { epoch } = useSessionContext().state;
   const requester = useRequesterContext();
-  const identified = verifiedRecoveryIdentity(identity, credential, epoch);
+  const identified = verifiedRecoveryIdentity(identity, epoch);
   const actorId = identified?.actorId;
   const installationId = identified?.installationId;
   const verified =
@@ -315,13 +314,15 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     [actorId, installationId],
   );
   const owner = useMemo<RecoveryOwner | null>(
-    () => (scope === null ? null : { ...scope, scope, credential, sessionEpoch: epoch }),
-    [scope, credential, epoch],
+    () => (scope === null ? null : { ...scope, scope, sessionEpoch: epoch }),
+    [scope, epoch],
   );
   const latest = useRef(owner);
+  const latestCredential = useRef(credential);
   useLayoutEffect(() => {
     latest.current = owner;
-  }, [owner]);
+    latestCredential.current = credential;
+  }, [owner, credential]);
   const [view, setView] = useState<RecoveryView>(empty);
   const viewRef = useRef(view);
   useLayoutEffect(() => {
@@ -374,6 +375,7 @@ const useRecoveryNotice = (identity: RecoveryOwnerIdentity | null) => {
     };
     const workspace: Workspace = {
       owner,
+      credential: () => latestCredential.current,
       journal,
       cache,
       update,
@@ -635,7 +637,7 @@ export const RecoveryProvider = ({
   identity,
 }: {
   children: ReactNode;
-  identity: RecoveryOwnerIdentity | null;
+  identity: OwnerScope | null;
 }) => {
   const recovery = useRecoveryNotice(identity);
   return <RecoveryContext value={recovery}>{children}</RecoveryContext>;

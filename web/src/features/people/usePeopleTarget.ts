@@ -14,7 +14,7 @@ import {
   operationActions,
   type OperationAffordance,
 } from "../../operation/affordances";
-import { useCredential, useSessionContext } from "../../session/SessionContext";
+import { useSessionContext } from "../../session/SessionContext";
 import { useContentRoute } from "../../hooks/SettingsDetourContext";
 import type { OperationModel } from "../../operation/useOperation";
 
@@ -30,11 +30,10 @@ export const boundActor = (model: OperationModel) =>
   "actorId" in model.bindingSource ? model.bindingSource.actorId : undefined;
 /** The person that the address selects, once an answer may show them. */
 export const useActorDisclosure = (revision: number, available: boolean) => {
-  const credential = useCredential();
   const { epoch: sessionEpoch } = useSessionContext().state;
   const route = useContentRoute();
   const actorId = route.screen === "people" && route.actorId !== "" ? route.actorId : null;
-  const epoch = `${sessionEpoch}:${credential}:${revision}`;
+  const epoch = `${sessionEpoch}:${revision}`;
   const key = `${epoch}:${actorId ?? ""}`;
   const current = useRef({ key, available });
   useLayoutEffect(() => {

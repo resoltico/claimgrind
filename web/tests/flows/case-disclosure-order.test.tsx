@@ -19,8 +19,8 @@ const deferred = () => {
     release,
   };
 };
-const detail = (token = "token", reloadSignal = 0) => (
-  <TestSession credential={token}>
+const detail = (token = "token", reloadSignal = 0, epoch = 0) => (
+  <TestSession credential={token} epoch={epoch}>
     <CaseDetail
       target={{ kind: "REFERENCE", caseReference: fixtureReference }}
       reloadSignal={reloadSignal}
@@ -153,6 +153,7 @@ for (const replacement of ["session", "refresh"]) {
       detail(
         replacement === "session" ? "replacement" : "token",
         replacement === "refresh" ? 1 : 0,
+        replacement === "session" ? 1 : 0,
       ),
     );
     expect(screen.queryByText(fields.registration.policyNumber!)).toBeNull();
@@ -212,7 +213,7 @@ it("keeps authorized history pagination and discards a late page on session repl
     cursor: string;
   };
   expect(request.cursor).toBe("continuation");
-  view.rerender(detail("replacement"));
+  view.rerender(detail("replacement", 0, 1));
   expect(document.querySelectorAll(".case-timeline-panel .region-timeline > li")).toHaveLength(0);
   expect(signal?.aborted).toBe(true);
   await act(async () => {

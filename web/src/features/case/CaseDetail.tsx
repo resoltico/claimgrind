@@ -576,6 +576,6 @@ const CaseDisclosure = ({
 export const CaseDetail = (props: CaseDetailProps) => {
   const { state } = useSessionContext();
   return state.kind === "authenticated" ? (
-    <CaseDisclosure key={JSON.stringify([state.epoch, state.token, props.target])} {...props} />
+    <CaseDisclosure key={JSON.stringify([state.epoch, props.target])} {...props} />
   ) : null;
 };

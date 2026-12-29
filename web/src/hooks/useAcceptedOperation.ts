@@ -5,20 +5,15 @@ import type { RequesterDocument } from "../protocol/types";
 import { sameOwnerScope, type OwnerScope } from "../protocol/ownerScope";
 import { isActiveRequester, useRequesterDocument } from "./useRequesterContext";
 
-type VerifiedOwner = OwnerScope & { credential: string };
-
 const retainOwner = (
-  previous: VerifiedOwner | null,
+  previous: OwnerScope | null,
   session: SessionState,
   requester: RequesterDocument | null,
 ) => {
   if (session.kind !== "authenticated") {
     return null;
   }
-  const retained =
-    previous?.sessionEpoch === session.epoch && previous.credential === session.token
-      ? previous
-      : null;
+  const retained = previous?.sessionEpoch === session.epoch ? previous : null;
   if (requester === null) {
     return retained;
   }
@@ -31,13 +26,11 @@ const retainOwner = (
     actorId: requester.subject.actorId,
     sessionEpoch: session.epoch,
   };
-  return retained !== null && sameOwnerScope(retained, scope)
-    ? retained
-    : { ...scope, credential: session.token };
+  return retained !== null && sameOwnerScope(retained, scope) ? retained : scope;
 };
 
 type AcceptedOperation = {
-  owner: VerifiedOwner;
+  owner: OwnerScope;
   operationId: string;
   messageId: string | undefined;
   path: string;
@@ -45,7 +38,7 @@ type AcceptedOperation = {
 
 const displayedReceipt = (
   receipt: AcceptedOperation | null,
-  owner: VerifiedOwner | null,
+  owner: OwnerScope | null,
   path: string,
 ) => (receipt !== null && receipt.owner === owner && receipt.path === path ? receipt : null);
 
@@ -57,7 +50,7 @@ export const useAcceptedOperation = (current?: RequesterDocument | null, denied 
   const { state } = useSessionContext();
   const context = useRequesterDocument();
   const requester = current === undefined ? context : current;
-  const [previous, setPrevious] = useState<VerifiedOwner | null>(null);
+  const [previous, setPrevious] = useState<OwnerScope | null>(null);
   const owner = denied ? null : retainOwner(previous, state, requester);
   if (owner !== previous) {
     setPrevious(owner);

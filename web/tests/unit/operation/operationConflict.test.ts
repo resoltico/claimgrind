@@ -145,7 +145,6 @@ it("fences refreshed conflict observations by correlation identity and session",
   const replacement = operationReducer(state, {
     type: "CONTEXT",
     epoch: 1,
-    credential: "different-session",
     target: state.draft.target,
     owner: {
       ...effect().owner,

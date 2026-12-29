@@ -517,7 +517,7 @@ const PeopleLayout = ({
   search,
 }: PeopleLayoutProps) => {
   const p = usePresentation();
-  const credential = useCredential();
+  const { epoch } = useSessionContext().state;
   const { invalidate } = disclosure;
   const before = (
     <>
@@ -531,7 +531,7 @@ const PeopleLayout = ({
   );
   return disclosure.active ? (
     <PeopleWorkspace
-      key={`${credential}:${disclosure.revision}`}
+      key={`${epoch}:${disclosure.revision}`}
       model={model}
       disclosure={disclosure}
       disclosureAvailable={disclosureAvailable}
@@ -737,7 +737,5 @@ export const PeoplePanel = (props: PeoplePanelProps) => {
   const p = usePresentation();
   useDocumentTitle(p.text("view.PEOPLE.label"));
   const { state } = useSessionContext();
-  return state.kind === "authenticated" ? (
-    <PeopleEditorPanel key={`${state.epoch}:${state.token}`} {...props} />
-  ) : null;
+  return state.kind === "authenticated" ? <PeopleEditorPanel key={state.epoch} {...props} /> : null;
 };

@@ -166,9 +166,9 @@ it("shows no facts of a request that a mask overtook, although the check joined 
   const { record, latest, open } = start(observer);
   const answer = Promise.withResolvers<Lookup>();
   const get = vi.spyOn(service, "operationGet").mockReturnValue(answer.promise);
-  const { credential, sessionEpoch } = testWorkspaceIdentity;
+  const { sessionEpoch } = testWorkspaceIdentity;
   const before = new EndpointCache().asking();
-  void recoveryLookup(record, credential, sessionEpoch, new AbortController().signal, {
+  void recoveryLookup(record, "token", sessionEpoch, new AbortController().signal, {
     asking: () => ({ ...before, generation: before.generation - 1 }),
   });
   open({ list: [record], confirmed: [] });

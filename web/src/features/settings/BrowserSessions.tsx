@@ -367,9 +367,6 @@ const useTerminationRequest = (
     if (answer.read(isDisclosureRefused)) {
       cache?.invalidate();
       onDisclosureRefused?.(answer.read((result) => accessNotice(resultNotice(result))));
-      if (answer.read((result) => result.kind) === "hostFailure") {
-        void session.refresh();
-      }
     }
     if (feedback.kind === "completed" && !resume) {
       if (feedback.self) {

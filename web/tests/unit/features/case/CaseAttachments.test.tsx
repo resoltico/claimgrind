@@ -1113,7 +1113,7 @@ const mockAcceptedReceipt = (document: HumanDocument, operationId: string) => ({
 });
 
 const mountCaseWithPendingRecovery = (actId: "attachment.withdraw" | "attachment.add") => {
-  const { credential, sessionEpoch, ...scope } = testWorkspaceIdentity;
+  const { sessionEpoch, ...scope } = testWorkspaceIdentity;
   const record = { ...recoveryRecord(), ...scope, subject: "ATTACHMENT" as const, act: actId };
   const pending = Promise.withResolvers<Awaited<ReturnType<typeof service.operationGet>>>();
   const lookup = vi.spyOn(service, "operationGet").mockReturnValue(pending.promise);
@@ -1134,7 +1134,7 @@ const mountCaseWithPendingRecovery = (actId: "attachment.withdraw" | "attachment
         }}
       />
       <JournalContext value={journal}>
-        <RecoveryProvider identity={{ ...scope, credential, sessionEpoch }}>
+        <RecoveryProvider identity={{ ...scope, sessionEpoch }}>
           <CaseDetail
             target={selected}
             reloadSignal={0}

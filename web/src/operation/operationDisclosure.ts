@@ -13,7 +13,6 @@ import type {
 export const ownsDisclosure = (resource: DisclosedResource, identity: EffectIdentity): boolean =>
   sameOwnerScope(resource.context.owner, identity.owner) &&
   resource.context.generation === identity.contextGeneration &&
-  resource.context.credential === identity.credential &&
   resource.context.target === identity.target;
 export const noFeedback = { notice: null, fieldErrors: {}, rejection: null } as const;
 /** What a refused or erased case, or one of another requester, told this operation. */

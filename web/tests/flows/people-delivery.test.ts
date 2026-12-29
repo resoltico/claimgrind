@@ -13,7 +13,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 const preparedHook = async () => {
   const view = renderHook(
-    ({ credential }) =>
+    ({ epoch }) =>
       useOperation({
         ...recoveryOptions,
         subject: "PEOPLE",
@@ -21,12 +21,13 @@ const preparedHook = async () => {
         affordance: operationAffordance("people.register", { kind: "PEOPLE", expectedRevision: 0 }),
         current: null,
         observedCase: null,
-        credential,
+        credential: "token",
+        contextEpoch: epoch,
         onLockChange: vi.fn(),
       }),
     {
       initialProps: {
-        credential: "first",
+        epoch: 0,
       },
     },
   );
@@ -91,7 +92,7 @@ it("keeps a superseded session attempt pending then settles failure without publ
   });
   const { prepared } = view.result.current;
   view.rerender({
-    credential: "second",
+    epoch: 1,
   });
   expect(view.result.current.phase).toBe("SUBMITTING");
   expect(view.result.current.receipt).toBeNull();

@@ -192,7 +192,6 @@ const fresh = (
     generation: 0,
     owner: ownerScope(options.recoveryScope, epoch),
     epoch,
-    credential: options.credential,
     target: targetKey(options),
   };
   return {
@@ -223,7 +222,6 @@ const fresh = (
     delivery: {
       notice: null,
       owner: context.owner,
-      credential: options.credential,
       phase: {
         kind: "EDITING",
         exposed: null,
@@ -271,9 +269,7 @@ const effectMatchesOptions = (requestIdentity: EffectIdentity, options: Options)
   sameOwnerScope(
     requestIdentity.owner,
     ownerScope(options.recoveryScope, options.contextEpoch ?? 0),
-  ) &&
-  requestIdentity.credential === options.credential &&
-  requestIdentity.target === targetKey(options);
+  ) && requestIdentity.target === targetKey(options);
 /** While a mask hides who the requester is, only a changed session or target ends a request. */
 const requestStands = (request: EffectIdentity, options: Options) => {
   const epoch = options.contextEpoch ?? 0;
@@ -281,9 +277,7 @@ const requestStands = (request: EffectIdentity, options: Options) => {
   return (
     (owner === null
       ? request.owner.sessionEpoch === epoch
-      : sameOwnerScope(request.owner, owner)) &&
-    request.credential === options.credential &&
-    request.target === targetKey(options)
+      : sameOwnerScope(request.owner, owner)) && request.target === targetKey(options)
   );
 };
 const transferIdentity = (phase: OperationState["delivery"]["phase"], file: File | undefined) => {
@@ -338,7 +332,7 @@ const useEffects = (
   state: OperationState,
   dispatch: React.Dispatch<OperationAction>,
   options: Options,
-  { scopeVerified: ownerVerified, ownerChanged }: ReturnType<typeof operationOwnership>,
+  { ownerVerified, ownerChanged }: ReturnType<typeof operationOwnership>,
   reportRefusal: () => void,
 ) => {
   const recovery = useEditorRecovery();
@@ -358,10 +352,7 @@ const useEffects = (
       return subscribe(
         state.delivery.phase.source.prepared.input.operationId,
         (answered, owner) => {
-          if (
-            owner.credential === options.credential &&
-            sameOwnerScope(owner, ownerScope(options.recoveryScope, options.contextEpoch ?? 0))
-          ) {
+          if (sameOwnerScope(owner, ownerScope(options.recoveryScope, options.contextEpoch ?? 0))) {
             dispatch({
               type: "CHECK_OPERATION",
               identity: identity(options, state.disclosed.context.generation),
@@ -406,7 +397,6 @@ const useEffects = (
     if (
       latest.current.generation !== state.disclosed.context.generation ||
       latest.current.disclosureRevision !== state.disclosed.revision ||
-      latest.current.options.credential !== options.credential ||
       targetKey(latest.current.options) !== targetKey(options)
     ) {
       for (const controller of reads.current.values()) {
@@ -416,7 +406,7 @@ const useEffects = (
         controller.abort();
       }
     }
-    // Another credential or target is another context generation too.
+    // Another session or target is another context generation too.
     if (latest.current.generation !== state.disclosed.context.generation) {
       handOverSends(sends.current);
     }
@@ -683,7 +673,7 @@ const editing = (
 ) => {
   const view = operationView(state);
   // Entering goes on while access is checked. What needs the facts asks painted(), which no other
-  // account, credential or masked page satisfies.
+  // account, session or masked page satisfies.
   const settled =
     ownerChanged ||
     view.busy ||
@@ -871,7 +861,6 @@ const awaitsControl = ({ draft }: OperationState) =>
   draft.released !== null && !draft.withdrawn && entryReadOf(draft.binding) !== null;
 const hasCurrentDisclosure = (state: OperationState, options: Options, epoch: number): boolean =>
   sameOwnerScope(state.disclosed.context.owner, ownerScope(options.recoveryScope, epoch)) &&
-  state.disclosed.context.credential === options.credential &&
   state.disclosed.context.epoch === epoch &&
   state.draft.target === targetKey(options) &&
   (caseOf(options) === null || options.observedCase !== null) &&
@@ -926,8 +915,7 @@ const useCreationGrant = (
         ownerScope(options.recoveryScope, options.contextEpoch ?? 0),
       ) ||
       state.disclosed.context.target !== targetKey(options) ||
-      state.disclosed.context.epoch !== options.contextEpoch ||
-      state.disclosed.context.credential !== options.credential
+      state.disclosed.context.epoch !== options.contextEpoch
     ) {
       return;
     }
@@ -956,15 +944,12 @@ const operationOwnership = (state: OperationState, options: Options, contextEpoc
   const observedOwner = ownerScope(options.recoveryScope, contextEpoch);
   const original = state.delivery.owner;
   const sessionMatches = original !== null && original.sessionEpoch === contextEpoch;
-  const scopeVerified =
+  const ownerVerified =
     sessionMatches && observedOwner !== null && sameOwnerScope(original, observedOwner);
-  const ownerVerified = scopeVerified && state.delivery.credential === options.credential;
   const ownerChanged =
     original !== null &&
-    (state.delivery.credential !== options.credential ||
-      !sessionMatches ||
-      (observedOwner !== null && !sameOwnerScope(original, observedOwner)));
-  return { ownerVerified, scopeVerified, ownerChanged };
+    (!sessionMatches || (observedOwner !== null && !sameOwnerScope(original, observedOwner)));
+  return { ownerVerified, ownerChanged };
 };
 const resolveOperationOptions = (
   supplied: Options,
@@ -1437,10 +1422,9 @@ export const useOperation = (supplied: Options) => {
       type: "CONTEXT",
       owner: ownerScope(options.recoveryScope, contextEpoch),
       epoch: contextEpoch,
-      credential: options.credential,
       target,
     });
-  }, [options.credential, target, contextEpoch, options.recoveryScope]);
+  }, [target, contextEpoch, options.recoveryScope]);
   useLayoutEffect(() => {
     if (ownerChanged) {
       dispatch({

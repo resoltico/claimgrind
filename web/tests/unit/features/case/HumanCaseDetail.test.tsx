@@ -135,8 +135,8 @@ const reply = (value: unknown) => ({
   },
 });
 afterEach(() => vi.unstubAllGlobals());
-const caseView = (credential: string) => (
-  <TestSession credential={credential}>
+const caseView = (credential: string, epoch = 0) => (
+  <TestSession credential={credential} epoch={epoch}>
     <CaseDetail
       target={{
         kind: "ID",
@@ -253,7 +253,7 @@ it("masks retained case content synchronously when the authenticated session cha
   vi.stubGlobal("fetch", fetch);
   const view = render(caseView("owner-a"));
   await screen.findByText("Core registration facts Ψ");
-  view.rerender(caseView("owner-b"));
+  view.rerender(caseView("owner-b", 1));
   expect(screen.queryByText("Core registration facts Ψ")).not.toBeInTheDocument();
   expect(screen.queryByText("Core payment caption Φ")).not.toBeInTheDocument();
   await waitFor(() => {

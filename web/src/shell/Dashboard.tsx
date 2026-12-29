@@ -532,7 +532,6 @@ const WorkspaceRoute = ({
   </SettingsWorkspace>
 );
 type WorkspaceOwner = OwnerScope & {
-  credential: string;
   /** Counts the people this window has worked for. Each starts with an empty workspace. */
   workspace: number;
 };
@@ -561,17 +560,13 @@ const useVerifiedWorkspaceOwner = (requester: ActiveRequester | null) => {
   if (
     requester !== null &&
     session.kind === "authenticated" &&
-    (owner === null ||
-      anotherPerson ||
-      owner.sessionEpoch !== session.epoch ||
-      owner.credential !== session.token)
+    (owner === null || anotherPerson || owner.sessionEpoch !== session.epoch)
   ) {
     setOwner({
       serviceOrigin: location.origin,
       actorId: requester.subject.actorId,
       installationId: requester.subject.installationId,
       sessionEpoch: session.epoch,
-      credential: session.token,
       workspace: owner === null ? 0 : owner.workspace + Number(anotherPerson),
     });
   }
@@ -617,12 +612,7 @@ const matchingLockOwner = (
   session: SessionState,
   requester: RequesterDocument | null,
 ): WorkspaceOwner | null => {
-  if (
-    owner === null ||
-    session.kind !== "authenticated" ||
-    owner.sessionEpoch !== session.epoch ||
-    owner.credential !== session.token
-  ) {
+  if (owner === null || session.kind !== "authenticated" || owner.sessionEpoch !== session.epoch) {
     return null;
   }
   if (requester === null) {

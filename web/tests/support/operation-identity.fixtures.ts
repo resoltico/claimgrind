@@ -28,7 +28,6 @@ export const initial = (): OperationState => {
     generation: 0,
     owner,
     epoch: 0,
-    credential: "token",
     target: "CASE:CC-3PBY-1JRP-Z70W-2VXH-71",
   };
   return {
@@ -78,7 +77,6 @@ export const initial = (): OperationState => {
     delivery: {
       notice: null,
       owner,
-      credential: "token",
       phase: {
         kind: "EDITING",
         exposed: null,

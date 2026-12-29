@@ -78,8 +78,8 @@ const response = () =>
     representation: "HUMAN",
     outcome: { kind: "SUCCEEDED", document: readable },
   });
-const detail = (credential: string) => (
-  <TestSession credential={credential}>
+const detail = (credential: string, epoch = 0) => (
+  <TestSession credential={credential} epoch={epoch}>
     <CaseDetail
       target={{ kind: "ID", caseId: readable.subject.caseId }}
       reloadSignal={0}
@@ -114,7 +114,7 @@ it("masks the prior session work draft and waits for a fresh read before offerin
   const field = screen.getByRole("textbox", { name: "Handling summary" });
   await user.type(field, "private work draft{Enter}ثانٍ");
   expect(field).toHaveValue("private work draft\nثانٍ");
-  view.rerender(detail("after"));
+  view.rerender(detail("after", 1));
   await waitFor(() => {
     expect(screen.queryByRole("textbox", { name: "Handling summary" })).toBeNull();
   });

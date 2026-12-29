@@ -10,19 +10,20 @@ import { current, preparedFor } from "./operation-form.fixtures";
 import { closeReview, openReview } from "./operation-documents.fixtures";
 export const hook = () =>
   renderHook(
-    ({ credential, target }) =>
+    ({ epoch, target }) =>
       useOperation({
         ...recoveryOptions,
         subject: "CASE",
         kind: "case.close",
         current: target,
         observedCase: target,
-        credential,
+        credential: "token",
+        contextEpoch: epoch,
         onLockChange: vi.fn(),
       }),
     {
       initialProps: {
-        credential: "token",
+        epoch: 0,
         target: current,
       },
     },

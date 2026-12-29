@@ -24,16 +24,19 @@ const noLogout = () => Promise.resolve();
 export const TestSession = ({
   children,
   credential = "csrf",
+  epoch = 0,
   logout = noLogout,
 }: {
   children: ReactNode;
   credential?: string;
+  /** Tells one session from the next. A credential alone may change within a session. */
+  epoch?: number;
   logout?: () => Promise<void>;
 }) => (
   <JournalContext value={testJournal}>
     <SessionContext
       value={{
-        state: { kind: "authenticated", token: credential, epoch: 0 },
+        state: { kind: "authenticated", token: credential, epoch },
         logout,
         refreshAfterTermination: vi.fn(),
         refresh: () => Promise.resolve(),
@@ -48,7 +51,6 @@ export const testWorkspaceIdentity = {
   serviceOrigin: location.origin,
   actorId: requester.subject.actorId,
   installationId: requester.subject.installationId,
-  credential: testSession.token,
   sessionEpoch: testSession.epoch,
 };
 const TestFeedback = ({ children }: { children: ReactNode }) => {

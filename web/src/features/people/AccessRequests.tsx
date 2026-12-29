@@ -381,6 +381,6 @@ const AvailableRequests = ({
 export const AccessRequests = ({ available, ...props }: Props) => {
   const { state } = useSessionContext();
   return available && state.kind === "authenticated" ? (
-    <AvailableRequests key={`${state.epoch}:${state.token}`} {...props} />
+    <AvailableRequests key={state.epoch} {...props} />
   ) : null;
 };

@@ -105,9 +105,8 @@ it.each([
   { ...testWorkspaceIdentity, actorId: "another-actor" },
   { ...testWorkspaceIdentity, installationId: "another-installation" },
   { ...testWorkspaceIdentity, sessionEpoch: 1 },
-  { ...testWorkspaceIdentity, credential: "replacement-credential" },
 ])("never revives inline text after an actual owner component is replaced: %j", (replacement) => {
-  const body = (owner: OwnerScope & { credential: string }) => (
+  const body = (owner: OwnerScope) => (
     <InlineNoteDraftProvider owner={owner}>
       <Probe />
     </InlineNoteDraftProvider>

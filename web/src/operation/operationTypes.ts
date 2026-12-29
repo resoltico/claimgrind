@@ -26,6 +26,7 @@ export type EffectIdentity = {
   owner: OwnerScope;
   contextGeneration: number;
   id: string;
+  /** What the request is sent with. The owner tells whose it is. */
   credential: string;
   target: string;
 };
@@ -129,7 +130,6 @@ type OperationContext = Readonly<{
   generation: number;
   owner: OwnerScope | null;
   epoch: number;
-  credential: string;
   target: string;
 }>;
 export type OperationDraft = {
@@ -155,7 +155,6 @@ export type OperationDraft = {
 };
 export type OperationDelivery = {
   owner: OwnerScope | null;
-  credential: string;
   phase: OperationPhase;
   notice: Extract<OutcomeNotice, { kind: "local" | "pending" | "accepted" }> | null;
 };
@@ -308,7 +307,6 @@ export type DirectAction =
       type: "CONTEXT";
       owner: OwnerScope | null;
       epoch: number;
-      credential: string;
       target: string;
     }
   | {
