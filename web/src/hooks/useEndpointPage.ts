@@ -401,7 +401,7 @@ const endpointPage = async <K extends EndpointId>(
   const release = source.subscribe(key, () => undefined);
   signal.addEventListener("abort", release, { once: true });
   try {
-    const raw = await source.fetch(
+    const { result: raw, sent } = await source.fetch(
       key,
       (owned) =>
         requestEndpoint(
@@ -423,7 +423,7 @@ const endpointPage = async <K extends EndpointId>(
     if (!signal.aborted) {
       source.onResult?.(result);
     }
-    return result;
+    return { result, sent };
   } finally {
     signal.removeEventListener("abort", release);
     release();

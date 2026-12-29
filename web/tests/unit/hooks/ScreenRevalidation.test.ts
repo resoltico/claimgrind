@@ -18,6 +18,6 @@ it("masks the old display and discards a reply held across reauthorization", asy
   expect(cache.snapshot(key).previous).toBeNull();
   cache.changeDisplay(true);
   request.resolve(oldReply);
-  expect(await cached).not.toEqual(oldReply);
+  expect((await cached).result).not.toEqual(oldReply);
   expect(cache.snapshot(key).result).toBeNull();
 });

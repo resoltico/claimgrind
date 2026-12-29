@@ -308,6 +308,30 @@ it.each(["maskDisplay", "invalidate"] as const)(
   },
 );
 
+it("renews two views of the same page with one request", async () => {
+  const pages = threePages();
+  const cursors = serve(pages);
+  render(
+    <>
+      <Harness actorId={caseA} />
+      <Harness actorId={caseA} />
+    </>,
+  );
+  await waitFor(() => {
+    expect(screen.getAllByText("one")).toHaveLength(2);
+  });
+  cursors.length = 0;
+  pages[""] = () => reply("renewed");
+  act(() => {
+    current!.refresh();
+  });
+  await waitFor(() => {
+    expect(screen.getAllByText("renewed")).toHaveLength(2);
+  });
+  expect(cursors).toEqual([""]);
+  expect(screen.queryByText("failed")).toBeNull();
+});
+
 it("keeps the place when a mask takes the view away, but not when the person leaves it", async () => {
   const cursors = serve(threePages());
   const Leaving = ({ shown }: { shown: boolean }) => {

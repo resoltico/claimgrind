@@ -19,6 +19,7 @@ import {
   privateDisplayLifetimeMs,
   readClocks,
   refreshDue,
+  type Answered,
   type ClockReading,
   type PrivateView,
   type RefreshResult,
@@ -33,15 +34,20 @@ export const isReadBusy = (result: ApiResult<EndpointOutcome>): boolean =>
   result.kind === "hostFailure" && result.failure.code === "RATE_LIMITED";
 
 export const noAnswer: CacheSnapshot = { result: null, previous: null, loading: true, version: 0 };
+/** A request under way. */
+type Pending = Readonly<{
+  answer: Promise<ApiResult<EndpointOutcome>>;
+  sent: ClockReading;
+  /** Its place among all requests of the cache. */
+  order: number;
+}>;
 type Entry = {
   snapshot: CacheSnapshot;
   /** When the request behind the shown answer was sent. */
   sent: ClockReading | null;
   listeners: Set<() => void>;
   controller: AbortController | null;
-  pending: Promise<ApiResult<EndpointOutcome>> | null;
-  /** The place of the newest request among all requests of the cache. */
-  order: number;
+  pending: Pending | null;
   request: ((signal: AbortSignal) => Promise<ApiResult<EndpointOutcome>>) | null;
   /** Names what is read, across the generations of a page. */
   read: string;
@@ -620,7 +626,6 @@ export class EndpointCache {
         listeners: new Set(),
         controller: null,
         pending: null,
-        order: 0,
         request: null,
         read: key,
       };
@@ -650,36 +655,59 @@ export class EndpointCache {
     });
     this.viewsChanged();
   }
+  /**
+   * Reads what a view does not have yet, or `renews` a list's page. Requests for the same share an
+   * answer, but a refresh joins only one that is not too early for it.
+   */
   fetch = (
     key: string,
     request: (signal: AbortSignal) => Promise<ApiResult<EndpointOutcome>>,
-    retry = false,
+    renews = false,
     read = key,
-  ): Promise<ApiResult<EndpointOutcome>> => {
+  ): Promise<Answered> => {
     const entry = this.entry(key);
     entry.read = read;
     if (!this.admitsDisplay(this.displayGeneration)) {
-      return Promise.resolve(incomplete());
+      return Promise.resolve({ result: incomplete(), sent: readClocks() });
     }
-    if (entry.pending !== null && !retry) {
-      return entry.pending;
+    const underWay = renews ? this.recentRequest(entry) : entry.pending;
+    if (underWay !== null) {
+      if (!entry.snapshot.loading) {
+        this.startLoading(entry);
+      }
+      return this.answerTo(underWay);
     }
-    const waiting = retry ? null : this.busyReply();
+    const waiting = renews ? null : this.busyReply();
     if (waiting !== null) {
       entry.sent = neverSent;
       this.publish(entry, { result: waiting, previous: null, loading: false });
-      return Promise.resolve(waiting);
+      return Promise.resolve({ result: waiting, sent: readClocks() });
     }
-    this.publish(entry, { result: null, previous: entry.snapshot.previous, loading: true });
-    return this.send(entry, request, () => true);
+    this.startLoading(entry);
+    return this.answerTo(this.send(entry, request));
   };
+  private startLoading(entry: Entry): void {
+    this.publish(entry, { result: null, previous: entry.snapshot.previous, loading: true });
+  }
+  /** One already under way, as after an invalidation, serves a refresh unless it was sent too early. */
+  private recentRequest({ pending }: Entry): Pending | null {
+    return pending !== null && pending.order > this.tooEarly ? pending : null;
+  }
+  /** Whoever waits for a request whose place a newer one took gets the answer to that one. */
+  private async answerTo(request: Pending): Promise<Answered> {
+    const result = await request.answer;
+    const next = result === superseded ? this.replacements.get(request) : undefined;
+    return next === undefined ? { result, sent: request.sent } : this.answerTo(next);
+  }
+  /** The newer request that took the place of one under way. */
+  private readonly replacements = new WeakMap<Pending, Pending>();
   /** The shown answer stays until a fresh one arrives, and stands if the server fails. */
   refresh = async (
     key: string,
     request: (signal: AbortSignal) => Promise<ApiResult<EndpointOutcome>>,
   ): Promise<RefreshResult> => {
     const entry = this.entry(key);
-    const { result: answered, previous, loading } = entry.snapshot;
+    const { result: answered, previous } = entry.snapshot;
     const shown = answered === null ? previous : previousOutcome(answered);
     const judge = (result: ApiResult<EndpointOutcome>): RefreshResult => {
       const judged = refreshResult(result);
@@ -689,29 +717,25 @@ export class EndpointCache {
       }
       return judged;
     };
-    // One already under way, as after an invalidation, serves unless it was sent too early. The one
-    // that takes its place must then end the loading, whatever its answer.
-    const underWay = entry.order > this.tooEarly ? entry.pending : null;
-    const result = await (underWay ??
-      this.send(
-        entry,
-        request,
-        (reply) => loading || shown === null || judge(reply).kind === "RENEWED",
-      ));
+    const { answer } =
+      this.recentRequest(entry) ??
+      this.send(entry, request, (reply) => shown === null || judge(reply).kind === "RENEWED");
+    const result = await answer;
     return result === superseded ? { kind: "SUPERSEDED" } : judge(result);
   };
+  /** While the entry loads, every answer ends that. Otherwise `replaces` decides about it. */
   private send(
     entry: Entry,
     request: (signal: AbortSignal) => Promise<ApiResult<EndpointOutcome>>,
-    admits: (result: ApiResult<EndpointOutcome>) => boolean,
-  ): Promise<ApiResult<EndpointOutcome>> {
+    replaces: (result: ApiResult<EndpointOutcome>) => boolean = () => true,
+  ): Pending {
     const generation = this.displayGeneration;
     entry.request = request;
     entry.controller?.abort();
     const controller = new AbortController();
     entry.controller = controller;
     this.requests += 1;
-    entry.order = this.requests;
+    const order = this.requests;
     const sent = readClocks();
     const receive = (result: ApiResult<EndpointOutcome>): ApiResult<EndpointOutcome> => {
       if (entry.controller !== controller || controller.signal.aborted) {
@@ -727,7 +751,7 @@ export class EndpointCache {
       }
       const display = released ? this.displayGeneration : generation;
       const admitted = this.admitsAnswer({ sent, display }) ? result : incomplete();
-      if (released || admits(admitted)) {
+      if (released || entry.snapshot.loading || replaces(admitted)) {
         entry.sent = sent;
         this.publish(entry, {
           result: admitted,
@@ -738,10 +762,14 @@ export class EndpointCache {
       return admitted;
     };
     const releases = this.press.releases();
-    const pending = request(controller.signal).then(
+    const answer = request(controller.signal).then(
       (result) =>
         this.pressBefore(result, releases)?.then(() => receive(result)) ?? receive(result),
     );
+    const pending = { answer, sent, order };
+    if (entry.pending !== null) {
+      this.replacements.set(entry.pending, pending);
+    }
     entry.pending = pending;
     return pending;
   }
@@ -769,10 +797,15 @@ export class EndpointCache {
       ? null
       : { sent: entry.sent, facts: previous !== null };
   };
+  /**
+   * Always sends: someone who asks again may do so because something changed, which a request under
+   * way need not show.
+   */
   retry = (key: string): void => {
-    const request = this.entries.get(key)?.request;
-    if (request) {
-      void this.fetch(key, request, true);
+    const entry = this.entries.get(key);
+    if (entry?.request && this.admitsDisplay(this.displayGeneration)) {
+      this.startLoading(entry);
+      this.send(entry, entry.request);
     }
   };
   invalidate = (): void => {

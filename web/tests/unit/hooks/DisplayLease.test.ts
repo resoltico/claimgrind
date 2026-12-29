@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiResult, EndpointOutcome } from "../../../src/protocol/types";
 import { localNotice } from "../../../src/protocol/notices";
-import { EndpointCache } from "../../../src/hooks/endpointCache";
+import { EndpointCache, refreshResult } from "../../../src/hooks/endpointCache";
 import {
   displayRefreshMs,
   privateDisplayLifetimeMs,
@@ -410,7 +410,7 @@ describe("a busy server", () => {
     pass(privateDisplayLifetimeMs - displayRefreshMs);
     expect(shown()).toBe(false);
     cache.changeDisplay(true);
-    expect(await cache.fetch("case", request)).toEqual(busy(20_000));
+    expect((await cache.fetch("case", request)).result).toEqual(busy(20_000));
     pass(16_999);
     cache.refreshWhenDue();
     await settle();
@@ -579,6 +579,90 @@ it("neither stops nor waits after a refresh that a retry replaced", async () => 
   expect(other.request).toHaveBeenCalledTimes(2);
   await cache.refreshOnReturn();
   expect(other.request).toHaveBeenCalledTimes(3);
+});
+
+describe("two views that renew the same answer", () => {
+  it("share one request, which renews both", async () => {
+    const cache = new EndpointCache();
+    const held = Promise.withResolvers<Reply>();
+    const { request } = await show(cache, "list", [answered(), held.promise]);
+    const reads = [cache.fetch("list", request, true), cache.fetch("list", request, true)];
+    expect(request).toHaveBeenCalledTimes(2);
+    held.resolve(answered());
+    for (const { result } of await Promise.all(reads)) {
+      expect(refreshResult(result)).toEqual({ kind: "RENEWED" });
+    }
+  });
+
+  it("share its age as well, however late the second one asks", async () => {
+    const cache = new EndpointCache();
+    const held = Promise.withResolvers<Reply>();
+    const { request } = await show(cache, "list", [answered(), held.promise]);
+    const first = cache.fetch("list", request, true);
+    const asked = { monotonic, wall };
+    pass(6_000);
+    const second = cache.fetch("list", request, true);
+    held.resolve(answered());
+    expect((await first).sent).toEqual(asked);
+    expect((await second).sent).toEqual(asked);
+  });
+
+  it.each([
+    ["no answer", unreachable],
+    ["a good answer", answered()],
+  ])("leave nothing loading if one joined the other's refresh and got %s", async (_name, reply) => {
+    const cache = new EndpointCache();
+    const held = Promise.withResolvers<Reply>();
+    const { request } = await show(cache, "list", [answered(), held.promise]);
+    const refresh = cache.refresh("list", request);
+    const joined = cache.fetch("list", request, true);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(cache.snapshot("list").loading).toBe(true);
+    held.resolve(reply);
+    expect((await joined).result).toEqual(reply);
+    await refresh;
+    expect(cache.snapshot("list")).toMatchObject({ result: reply, loading: false });
+  });
+
+  it("ask again if the request under way is older than what they are asked for", async () => {
+    const cache = new EndpointCache();
+    const early = Promise.withResolvers<Reply>();
+    const renamed = { ...activeRequester, displayName: "Newer" };
+    const newer = answered(renamed);
+    const request = vi.fn(() => Promise.resolve<Reply>(newer));
+    cache.subscribe("list", () => undefined);
+    const opened = cache.fetch("list", () => early.promise);
+    const refresh = vi.fn(async (): Promise<RefreshResult> => {
+      const { result } = await cache.fetch("list", request, true);
+      return refreshResult(result);
+    });
+    const sent = { monotonic, wall };
+    cache.registerView({
+      key: Symbol("page"),
+      leads: false,
+      answer: () => ({ sent, facts: true }),
+      refresh,
+    });
+    expect(await cache.revalidate()).toEqual({ kind: "RENEWED" });
+    expect(request).toHaveBeenCalledTimes(1);
+    early.resolve(answered());
+    // Whoever waited for the replaced request gets the answer that took its place.
+    expect((await opened).result).toEqual(newer);
+  });
+});
+
+it("sends what a person tries again, after a failure and during another request", async () => {
+  const cache = new EndpointCache();
+  const held = Promise.withResolvers<Reply>();
+  const { request } = await show(cache, "case", [unreachable, held.promise]);
+  cache.retry("case");
+  expect(request).toHaveBeenCalledTimes(2);
+  cache.retry("case");
+  expect(request).toHaveBeenCalledTimes(3);
+  await settle();
+  held.resolve(unreachable);
+  await settle();
+  expect(cache.snapshot("case")).toMatchObject({ result: answered(), loading: false });
 });
 
 describe("an answer that arrives while someone presses on the page", () => {
