@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
 ### Action required
 
 - Set up a fresh installation: 0.5.0 refuses a 0.4.0 register and imports nothing. Save what you need with 0.4.0 first ([details](docs/operating.md#install-a-fresh-register)).
@@ -36,6 +38,7 @@
 - Looking up a change that is still being recorded shows and announces a status instead of an error alert.
 - Web tells you before your session ends for inactivity, with a button to stay, or at the 8-hour limit ([details](docs/web-ui.md#when-a-session-ends)).
 - After a session ends, Web hides the text you typed until you sign in again with the same account ([details](docs/web-ui.md#when-a-session-ends)).
+- Not yet tried by hand: passkeys on real devices, Safari, iPhone and screen readers; automated tests cover Chromium, Firefox and WebKit builds with virtual passkeys.
 - Over HTTP/1.1, send `Expect: 100-continue` with a large upload; a client still sending when it is refused can lose the reason ([details](docs/integrating.md#http-admission)).
 
 ### Fixed
