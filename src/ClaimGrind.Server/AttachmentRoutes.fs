@@ -16,19 +16,8 @@ open ClaimGrind.Wire
 
 module internal AttachmentRoutes =
     let private failure value =
-        let classification, fault =
-            match value with
-            | AttachmentTransferFailure.Rejected _ -> ReplyKind.Rejected, None
-            | AttachmentTransferFailure.Failed fault -> ReplyKind.Failed, Some fault
-
         {
-            RouteReply.Response =
-                RouteBody.Json
-                    {
-                        Class = classification
-                        Fault = fault
-                        Wire = AttachmentTransport.failure.Write value
-                    }
+            RouteReply.Response = RouteBody.Json(AttachmentTransport.failureReply value)
         }
 
     let private uploadReply selection (released: Released<ExecuteReply>) =

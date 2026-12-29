@@ -182,15 +182,8 @@ let private refusedListing () =
     |> Codec.encode Api.caseAttachments.Output
     |> CliTransportFixture.response 200
 
-let private refusedStatus write failure =
-    let status =
-        [ 200; 401; 403; 409; 422 ]
-        |> List.find (fun status ->
-            Codec.encode write failure
-            |> StrictJson.read Limits.MaximumResponseBytes
-            |> Result.exists (ApplicationReplyHttp.matchesStatus status))
-
-    CliTransportFixture.response status (Codec.encode write failure)
+let private refusedTransfer write failure =
+    CliTransportFixture.response 200 (Codec.encode write failure)
 
 let private paths =
     [
@@ -207,7 +200,7 @@ let private paths =
             if refused then
                 HumanReplies.transferRejection refusal
                 |> ExportFailure.Rejected
-                |> refusedStatus ExportTransport.failure
+                |> refusedTransfer ExportTransport.failure
             else
                 csvPage ()),
         (fun processor ->
@@ -253,7 +246,7 @@ let private paths =
                 let response =
                     HumanReplies.transferRejection refusal
                     |> AttachmentTransferFailure.Rejected
-                    |> refusedStatus AttachmentTransport.failure
+                    |> refusedTransfer AttachmentTransport.failure
 
                 response.Headers.Add("ClaimGrind-Installation", installation.ToString("D"))
                 response

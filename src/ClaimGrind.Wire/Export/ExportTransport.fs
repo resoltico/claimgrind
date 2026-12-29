@@ -131,6 +131,25 @@ module ExportTransport =
     let failure =
         record id |> field "outcome" id outcome |> build |> named "ExportFailureReply"
 
+    let failureReply value =
+        {
+            ClassifiedReply.Wire = failure.Write value
+            Class =
+                match value with
+                | ExportFailure.Rejected _ -> ReplyKind.Rejected
+                | ExportFailure.Failed _
+                | ExportFailure.LimitExceeded _
+                | ExportFailure.ProcessingTimeout _
+                | ExportFailure.InvalidContinuation _ -> ReplyKind.Failed
+            Fault =
+                match value with
+                | ExportFailure.Failed fault -> Some fault
+                | ExportFailure.Rejected _
+                | ExportFailure.LimitExceeded _
+                | ExportFailure.ProcessingTimeout _
+                | ExportFailure.InvalidContinuation _ -> None
+        }
+
     let filenamesByQuery =
         Map.ofList
             [

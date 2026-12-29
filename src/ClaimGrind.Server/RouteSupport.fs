@@ -200,7 +200,7 @@ module internal RouteSupport =
 
     let reply (reply: ClassifiedReply) context =
         RequestLog.classifiedReply reply context
-        WebWire.reply reply.Wire
+        WebWire.reply reply
 
     let classifyRouteReply (result: RouteReply) context =
         match result.Response with
@@ -211,7 +211,7 @@ module internal RouteSupport =
 
     let renderActorReply (result: RouteReply) =
         match result.Response with
-        | RouteBody.Json value -> WebWire.reply value.Wire
+        | RouteBody.Json value -> WebWire.reply value
         | RouteBody.Csv(body, filename, installation) ->
             WebWire.csv body.Value filename installation
         | RouteBody.Attachment(transfer, content, installation) ->

@@ -35,14 +35,18 @@ module internal ExportBinaryCall =
                 let! bytes = response.Content.ReadAsByteArrayAsync token
 
                 match StrictJson.read Limits.MaximumResponseBytes bytes with
-                | Ok value when ApplicationReplyHttp.matchesStatus (int response.StatusCode) value ->
-                    return
-                        match ExportTransport.failure.Read "$" value with
-                        | Ok failure -> Error(ExportDownloadFailure.Export failure)
-                        | Error _ -> invalid
-                | Ok _ ->
-                    let! reply = RemoteServiceCall.readResponse frame response token
-                    return Error(ExportDownloadFailure.Service reply)
+                | Ok value ->
+                    match ExportTransport.failure.Read "$" value with
+                    | Ok failure when
+                        ApplicationReplyHttp.ofReply (ExportTransport.failureReply failure) =
+                            int response.StatusCode
+                        ->
+                        return Error(ExportDownloadFailure.Export failure)
+                    | _ ->
+                        return
+                            RemoteServiceCall.readHostFailure frame response value
+                            |> ExportDownloadFailure.Service
+                            |> Error
                 | Error _ -> return invalid
             else
                 let next = RemoteServiceCall.singleton ExportTransport.nextHeader response.Headers

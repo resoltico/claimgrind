@@ -19,31 +19,9 @@ open ClaimGrind.Server.Composition
 module internal ExportRoutes =
     let processingBudget = TimeSpan.FromSeconds 15.
 
-    let private failure context value =
-        RequestLog.reply
-            (match value with
-             | ExportFailure.Rejected _ -> ClaimGrind.Application.Contracts.ReplyKind.Rejected
-             | _ -> ClaimGrind.Application.Contracts.ReplyKind.Failed)
-            context
-
-        ExportTransport.failure.Write value |> WebWire.reply
-
     let private failureReply value =
         {
-            RouteReply.Response =
-                RouteBody.Json
-                    {
-                        Class =
-                            (match value with
-                             | ExportFailure.Rejected _ ->
-                                 ClaimGrind.Application.Contracts.ReplyKind.Rejected
-                             | _ -> ClaimGrind.Application.Contracts.ReplyKind.Failed)
-                        Fault =
-                            (match value with
-                             | ExportFailure.Failed fault -> Some fault
-                             | _ -> None)
-                        Wire = ExportTransport.failure.Write value
-                    }
+            RouteReply.Response = RouteBody.Json(ExportTransport.failureReply value)
         }
 
     let private selection (context: HttpContext) =

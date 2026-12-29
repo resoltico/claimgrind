@@ -72,33 +72,25 @@ module CliReply =
         else
             DeliveryState.Delivered
 
-    let result invocation reply =
-        ServiceReply.read (Frames.endpoint invocation) reply
+    let ofReply invocation (reply: ServiceReply) =
+        let representationMatches =
+            not (Api.requiresRepresentation (Frames.endpoint invocation))
+            || JsonValue.tryMember "representation" reply.Wire =
+                Some(JsonValue.String(Representation.token (Frames.representation invocation)))
+
+        if
+            representationMatches
+            && EndpointValues.echoesOperationId (Frames.operationId invocation) reply.Typed
+        then
+            let delivery = ChangeConsequence.reply reply.Class |> fst |> replied
+            Ok(frame invocation delivery (FrameResult.Reply reply) |> encoded)
+        else
+            Error CliFailure.InvalidResponse
+
+    let result invocation wire =
+        ServiceReply.read (Frames.endpoint invocation) wire
         |> Result.mapError (fun _ -> CliFailure.InvalidResponse)
-        |> Result.bind (fun typed ->
-            let representationMatches =
-                if not (Api.requiresRepresentation (Frames.endpoint invocation)) then
-                    true
-                else
-                    JsonValue.tryMember "representation" reply =
-                        Some(
-                            JsonValue.String(
-                                Representation.token (Frames.representation invocation)
-                            )
-                        )
-
-            if not representationMatches then
-                Error CliFailure.InvalidResponse
-            elif
-                not (EndpointValues.echoesOperationId (Frames.operationId invocation) typed.Typed)
-            then
-                Error CliFailure.InvalidResponse
-            else
-                Ok typed)
-        |> Result.map (fun typed ->
-            let delivery = ChangeConsequence.reply typed.Class |> fst |> replied
-
-            frame invocation delivery (FrameResult.Reply typed) |> encoded)
+        |> Result.bind (ofReply invocation)
 
     let serviceFailure invocation (failure: HostFailure) =
         let delivery = ChangeConsequence.hostFailure failure.Phase |> replied

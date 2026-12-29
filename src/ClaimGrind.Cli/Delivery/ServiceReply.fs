@@ -16,6 +16,7 @@ type ServiceReply =
     }
 
     member this.Class = this.Typed.Class
+    member this.Status = ApplicationReplyHttp.status this.Typed.Class this.Typed.Fault
     member this.Endpoint = this.Route.Id
 
 module ReplyExitCode =

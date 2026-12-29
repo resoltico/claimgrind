@@ -183,13 +183,13 @@ module internal WebWire =
     let result status bytes =
         EncodedJsonResult(bytes, status) :> IResult
 
-    let reply value =
-        let bytes = WireWriter.bytes value
+    let reply (reply: ClassifiedReply) =
+        let bytes = WireWriter.bytes reply.Wire
 
         if bytes.Length > Limits.MaximumResponseBytes then
             invalidOp "The encoded response exceeds the response limit."
 
-        result (ApplicationReplyHttp.statusFor value) bytes
+        result (ApplicationReplyHttp.ofReply reply) bytes
 
     let hostFailure reason problem =
         { HostFailureCodecs.ofReason reason with

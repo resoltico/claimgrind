@@ -70,6 +70,7 @@
     <Compile Include="Api/Endpoints.fs" />
     <Compile Include="Codecs/HostFailures.fs" />
     <Compile Include="Codecs/HostFailureCodecs.fs" />
+    <Compile Include="Codecs/ApplicationReplyHttp.fs" />
     <Compile Include="Export/ExportTransport.fs" />
     <Compile Include="Api/AttachmentTransport.fs" />
     <Compile Include="Api/OpenApi.fs" />

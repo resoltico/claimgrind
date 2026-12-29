@@ -45,6 +45,7 @@
     <Compile Include="Contract/IdentifierInputCodecTests.fs" />
     <Compile Include="Contract/CaseSnapshotCodecTests.fs" />
     <Compile Include="Contract/WireResponseTests.fs" />
+    <Compile Include="Contract/ReplyStatusTests.fs" />
     <Compile Include="Contract/WireBoundaryProperties.fs" />
     <Compile Include="Application/ReadFixtures.fs" />
     <Compile Include="Support/FoldRecords.fs" />
