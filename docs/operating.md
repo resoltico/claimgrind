@@ -2037,8 +2037,9 @@ resume maintenance or read the seal key, sessions or browser flows.
   behind the anchor, as by a volume or snapshot restore outside
   [Backups and restore](#backups-and-restore), is reported as `LEDGER_ANCHOR`, whatever WAL was
   written since. Each disclosure and digest acknowledgement also anchors the committed head, so a
-  rollback is detected if it loses any write the witness acknowledged in either way. While the
-  finding holds, the register serves no case, and each start finds it again from the witness.
+  rollback is detected if it loses any write the witness acknowledged in either way. The pause stops
+  changes. A register that is really behind also serves no case, because the witness refuses its
+  acknowledgements, and each start finds it again from the witness.
   It also confirms that the disclosure trail still holds the newest position the witness anchored
   in its current trail generation, with the hash the witness recorded; a trail rolled back behind
   it, or cut past it, is reported as `DISCLOSURE_ANCHOR` before the writer is ready. Only retention
@@ -2057,7 +2058,10 @@ resume maintenance or read the seal key, sessions or browser flows.
 - Every digest is authorized only for an address that equals the recipient's accepted history.
 
 Each run writes one event to standard error: `auditPassed`, `auditUnavailable` with the check and
-error type, `auditScheduleUnverified`, `auditScheduleBeyondLedger`, or `auditDiverged` with the check, the finding and the maintenance generation. A
+error type, `auditScheduleUnverified`, `auditScheduleBeyondLedger`, or `auditDiverged` with the check, the finding and the maintenance generation. For
+`LEDGER_ANCHOR` found by the authority check, `breach` names the condition: `ENTRY_MISSING` or
+`ENTRY_DIFFERS` (the register does not hold the anchored entry), `PRIMARY_BEHIND` (the primary has
+flushed less than it acknowledged), `OTHER_LEDGER_KEY` or `NOT_ENROLLED`. A
 divergence is recorded permanently in `claimgrind.divergences` and pauses register writes in the
 same transaction, as [register-write maintenance](#register-write-maintenance) describes; further
 detections keep the same pause. Alert on `auditDiverged`, `auditUnavailable` and both `auditSchedule*` events. To recover,

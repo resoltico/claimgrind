@@ -32,7 +32,7 @@ let private mainHead (witnessed: WitnessedDatabase) =
 let private witnessAnchor (witnessed: WitnessedDatabase) =
     scalar<int64>
         witnessed.WitnessAdmin
-        "SELECT ledger_sequence FROM claimgrind_witness.anchor($1,NULL)"
+        "SELECT ledger_sequence FROM claimgrind_witness.anchor($1)"
         [| box witnessed.Register.Installation.InstallationId |]
 
 let private anchorOf (witnessed: WitnessedDatabase) =

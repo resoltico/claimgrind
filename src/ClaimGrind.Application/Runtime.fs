@@ -233,6 +233,8 @@ type private AuditorResource(source: NpgsqlDataSource, runtime: RuntimeResource)
                                     token
 
                             match people, runtime.Witness with
+                            | Error found, _ -> return Error(found, None)
+                            | Ok(), None -> return Ok()
                             | Ok(), Some(witness, admitted) ->
                                 return!
                                     ContinuousVerification.anchor
@@ -244,7 +246,6 @@ type private AuditorResource(source: NpgsqlDataSource, runtime: RuntimeResource)
                                         admitted
                                         observedAt
                                         token
-                            | _ -> return people
                         }
                     | AuditCheck.Full ->
                         task {
@@ -277,16 +278,16 @@ type private AuditorResource(source: NpgsqlDataSource, runtime: RuntimeResource)
                                     |> SecurityEvents.reportAnchorCorrections
 
                                     Ok()
-                                | VerificationResult.Diverged found -> Error found
+                                | VerificationResult.Diverged found -> Error(found, None)
                         }
 
                 let! outcome =
                     match result with
                     | Ok() -> Task.FromResult AuditOutcome.Passed
-                    | Error found ->
+                    | Error(found, breach) ->
                         task {
                             let! generation = ContinuousVerification.record source check found token
-                            return AuditOutcome.Diverged(found, generation)
+                            return AuditOutcome.Diverged(found, breach, generation)
                         }
 
                 // A full verification that reached an outcome, passed or diverged, has run; the
@@ -301,7 +302,7 @@ type private AuditorResource(source: NpgsqlDataSource, runtime: RuntimeResource)
                             verifiedHead
                             (match result with
                              | Ok() -> None
-                             | Error found -> Some found.Finding)
+                             | Error(found, _) -> Some found.Finding)
                             token
 
                 return outcome

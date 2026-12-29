@@ -30,6 +30,22 @@ module internal WitnessPrimary =
         && observed.SystemId = expected.SystemId
         && observed.Timeline = expected.Timeline
 
+    /// A PostgreSQL log sequence number in its text form, as an ordered value.
+    let private lsn (text: string) =
+        match text.Split '/' with
+        | [| high; low |] ->
+            (UInt64.Parse(high, Globalization.NumberStyles.HexNumber) <<< 32)
+            + UInt64.Parse(low, Globalization.NumberStyles.HexNumber)
+        | _ -> raise (RecordCorruptException "Invalid log sequence number.")
+
+    /// Whether the witness recorded a flushed position beyond this primary's. The primary must be
+    /// read after the witness answered: a position the witness recorded was flushed before it
+    /// answered, and a primary's flushed position never moves back, so a writer acknowledging
+    /// meanwhile cannot make an honest primary look behind.
+    let behind (recorded: string option) (readAfterwards: WitnessPrimary) =
+        recorded
+        |> Option.exists (fun recorded -> lsn recorded > lsn readAfterwards.Flushed)
+
     let configureDisclosure connection token =
         DatabaseSession.execute connection "SET LOCAL synchronous_commit = 'local'" [||] token
 

@@ -116,23 +116,23 @@ module internal DisclosureTrailVerification =
             Through: int64
             LedgerSequence: int64
             LedgerHash: byte array
-            /// The primary's flushed position, when given, is behind one it acknowledged.
-            Behind: bool
+            /// The newest flushed position the primary acknowledged. Compare it only with a
+            /// position read from the primary after this record.
+            Flushed: string option
             /// The ledger public key the register pinned when it enrolled.
             LedgerPublicKey: byte array
         }
 
     /// The witness's current anchors for this installation, or nothing when it is not enrolled.
-    /// With the primary's flushed position, also whether the primary is behind an acknowledged one.
-    let witnessed (witness: NpgsqlDataSource) (installation: Guid) (flushed: string option) token =
+    let witnessed (witness: NpgsqlDataSource) (installation: Guid) token =
         task {
             use! connection = witness.OpenConnectionAsync(token)
 
             let! rows =
                 DatabaseSession.rows
                     connection
-                    "SELECT trail_generation,through,ledger_sequence,ledger_hash,behind,ledger_public_key FROM claimgrind_witness.anchor($1,$2::pg_lsn)"
-                    [| box installation; DatabaseSession.parameter flushed |]
+                    "SELECT trail_generation,through,ledger_sequence,ledger_hash,flushed::text,ledger_public_key FROM claimgrind_witness.anchor($1)"
+                    [| box installation |]
                     token
 
             return
@@ -145,7 +145,7 @@ module internal DisclosureTrailVerification =
                         Through = DatabaseSession.value<int64> 1 row
                         LedgerSequence = DatabaseSession.value<int64> 2 row
                         LedgerHash = DatabaseSession.value<byte array> 3 row
-                        Behind = DatabaseSession.value<bool> 4 row
+                        Flushed = DatabaseSession.optional<string> 4 row
                         LedgerPublicKey = DatabaseSession.value<byte array> 5 row
                     })
         }

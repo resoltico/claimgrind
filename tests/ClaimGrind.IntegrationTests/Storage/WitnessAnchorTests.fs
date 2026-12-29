@@ -102,7 +102,7 @@ let private witnessedHead (witnessed: WitnessedDatabase) : objnull array =
         let! rows =
             DatabaseSession.rows
                 connection
-                "SELECT ledger_sequence,ledger_hash FROM claimgrind_witness.anchor($1,NULL)"
+                "SELECT ledger_sequence,ledger_hash FROM claimgrind_witness.anchor($1)"
                 [| box witnessed.Register.Installation.InstallationId |]
                 token
 
@@ -125,7 +125,7 @@ let private anchorLedger (witnessed: WitnessedDatabase) =
 let private anchoredSequence (witnessed: WitnessedDatabase) =
     scalar<int64>
         witnessed.WitnessAdmin
-        "SELECT ledger_sequence FROM claimgrind_witness.anchor($1,NULL)"
+        "SELECT ledger_sequence FROM claimgrind_witness.anchor($1)"
         [| box witnessed.Register.Installation.InstallationId |]
 
 let private lsnRegressionRefused =
@@ -387,8 +387,9 @@ let private pinnedLedgerKey =
             let! repinned = anchorLedger witnessed
 
             match repinned with
-            | Error found ->
+            | Error(found, breach) ->
                 Expect.equal found.Finding VerificationFinding.LedgerAnchor "Another pinned key"
+                Expect.equal breach (Some LedgerAnchorBreach.OtherLedgerKey) "The key is named"
             | Ok() -> failtest "A register under another pinned key was anchored"
         })
 
@@ -643,6 +644,74 @@ let private concurrentWritesNotDiverged =
                 "An honest witness always agrees with a primary that keeps flushing"
         })
 
+/// A position acknowledged while the writer's authority check stands between the witness and the
+/// primary, whichever it reads first, does not make the primary look rolled back. Each source holds
+/// one connection, handed out in the order it was asked for, so the check stands still exactly there.
+let private acknowledgedDuringAuditPasses =
+    withWitness (fun witnessed ->
+        task {
+            let single (connection: string) =
+                let settings = NpgsqlConnectionStringBuilder connection
+                settings.MaxPoolSize <- 1
+                settings.Timeout <- 60
+                NpgsqlDataSource.Create settings.ConnectionString
+
+            use runtime =
+                single (PostgresFixture.runtimeConnection witnessed.Register.Container)
+
+            let witnessSource = single witnessed.RuntimeWitness
+
+            use evidence =
+                new RecoveryWitness(
+                    witnessSource,
+                    witnessed.Register.Installation.InstallationId,
+                    PostgresFixture.ledgerKey
+                )
+
+            do! disclose witnessed
+            let! primaryHeld = runtime.OpenConnectionAsync()
+            let! witnessHeld = witnessSource.OpenConnectionAsync()
+
+            let checking =
+                ContinuousVerification.anchor
+                    witnessed.Register.AuditorSource
+                    runtime
+                    witnessed.Register.Installation
+                    witnessed.Register.Cipher.Ledger
+                    evidence
+                    witnessed.Enrolled
+                    DateTimeOffset.UtcNow
+                    token
+
+            // A check that asks the primary first has read it once this connection comes back.
+            do! primaryHeld.DisposeAsync()
+            let! primaryAgain = runtime.OpenConnectionAsync()
+            let! before = recordedLsn witnessed
+            do! disclose witnessed
+            let! after = recordedLsn witnessed
+            Expect.notEqual after before "The witness recorded a later position"
+            Expect.isFalse checking.IsCompleted "The check waits for the witness"
+
+            do! witnessHeld.DisposeAsync()
+            do! primaryAgain.DisposeAsync()
+            let! checkedAnchor = checking
+
+            let! head =
+                scalar<byte array>
+                    witnessed.Register.AdminSource
+                    "SELECT entry_hash FROM claimgrind.ledger_head"
+                    [||]
+
+            let anchored = witnessedHead witnessed
+
+            Expect.equal
+                (unbox<byte array> anchored[1])
+                head
+                "The witness anchors the entry the register holds"
+
+            Expect.equal checkedAnchor (Ok()) "A primary that was not rolled back passes"
+        })
+
 let private rollbackDetectedByAudit =
     rolledBack (fun witnessed _ auditor runtime ->
         task {
@@ -658,11 +727,16 @@ let private rollbackDetectedByAudit =
                     token
 
             match checkedAnchor with
-            | Error found ->
+            | Error(found, breach) ->
                 Expect.equal
                     found.Finding
                     VerificationFinding.LedgerAnchor
                     "The authority check names the ledger anchor"
+
+                Expect.equal
+                    breach
+                    (Some LedgerAnchorBreach.EntryMissing)
+                    "The register lacks the anchored entry"
             | Ok() -> failtest "The authority check anchored a rolled-back register"
 
             let! sequence = anchoredSequence witnessed
@@ -728,9 +802,11 @@ let private authorityCheck (witnessed: WitnessedDatabase) auditor runtime =
         DateTimeOffset.UtcNow
         token
 
-let private expectLedgerAnchor what (result: Result<unit, VerificationDivergence>) =
+let private expectLedgerAnchor expected what result =
     match result with
-    | Error found -> Expect.equal found.Finding VerificationFinding.LedgerAnchor what
+    | Error(found: VerificationDivergence, breach) ->
+        Expect.equal found.Finding VerificationFinding.LedgerAnchor what
+        Expect.equal breach (Some expected) what
     | Ok() -> failtestf "%s: the rolled-back register was anchored" what
 
 let private disclosureAnchorsHead =
@@ -745,7 +821,12 @@ let private disclosureAnchorsHead =
             let! anchored = anchoredSequence witnessed
             Expect.equal anchored head "A disclosure acknowledgement anchors the committed head"
             let! checkedAnchor = authorityCheck witnessed auditor runtime
-            expectLedgerAnchor "The authority check names the ledger anchor" checkedAnchor
+
+            expectLedgerAnchor
+                LedgerAnchorBreach.EntryMissing
+                "The authority check names the ledger anchor"
+                checkedAnchor
+
             let! verification = verifyRolledBack admin witnessed
 
             match verification with
@@ -756,6 +837,29 @@ let private disclosureAnchorsHead =
                     "verify names the ledger anchor"
             | VerificationResult.Verified _ ->
                 failtest "verify accepted a register that lost a disclosure-acknowledged write"
+        })
+
+/// A primary behind a position it acknowledged is a finding even when it still holds the anchored
+/// ledger entry: the witness then recorded a position this primary never flushed.
+let private behindWithMatchingEntryDetected =
+    withWitness (fun witnessed ->
+        task {
+            do! disclose witnessed
+            let! healthy = anchorLedger witnessed
+            Expect.equal healthy (Ok()) "The primary passes before"
+
+            let! _ =
+                scalar<int>
+                    witnessed.WitnessInspector
+                    "WITH changed AS (UPDATE claimgrind_witness.installations SET disclosure_lsn='FFFFFFFF/FFFFFFFF' RETURNING 1) SELECT count(*)::int FROM changed"
+                    [||]
+
+            let! checkedAnchor = anchorLedger witnessed
+
+            expectLedgerAnchor
+                LedgerAnchorBreach.PrimaryBehind
+                "A primary behind a recorded position is named although its entry matches"
+                checkedAnchor
         })
 
 /// A detected rollback pauses the register: no case is served, and every later start re-detects
@@ -785,7 +889,7 @@ let private rollbackRefusesReads =
                     let! checkedAnchor = authorityCheck witnessed auditor runtime
 
                     match checkedAnchor with
-                    | Error found ->
+                    | Error(found, _) ->
                         let! _ =
                             ContinuousVerification.record auditor AuditCheck.Authority found token
 
@@ -875,6 +979,7 @@ let private forgedAppendDetected =
             let! checkedAnchor = authorityCheck witnessed auditor runtime
 
             expectLedgerAnchor
+                LedgerAnchorBreach.EntryDiffers
                 "A forged entry at the anchored sequence does not hold the anchor"
                 checkedAnchor
         })
@@ -1035,7 +1140,7 @@ let private trailRollbackRefusedBeforeReady =
                             token
 
                     match checkedTrail with
-                    | Error found ->
+                    | Error(found, _) ->
                         Expect.equal
                             found.Finding
                             VerificationFinding.DisclosureAnchor
@@ -1159,9 +1264,10 @@ let private pastAnchor recordedAt signedAt =
         return Option.get outcome
     }
 
-let private refusedAsAnchor (checkedTrail: Result<unit, VerificationDivergence>) message =
+let private refusedAsAnchor checkedTrail message =
     match checkedTrail with
-    | Error found -> Expect.equal found.Finding VerificationFinding.DisclosureAnchor message
+    | Error(found: VerificationDivergence, _: LedgerAnchorBreach option) ->
+        Expect.equal found.Finding VerificationFinding.DisclosureAnchor message
     | Ok() -> failtest message
 
 /// A recent row after a deleted witnessed position is no pruning boundary.
@@ -1710,8 +1816,14 @@ let tests =
                 "verify never names an honest witness diverged while writers acknowledge"
                 concurrentWritesNotDiverged
             testCaseAsync
+                "the authority check passes a primary whose position the witness recorded during the check"
+                acknowledgedDuringAuditPasses
+            testCaseAsync
                 "the authority check detects a register rolled back behind the ledger anchor"
                 rollbackDetectedByAudit
+            testCaseAsync
+                "the authority check detects a primary behind a recorded position whose ledger entry matches"
+                behindWithMatchingEntryDetected
             testCaseAsync
                 "a write followed only by a disclosure acknowledgement is anchored, and its rollback is detected past later WAL"
                 disclosureAnchorsHead

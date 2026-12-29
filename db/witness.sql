@@ -634,17 +634,17 @@ $$;
 
 -- What verify compares against: the current trail generation, its newest position and the
 -- anchored ledger head.
--- With the primary's current flushed position, also says whether the primary is behind a
--- position it acknowledged, as after a volume or snapshot rollback.
-CREATE FUNCTION claimgrind_witness.anchor(p_installation uuid,p_flushed pg_lsn)
-RETURNS TABLE(trail_generation integer,through bigint,ledger_sequence bigint,ledger_hash bytea,behind boolean,
+-- It also states the newest flushed position the primary acknowledged. A caller compares it with a
+-- position it reads from the primary afterwards: an earlier one can be behind without a rollback.
+CREATE FUNCTION claimgrind_witness.anchor(p_installation uuid)
+RETURNS TABLE(trail_generation integer,through bigint,ledger_sequence bigint,ledger_hash bytea,flushed pg_lsn,
     ledger_public_key bytea)
 LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog, pg_temp AS $$
     SELECT i.trail_generation,
            coalesce((SELECT max(d.id) FROM claimgrind_witness.disclosures d
                      WHERE d.installation=i.installation AND d.trail_generation=i.trail_generation),0),
            coalesce(i.ledger_sequence,i.admitted_sequence),coalesce(i.ledger_hash,i.admitted_hash),
-           coalesce(p_flushed<i.disclosure_lsn,false),i.ledger_public_key
+           i.disclosure_lsn,i.ledger_public_key
     FROM claimgrind_witness.installations i WHERE i.installation=p_installation
 $$;
 
@@ -825,7 +825,7 @@ REVOKE ALL ON ALL FUNCTIONS IN SCHEMA claimgrind_witness FROM PUBLIC;
 GRANT USAGE ON SCHEMA claimgrind_witness TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.is_active(uuid,uuid,bigint,text,uuid,timestamptz) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.acknowledge_ledger(uuid,uuid,bigint,text,uuid,pg_lsn,bigint,bytea,bytea) TO claimgrind_witness_runtime;
-GRANT EXECUTE ON FUNCTION claimgrind_witness.anchor(uuid,pg_lsn) TO claimgrind_witness_runtime;
+GRANT EXECUTE ON FUNCTION claimgrind_witness.anchor(uuid) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.positions(uuid,integer,bigint,bigint) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.accepted_gaps(uuid) TO claimgrind_witness_runtime;
 GRANT EXECUTE ON FUNCTION claimgrind_witness.anchor_corrections(uuid) TO claimgrind_witness_runtime;
@@ -851,7 +851,7 @@ GRANT EXECUTE ON FUNCTION
     claimgrind_witness.installation_state(uuid),
     claimgrind_witness.transition_states(uuid),
     claimgrind_witness.is_active(uuid,uuid,bigint,text,uuid,timestamptz),
-    claimgrind_witness.anchor(uuid,pg_lsn),
+    claimgrind_witness.anchor(uuid),
     claimgrind_witness.positions(uuid,integer,bigint,bigint),
     claimgrind_witness.accepted_gaps(uuid),
     claimgrind_witness.anchor_corrections(uuid),
