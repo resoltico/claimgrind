@@ -1773,10 +1773,12 @@ such as one refused as busy, is cut off at once. A large upload from Safari can 
 shown reason. The change was not made, but the page may list it as unconfirmed; checking it there
 settles it.
 
-When the writer refuses an attachment upload part-way, it gives back the transfer place at once and
-receives and discards the rest, until the transfer's 180-second deadline or one more maximum upload.
-Such a request keeps its ingress and principal slots. At most 32 of them, and four from one
-principal, are received at once; any further one ends as Kestrel ends an unread body.
+An attachment transfer gives back its place before its reply starts, so a client that reads the
+reply can start the next transfer at once. A download or preview keeps the place until its file is
+written. When the writer refuses an upload part-way, it then receives and discards the rest, until
+the transfer's 180-second deadline or one more maximum upload. Such a request keeps its ingress and
+principal slots. At most 32 of them, and four from one principal, are received at once; any further
+one ends as Kestrel ends an unread body.
 
 One principal can run two reads and queue another eight reads in arrival order. The process read
 queue holds up to 256 requests in arrival order. A read can wait up to five seconds across both

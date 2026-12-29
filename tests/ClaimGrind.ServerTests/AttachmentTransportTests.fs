@@ -906,6 +906,324 @@ let private refusedSlowUpload () =
             released.TrySetResult() |> ignore
     }
 
+let private transferKey subject =
+    PrincipalKey.human TestServerFixture.oidc.Issuer.AbsoluteUri subject
+    |> Result.defaultWith (string >> failtest)
+
+/// Only a transfer that was carried out names its installation in the reply.
+let private carriedOut (response: HttpResponse) =
+    response.Headers.ContainsKey "ClaimGrind-Installation"
+
+/// A transfer's status, whether it was carried out, and whether its person's transfer place is free at
+/// the moment the reply starts.
+let private placeAtStart (host: TestServerFixture.Host) subject browser body change =
+    task {
+        let admission = host.Services.GetRequiredService<AttachmentTransferAdmission>()
+        let server = host.Services.GetRequiredService<IServer>() :?> TestServer
+        let mutable free = None
+
+        let! context =
+            directUpload
+                server
+                browser
+                body
+                (fun request ->
+                    change request
+
+                    request.HttpContext.Response.OnStarting(fun () ->
+                        match admission.TryAcquire(transferKey subject) with
+                        | Some place ->
+                            place.Dispose()
+                            free <- Some true
+                        | None -> free <- Some false
+
+                        Task.CompletedTask))
+                CancellationToken.None
+
+        use reply = context.Response.Body
+        do! reply.CopyToAsync Stream.Null
+        return context.Response.StatusCode, carriedOut context.Response, free
+    }
+
+let private completeFrame =
+    manifest (uploadManifest 3 abcDigest) + file "abc" + final
+    |> Encoding.UTF8.GetBytes
+
+let private readRequest (path: string) (request: HttpRequest) =
+    request.Path <- PathString path
+    request.ContentType <- "application/json"
+
+let private fileSelector caseId attachmentId =
+    AttachmentTransport.request.Write
+        {
+            Target = CaseSelector.Id caseId
+            AttachmentId = attachmentId
+        }
+    |> WireWriter.bytes
+
+/// Every way a transfer can end without a file gives the place back before its reply starts.
+let private placeFreeBeforeReply () =
+    task {
+        use host = new TestServerFixture.Host(true)
+        let uploads = host.Services.GetRequiredService<UploadBudget>()
+        let changes = host.Services.GetRequiredService<ChangeBudget>()
+        let work = host.Services.GetRequiredService<PrincipalAdmission>()
+        let id = Guid.Parse "10000000-0000-7000-8000-000000000001"
+
+        let read =
+            fileSelector (CaseId.create id |> Option.get) (AttachmentId.create id |> Option.get)
+
+        let endings = ResizeArray<string * bool option>()
+
+        let expect label subject outcome frame change =
+            task {
+                let! browser = browserTransfer host subject
+                use body = new ChunkedBody(frame)
+                let key = (subject: string).Split('&')[0]
+                let! status, executed, free = placeAtStart host key browser body change
+
+                Expect.equal
+                    (status, executed)
+                    outcome
+                    (label + ": the status and whether it was carried out")
+
+                endings.Add((label, free))
+            }
+
+        Expect.isOk
+            (uploads.TryCharge(transferKey "ending-budget", AdmissionPolicy.uploadBurstBytes))
+            "The upload budget is spent ahead of the request"
+
+        do! expect "spent upload budget" "ending-budget" (429, false) completeFrame ignore
+
+        do!
+            expect
+                "refused part-way"
+                "ending-invalid"
+                (400, false)
+                (Encoding.ASCII.GetBytes "invalid")
+                ignore
+
+        Expect.isOk
+            (changes.TryCharge(transferKey "ending-changes", AdmissionPolicy.changeBurstBytes))
+            "The change budget is spent ahead of the request"
+
+        do! expect "spent change budget" "ending-changes" (429, false) completeFrame ignore
+
+        use wait = new CancellationTokenSource(TimeSpan.FromSeconds 5.)
+
+        let! held =
+            work.Acquire(transferKey "ending-permit", RequestWorkload.Write, wait.Token)
+
+        use _held =
+            held |> Option.defaultWith (fun () -> failtest "The write permit is free")
+
+        do! expect "no core permit" "ending-permit" (429, false) completeFrame ignore
+
+        do!
+            expect
+                "unproven sign-in"
+                "ending-unproven&unproven=true"
+                (200, true)
+                completeFrame
+                ignore
+
+        do! expect "answered by the core" "ending-core" (503, true) completeFrame ignore
+
+        for path in [ "/api/attachment.download"; "/api/attachment.preview" ] do
+            do! expect path "ending-read" (503, true) read (readRequest path)
+
+        host.HandlerStub.RuntimeAvailable <- false
+        do! expect "stopping runtime" "ending-stopping" (503, false) completeFrame ignore
+
+        Expect.equal
+            (List.ofSeq endings)
+            [ for label, _ in endings -> label, Some true ]
+            "The place is free when each reply starts"
+    }
+
+/// Work that throws, or whose client leaves, gives the place back once: both of the process's places
+/// are then free, and no third one.
+let private placeReturnedOnce () =
+    task {
+        let mutable fail = true
+
+        use host =
+            new TestServerFixture.Host(
+                true,
+                forActor =
+                    fun principal ->
+                        if fail then
+                            invalidOp "Synthetic failure."
+
+                        HandlerStub.Stub().InvocationContext principal
+            )
+
+        let admission = host.Services.GetRequiredService<AttachmentTransferAdmission>()
+        let work = host.Services.GetRequiredService<PrincipalAdmission>()
+        let server = host.Services.GetRequiredService<IServer>() :?> TestServer
+        let subject = "returned-once"
+        let! browser = browserTransfer host subject
+
+        let places label =
+            let taken =
+                [ subject; "returned-second"; "returned-third" ]
+                |> List.map (transferKey >> admission.TryAcquire)
+
+            taken |> List.iter (Option.iter (fun place -> place.Dispose()))
+
+            Expect.equal
+                (taken |> List.map Option.isSome)
+                [ true; true; false ]
+                (label + ": exactly the process's two places are free")
+
+        let! failed =
+            task {
+                try
+                    use body = new ChunkedBody(completeFrame)
+                    let! context = directUpload server browser body ignore CancellationToken.None
+                    return context.Response.StatusCode >= 500
+                with :? InvalidOperationException ->
+                    return true
+            }
+
+        Expect.isTrue failed "The control reaches the failing work"
+        places "after a failure"
+        fail <- false
+
+        use wait = new CancellationTokenSource(TimeSpan.FromSeconds 5.)
+        let! held = work.Acquire(transferKey subject, RequestWorkload.Write, wait.Token)
+
+        use held =
+            held |> Option.defaultWith (fun () -> failtest "The write permit is free")
+
+        use client = new CancellationTokenSource()
+
+        let waiting =
+            task {
+                try
+                    use body = new ChunkedBody(completeFrame)
+                    let! _ = directUpload server browser body ignore client.Token
+                    return false
+                with
+                | :? OperationCanceledException
+                | :? IOException -> return true
+            }
+
+        let until expected =
+            task {
+                let mutable reached = false
+
+                while not reached do
+                    match admission.TryAcquire(transferKey subject) with
+                    | Some place ->
+                        place.Dispose()
+                        reached <- expected
+                    | None -> reached <- not expected
+
+                    if not reached then
+                        do! Task.Delay(10, wait.Token)
+            }
+
+        do! until false
+        client.Cancel()
+        let! cancelled = waiting
+        Expect.isTrue cancelled "The client left while its upload waited for the core"
+        do! until true
+        places "after a cancellation"
+        held.Dispose()
+
+        use body = new ChunkedBody(completeFrame)
+        let! status, executed, free = placeAtStart host subject browser body ignore
+
+        Expect.equal
+            (status, executed, free)
+            (503, true, Some true)
+            "The next transfer is carried out; the stand-in core has no storage"
+    }
+
+/// The largest upload's frame. Built apart, so that nothing it needs on the way outlives it.
+[<System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices
+                                                .MethodImplOptions.NoInlining)>]
+let private largestFrame () =
+    let content = Array.create AttachmentLimits.FileBytes (byte 'a')
+
+    let digest =
+        System.Security.Cryptography.SHA256.HashData content |> Convert.ToHexStringLower
+
+    let empty = file ""
+
+    Array.concat
+        [
+            manifest (uploadManifest content.Length digest)
+            + empty.Substring(0, empty.Length - 2)
+            |> Encoding.UTF8.GetBytes
+            content
+            Encoding.UTF8.GetBytes("\r\n" + final)
+        ]
+
+/// The largest upload, with its reply held open: the place is free, so its bytes must be too. The live
+/// memory of the whole process shows it, so this runs apart from other tests.
+let private heldReplyKeepsNoBytes () =
+    task {
+        use host = new TestServerFixture.Host(true)
+        let! browser = browserTransfer host "held-reply"
+        let server = host.Services.GetRequiredService<IServer>() :?> TestServer
+        let half = int64 AttachmentLimits.FileBytes / 2L
+        let frame = largestFrame ()
+
+        let started =
+            TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+
+        let release =
+            TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+
+        /// The least live memory over a second, as finished work lets go of it.
+        let live () =
+            task {
+                let mutable least = Int64.MaxValue
+
+                for _ in 1..10 do
+                    do! Task.Delay 100
+                    least <- min least (GC.GetTotalMemory true)
+
+                return least
+            }
+
+        let! before = live ()
+        use body = new MemoryStream(frame)
+
+        let exchange =
+            directUpload
+                server
+                browser
+                body
+                (fun request ->
+                    request.HttpContext.Response.OnStarting(fun () ->
+                        started.TrySetResult() |> ignore
+                        release.Task))
+                CancellationToken.None
+
+        try
+            do! started.Task.WaitAsync(TimeSpan.FromSeconds 20.)
+            let! held = live ()
+
+            Expect.isLessThan
+                (held - before)
+                half
+                "An upload whose reply is still being written keeps none of its bytes"
+        finally
+            release.TrySetResult() |> ignore
+
+        // The frame is counted on both sides.
+        GC.KeepAlive frame
+        let! context = exchange
+
+        Expect.isTrue
+            (carriedOut context.Response)
+            "The upload was carried out before its reply was held"
+    }
+
 let private oversizedUnread () =
     task {
         use host = new TestServerFixture.Host(true)
@@ -1940,6 +2258,66 @@ let private hostTransfer () =
 
         Expect.sequenceEqual saved [ 97uy; 98uy; 99uy ] "Protected download preserves exact bytes"
 
+        let png =
+            Convert.FromBase64String
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+
+        let pictured = Guid.CreateVersion7()
+
+        let pictureManifest =
+            (uploadOperation database.CaseId pictured)
+                .Replace("Arrival Photo.jpg", "Picture.png")
+                .Replace(
+                    "\"input:attachmentLength\":\"3\"",
+                    $"\"input:attachmentLength\":\"{png.Length}\""
+                )
+                .Replace(
+                    abcDigest,
+                    png |> System.Security.Cryptography.SHA256.HashData |> Convert.ToHexStringLower
+                )
+
+        let pictureFrame =
+            let empty = file ""
+            let start = empty.Length - 2
+
+            Array.concat
+                [
+                    Encoding.UTF8.GetBytes(manifest pictureManifest + empty.Substring(0, start))
+                    png
+                    Encoding.UTF8.GetBytes("\r\n" + final)
+                ]
+
+        let! _, picture =
+            transmit database.InstallationId (new ChunkedBody(pictureFrame)) CancellationToken.None
+
+        match decode pictured picture with
+        | ExecuteResult.Accepted _ -> ()
+        | result -> failtestf "Expected the picture to be accepted: %A" result
+
+        let pictureSelector =
+            fileSelector database.CaseId (AttachmentId.create pictured |> Option.get)
+
+        for path, request in
+            [
+                "/api/attachment.download", selector
+                "/api/attachment.preview", pictureSelector
+            ] do
+            use body = new ChunkedBody(request)
+
+            let! outcome =
+                placeAtStart host "synthetic-human" browser body (fun request ->
+                    readRequest path request
+
+                    request.Headers["ClaimGrind-Installation"] <-
+                        database.InstallationId.ToString("D"))
+
+            Expect.equal
+                outcome
+                (200, true, Some false)
+                (path + " keeps its place while the file is written")
+
+            do! waitForSlot true
+
         withholdAcknowledgement <- true
         use! denied = host.CallResponse("attachment.download", selector, token)
         withholdAcknowledgement <- false
@@ -2001,6 +2379,17 @@ let tests =
             testCaseTask
                 "a refused upload that is still arriving takes no transfer place"
                 refusedSlowUpload
+            testCaseTask
+                "every transfer without a file frees its place before the reply starts"
+                placeFreeBeforeReply
+            testCaseTask
+                "failed and cancelled transfers give their place back once"
+                placeReturnedOnce
+            testSequenced (
+                testCaseTask
+                    "a held reply to an upload keeps none of its bytes"
+                    heldReplyKeepsNoBytes
+            )
             testCaseTask "delivers exact bytes with complete-object HTTP headers" delivery
             testCaseTask
                 "ephemeral HTTPS Kestrel admits exact-max chunked payload and rejects over limits"

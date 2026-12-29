@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- An attachment transfer sent right after the reply to an upload, or to a refused transfer, is no longer refused as busy.
 - The evaluation stack's sign-in page names ClaimGrind and uses one word for signing in, in every language; Latvian texts in Web and the CLI now use that word too.
 
 ### Contributors
