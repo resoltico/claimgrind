@@ -510,13 +510,20 @@ clone except to an advisory's temporary private fork; install it once per clone 
 no branch protection, so run the local stages before pushing to it. Write commit messages and the changelog entry as for any change, with the
 advisory identifiers; they become public with the fix.
 
+Before release day, open the pull request in the fork as the record of the fix, pass the local
+stages, and merge everything that is public already.
+
 On release day, in one sitting:
 
-1. Merge the fork's pull request from the advisory, as an administrator past the Gate it cannot have.
-   If GitHub refuses, disable the ruleset for `main` for this one merge and enable it again at once.
-   Publishing the advisory deletes the fork, so merge first.
+1. Publish the fix from another clone, one without the embargo marker, that receives the private
+   commits only now. Push the branch to this repository, open a public pull request and merge it at
+   once, as an administrator past the Gate that has not run yet. The fix is public from this push on.
+   Leave the ruleset for `main` enabled: GitHub refuses to merge from the advisory while it is, and
+   this order does not need that merge.
 2. Wait for the main-push CI run of that commit, then release it as described above.
-3. Set the advisory's patched version to the release and publish the advisory.
+3. Close the fork's pull request, because an open one keeps the advisory from being published. GitHub
+   allows no comment there. Then set the advisory's patched version to the release and publish the
+   advisory, which deletes the fork.
 4. Remove the embargo marker.
 
 If main CI fails after the merge, the fix is already public: fix forward in public at once and
