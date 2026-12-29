@@ -398,22 +398,22 @@ browsers() {
 # A missing browser would otherwise show only after the builds, in the middle of a stage. A `browsers`
 # stage installs them for the stages after it.
 require_browsers() {
-  local stage required=()
+  local stage needed=()
   for stage in "${stages[@]}"; do
     case "${stage}" in
       browsers) break ;;
-      acceptance-native | automation-contract) required+=(chromium) ;;
+      acceptance-native | automation-contract) needed+=(chromium) ;;
       acceptance | acceptance-browser)
         select_browser_engines
-        required+=("${browser_engines[@]}") ;;
+        needed+=("${browser_engines[@]}") ;;
       scale)
-        if [[ "${CLAIMGRIND_SCALE_BROWSER:-0}" == 1 ]]; then required+=(firefox); fi ;;
+        if [[ "${CLAIMGRIND_SCALE_BROWSER:-0}" == 1 ]]; then needed+=(firefox); fi ;;
       *) : ;;
     esac
   done
-  if [[ "${#required[@]}" -eq 0 ]]; then return; fi
+  if [[ "${#needed[@]}" -eq 0 ]]; then return; fi
   restore_node
-  node eng/require-browsers.mjs "${required[@]}"
+  node eng/require-browsers.mjs "${needed[@]}"
 }
 
 acceptance_prepared=false
