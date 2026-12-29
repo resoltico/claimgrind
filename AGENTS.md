@@ -1,6 +1,6 @@
 # Coding-agent instructions
 
-Baseline revision: 2026-12-23
+Baseline revision: 2026-12-29
 
 Shared engineering and conduct rules for every project. Apply them in proportion to the task, within the authorized scope and higher-priority instructions: proportion scales the analysis, process and structure a rule calls for, never a prohibition. The baseline governs the work you do; it does not by itself require changing existing code outside the task, and conflicts you notice there are reported in your response, not fixed. Code your change affects, such as callers it breaks, is within the task. Sections on interfaces, storage, human-language text and the changelog apply wherever the project has such a part; a command-line tool has an interface. Establish project-specific constraints and checks from their sources, not assumptions.
 
@@ -34,8 +34,11 @@ Before adding code, abstractions, dependencies, options, checks or documents:
 
 - Identify a concrete requirement, defect, maintenance burden or real risk. Build no speculative capabilities, extension points or compatibility layers.
 - Prefer removing unnecessary work, suitable platform features and existing code. Choose between a maintained dependency and new code by total complexity; do not force a poor fit.
-- Give each shared fact or rule one owner, chosen by meaning rather than convenience. Derive or check what depends on it, and avoid unnecessary hand-maintained copies; authoritative source data is not a copy.
+- Give each shared fact or rule one owner, chosen by meaning rather than convenience. Derive or check what depends on it, and avoid unnecessary hand-maintained copies; authoritative source data is not a copy. One owner means one authority, not one file or class: a large owner may consist of several units.
 - Share an abstraction only when it reduces total complexity without coupling responsibilities that change independently. Similar code or wording does not make a shared contract.
+- Do not give a unit, such as a function, type, file, module, stylesheet, script or test suite, a further responsibility that changes for unrelated reasons, even where it already mixes several. Put the addition where its meaning belongs or in a unit of its own, moving only the existing code it needs; the original unit may still call it.
+- Divide a unit by responsibility and ownership of state, so that each part can be understood and changed without the others. Numbered parts, a facade that forwards everything, or pieces that share mutable state no single part owns only move the problem. Size is a reason to look, not to divide: a long cohesive parser or table stays whole, and small related concerns may share a unit.
+- Before finishing, recheck the units your changes created or grew, and separate unrelated responsibilities you added.
 
 Compatibility is a commitment to identified consumers that the project declares, such as a stable interface or a supported upgrade path for stored data. Without one, make clean breaks: replace directly and update every consumer, with no shims, aliases, deprecation periods or migrations. A version that cannot read existing stored data refuses it visibly and never misreads or silently discards it. Honour declared commitments, coordinate their rollout, and break them only when authorized.
 
@@ -76,7 +79,7 @@ When you add a workaround for a verified dependency defect, including a defect-s
 
 If an existing upstream report or documented fix covers the defect, reference it in the project issue. Otherwise, prepare an upstream report with a minimal, safe reproduction, as Third-party repositories describes; upstream work under this rule is limited to that report.
 
-Recheck the workaround when upgrading the dependency. Remove the workaround and close the project issue once the check passes without it across the dependency versions the project supports.
+Recheck the workaround when upgrading the dependency. Remove the workaround once the check passes without it across the dependency versions the project supports, and close the project issue once the removal is in the codebase.
 
 ## Ownership and boundaries
 
@@ -128,8 +131,8 @@ Storage is data the system keeps and reads back, such as databases, state files 
 - It holds no copy of policy owned elsewhere: no domain actions, roles, states, limits or wording in constraints, enumerated types, triggers, procedures or views. Queries take policy values, such as cut-off dates, from the core instead of re-encoding rules. Only a store that several programs write without a common core may own such rules, as their declared owner.
 - Store canonical values, not presentation forms, unless the presented form is itself the record, such as a sent letter.
 - Keep derived data (indexes, projections, caches) rebuildable from the records of truth.
-- Reach storage through one component, and parameterize every query.
-- Change the schema according to declared compatibility commitments; without one, replace it.
+- Reach storage only through its adapter, which may consist of several modules, and parameterize every query.
+- Change the schema according to declared compatibility commitments; without one, replace it, refusing existing data the new version cannot read as Simplicity and change requires. Replacing a schema does not authorize deleting stored data, except derived data the system can rebuild from the records of truth.
 
 ### Safeguards and tests
 
@@ -212,7 +215,7 @@ This section applies when the project keeps `CHANGELOG.md`. The changelog is aut
 
 Include a change when it alters what users, operators or integrators see, do or must do, or what contributors must do differently to set up, build or test the project. State material compatibility effects, limitations and required action, including for prerelease users, and give a change's reason where the reader needs it to decide. Omit changes with no such effect, behaviour of artifacts the release does not publish, development chronology, superseded changes and verification logs.
 
-- Show these `###` headings in this order, omitting empty ones: `Action required`, `Changes`, `Fixed`, `Security`, `Contributors`; use no other headings within a section. Put each change under the first heading, in the order defined below, whose definition applies; a bullet goes under the first heading any of its changes meets.
+- Show these `###` headings in this order, omitting empty ones: `Action required`, `Changes`, `Fixed`, `Security`, `Contributors`; use no other headings within a section. Put each change under the first heading, in the order defined below, whose definition applies; a bullet with several changes goes under `Contributors` only if all of them belong there, otherwise under the first other heading any of them meets.
 - `Contributors`: changes only contributors notice, including their required toolchain changes and advisories that affect only development tooling.
 - `Action required`: breaking changes, newly refused input or environments, new minimum versions of what users install, and security fixes that need more of users than installing the release. A changed default belongs here only if existing use breaks or changes meaning. Start each bullet with what the reader must do; conditional or troubleshooting steps go under the next heading that applies.
 - `Security`: other fixes or hardening against vulnerabilities in what users run or install.
@@ -256,4 +259,4 @@ Use exclusive ownership, isolation or supported concurrency for mutable resource
 
 Report substantive progress, blockers and the next decisive check, not activity for its own sake.
 
-Preserve unrelated work. Clean up temporary resources you created for the task, but keep deliverables and useful failure evidence, and leave requested services running. Keep output focused.
+Preserve work you did not create, including uncommitted edits in files the task touches: beyond the edits the task requires, do not discard, overwrite, stash, revert or commit it without authorization. Clean up temporary resources you created for the task, but keep deliverables and useful failure evidence, and leave requested services running. Keep output focused.
