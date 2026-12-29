@@ -78,9 +78,6 @@ module internal Fold =
         |> Result.toOption
         |> Option.bind (resolveAdmittedFamily state)
 
-    let resolveCase state selector =
-        resolveFamily state selector |> Option.map _.Id
-
     /// The person holding a principal; the lowest actor identity when several hold it.
     let private personOf state principal =
         Map.tryFind principal state.Principals
@@ -142,17 +139,7 @@ module internal Fold =
             EnabledHumanOwners =
                 state.People
                 |> Map.values
-                |> Seq.filter (fun person ->
-                    let access = Person.access person
-
-                    access.Enabled
-                    && PrincipalKey.isHuman access.Principal
-                    && List.contains
-                        {
-                            ActorGrant.Role = Role.Owner
-                            Scope = Scope.Installation
-                        }
-                        access.Grants)
+                |> Seq.filter (Person.access >> Access.isEnabledHumanOwner)
                 |> Seq.length
             AnyoneRegistered = not state.People.IsEmpty
             TargetPrincipal = targetPrincipal

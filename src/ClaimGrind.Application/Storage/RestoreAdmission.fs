@@ -47,12 +47,6 @@ module internal RestoreAdmission =
                 | _ -> return notAdmitted ()
         }
 
-    let private samePrimary (left: WitnessPrimary) (right: WitnessPrimary) =
-        left.Generation = right.Generation
-        && left.PrimaryId = right.PrimaryId
-        && left.SystemId = right.SystemId
-        && left.Timeline = right.Timeline
-
     [<NoEquality; NoComparison>]
     type private Approval =
         {
@@ -265,7 +259,8 @@ module internal RestoreAdmission =
                         let! archive = historyEvidence approved.History current connection token
 
                         if
-                            not (samePrimary approved.Before current) || archive <> approved.Archive
+                            not (WitnessPrimary.samePrimary approved.Before current)
+                            || archive <> approved.Archive
                         then
                             notAdmitted ()
 

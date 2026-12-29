@@ -40,11 +40,6 @@ module internal QueryResults =
 
     let invalidLimit () = Outcome.Rejected invalidLimitRefusal
 
-    let parseReference value =
-        CaseReference.parse value
-        |> Result.mapError (fun violation ->
-            Refusal.invalidInput (InputTarget.Field BusinessField.CaseReference, violation))
-
     let unavailableFor actor =
         match AccessView.inactiveRefusal actor with
         | Some refusal -> Outcome.Rejected refusal

@@ -25,14 +25,10 @@ module OperationLifetime =
         else
             observedAt.ToUniversalTime() - window
 
+    /// No frontier means no confirmed cutoff. Storage never lowers one (advance_expiry_frontier).
     let expiredBefore (frontier: DateTimeOffset option) operation =
         frontier
         |> Option.exists (fun cutoff -> OperationId.issuedAt operation < cutoff)
-
-    /// None means no confirmed cutoff; a later observation can never lower an existing frontier.
-    let advanceFrontier (previous: DateTimeOffset option) (candidate: DateTimeOffset) =
-        Some(previous |> Option.map (max candidate) |> Option.defaultValue candidate)
-        |> Option.map (fun instant -> instant.ToUniversalTime())
 
     let frontierRefusal frontier observedAt operation =
         if expiredBefore frontier operation then
