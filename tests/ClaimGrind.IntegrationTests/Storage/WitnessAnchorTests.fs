@@ -1015,6 +1015,29 @@ let private correctionRecorded =
                 (fun () -> (correct witnessed.Evidence.Source).GetAwaiter().GetResult() |> ignore)
                 "The witness runtime login cannot correct the anchor"
 
+            let withReason (reason: string) =
+                scalar<int64>
+                    witnessed.WitnessAdmin
+                    "SELECT claimgrind_witness.correct_anchor($1,$2,$3,$4,$5)"
+                    [| box installation; box reason; box sequence; box hash; box 0L |]
+
+            // verify repeats a permanent reason in every later reply, so none may be recorded that
+            // the reply cannot carry.
+            for label, reason in
+                [
+                    "blank", "   "
+                    "longer than 500 characters only by its padding",
+                    String('a', 490) + String(' ', 11)
+                    "with a noncharacter", "Accepted \uFFFF"
+                    "with a noncharacter of another plane", "Accepted \U0001FFFE"
+                ] do
+                Expect.throwsT<PostgresException>
+                    (fun () -> (withReason reason).GetAwaiter().GetResult() |> ignore)
+                    $"A reason {label} is refused"
+
+            let! longest = withReason (String.replicate 500 "\U0001F4C4")
+            Expect.isGreaterThan longest 0L "500 characters outside the basic plane are admitted"
+
             let! recorded = correct witnessed.WitnessAdmin
             Expect.isGreaterThan recorded 0L "The correction is recorded"
 

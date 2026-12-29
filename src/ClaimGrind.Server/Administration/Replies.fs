@@ -155,6 +155,9 @@ module Replies =
                          (integer 0L SafeInteger.Maximum))
             ]
 
+    // Accepted gaps and corrections are permanent, so their number only grows.
+    let private verificationNotices = list Int32.MaxValue verificationNotice
+
     let private divergenceCodec =
         (record (fun sequence finding attachment ->
             {
@@ -399,7 +402,7 @@ module Replies =
                 | _ -> None)
                 (record (fun position notices elapsed -> position, notices, elapsed)
                  |> field "position" (fun (position, _, _) -> position) administrativePosition
-                 |> field "notices" (fun (_, notices, _) -> notices) (list 1000 verificationNotice)
+                 |> field "notices" (fun (_, notices, _) -> notices) verificationNotices
                  |> field
                      "elapsedMilliseconds"
                      (fun (_, _, elapsed) -> elapsed)
@@ -468,7 +471,7 @@ module Replies =
                 (record (fun position notices (_: WitnessAgreement) elapsed ->
                     position, notices, elapsed)
                  |> field "position" (fun (position, _, _) -> position) administrativePosition
-                 |> field "notices" (fun (_, notices, _) -> notices) (list 1000 verificationNotice)
+                 |> field "notices" (fun (_, notices, _) -> notices) verificationNotices
                  |> field
                      "witness"
                      (fun _ -> WitnessAgreement.RestoreFenced)
