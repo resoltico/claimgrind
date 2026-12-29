@@ -60,7 +60,7 @@
     {
       "file": "Acornima-BSD-3-Clause.txt",
       "sha256": "4182d3e7ce42f69b01f35c6ed27d075d26794a3c2f0b0182aa475be6ca565bab",
-      "source": "https://raw.githubusercontent.com/adams85/acornima/1796747ae0cc095acd564c51c130796a3aeec896/LICENSE"
+      "source": "https://raw.githubusercontent.com/adams85/acornima/b672fb982e07dc22f0edbd95ae6f2120a6c24543/LICENSE"
     },
     {
       "file": "Meziantou-MIT.txt",
@@ -316,7 +316,7 @@
     },
     {
       "id": "Acornima",
-      "version": "1.9.4",
+      "version": "1.9.5",
       "repository": "https://github.com/adams85/acornima",
       "texts": [
         "Acornima-BSD-3-Clause.txt"
@@ -324,8 +324,8 @@
       "assets": [
         "runtime:Acornima.dll"
       ],
-      "packageRevision": "1796747ae0cc095acd564c51c130796a3aeec896",
-      "licenseRevision": "1796747ae0cc095acd564c51c130796a3aeec896"
+      "packageRevision": "b672fb982e07dc22f0edbd95ae6f2120a6c24543",
+      "licenseRevision": "b672fb982e07dc22f0edbd95ae6f2120a6c24543"
     },
     {
       "id": "Meziantou.Framework.Unicode",
