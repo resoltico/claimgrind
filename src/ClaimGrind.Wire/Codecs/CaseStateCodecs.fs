@@ -38,7 +38,7 @@ module internal CaseStateCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "Invalid case reason."
+                        Reason = ProblemReason.Rejected "Invalid case reason."
                     }))
             Reason.format
 

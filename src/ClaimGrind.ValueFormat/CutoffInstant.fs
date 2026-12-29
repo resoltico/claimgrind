@@ -35,6 +35,6 @@ module CutoffInstant =
                     Error
                         {
                             Path = path
-                            Reason = "Invalid precise UTC cutoff."
+                            Reason = ProblemReason.Rejected "Invalid precise UTC cutoff."
                         })
             format

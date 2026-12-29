@@ -91,7 +91,7 @@ type private CompleteCsvResult
                         ExportTransport.disposition filename
                     )
 
-                context.Response.Headers[ExportTransport.installationHeader] <-
+                context.Response.Headers[HttpNames.InstallationHeader] <-
                     Microsoft.Extensions.Primitives.StringValues(installation.ToString("D"))
 
                 context.Response.Headers[ExportTransport.requesterHeader] <-
@@ -134,7 +134,7 @@ type private CompleteAttachmentResult
                         AttachmentIntent.digest intent |> AttachmentTransport.contentDigest
                     )
 
-                context.Response.Headers["ClaimGrind-Installation"] <- installation.ToString("D")
+                context.Response.Headers[HttpNames.InstallationHeader] <- installation.ToString("D")
 
                 context.Response.Headers[AttachmentTransport.requesterHeader] <-
                     (ActorId.value content.AuthorizedFor).ToString("D")

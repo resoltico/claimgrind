@@ -182,7 +182,7 @@ let directUpload
             request.Headers["ClaimGrind-Contract"] <- ContractIdentity.value
             request.Headers["ClaimGrind-Installation"] <- HandlerStub.operationId.ToString("D")
             request.Headers.Cookie <- browser.Cookie
-            request.Headers[RequestGate.antiforgeryHeader] <- browser.Token
+            request.Headers[HttpNames.AntiforgeryHeader] <- browser.Token
             request.ContentType <- $"multipart/form-data; boundary={boundary}"
             request.Body <- requestBody
             change request),

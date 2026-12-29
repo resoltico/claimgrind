@@ -8,7 +8,10 @@ open System.Text.Encodings.Web
 open System.Text.Json
 
 module internal CodecScalars =
-    let fail path reason = Error { Path = path; Reason = reason }
+    let fail path explanation =
+        Error(Problem.rejected path explanation)
+
+    let failMember path reason = Error { Path = path; Reason = reason }
 
     let jsonObject: Codec<JsonValue> =
         let read path =

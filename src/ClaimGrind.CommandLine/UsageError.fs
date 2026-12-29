@@ -152,7 +152,7 @@ module UsageError =
                         Error
                             {
                                 Path = path
-                                Reason = "Invalid byte count."
+                                Reason = ProblemReason.Rejected "Invalid byte count."
                             })
                 (fun (bytes: int64) -> bytes.ToString(CultureInfo.InvariantCulture))
 

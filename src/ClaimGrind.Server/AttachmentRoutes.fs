@@ -269,7 +269,7 @@ module internal AttachmentRoutes =
                     | Error refusal ->
                         return Ending.Answered(RouteSupport.actorAdmission context refusal)
                     | Ok(Ok result) ->
-                        context.Response.Headers["ClaimGrind-Installation"] <-
+                        context.Response.Headers[HttpNames.InstallationHeader] <-
                             installation.ToString("D")
 
                         let reply = RouteSupport.renderActorReply result

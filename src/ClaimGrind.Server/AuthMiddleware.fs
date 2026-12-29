@@ -132,7 +132,7 @@ module AuthMiddleware =
         Task.CompletedTask
 
     let private cookie absolute (options: CookieAuthenticationOptions) =
-        options.Cookie.Name <- "__Host-ClaimGrindSession"
+        options.Cookie.Name <- HttpNames.SessionCookie
         options.Cookie.HttpOnly <- true
         options.Cookie.IsEssential <- true
         options.Cookie.SecurePolicy <- Microsoft.AspNetCore.Http.CookieSecurePolicy.Always

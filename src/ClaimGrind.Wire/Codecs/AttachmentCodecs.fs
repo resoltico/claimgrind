@@ -18,7 +18,7 @@ module AttachmentCodecs =
                     Error
                         {
                             Path = path
-                            Reason = "Expected an attachment ID."
+                            Reason = ProblemReason.Rejected "Expected an attachment ID."
                         }
                 ))
             AttachmentId.value
@@ -47,7 +47,7 @@ module AttachmentCodecs =
                     Error
                         {
                             Path = path
-                            Reason = "Expected a canonical attachment name."
+                            Reason = ProblemReason.Rejected "Expected a canonical attachment name."
                         })
             AttachmentName.value
 

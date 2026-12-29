@@ -56,7 +56,7 @@ module ResponseCodecs =
                 |> List.choose (fun (field, value) ->
                     value |> Option.map (fun value -> field, value))
                 |> create
-                |> Result.mapError (fun reason -> { Path = path; Reason = reason }))
+                |> Result.mapError (Problem.rejected path))
             (values >> List.map (fun (field, value) -> field, Some value) >> Map.ofList)
 
     let private registration =
@@ -197,7 +197,7 @@ module ResponseCodecs =
             (fun path (acts, history, maintenance, recommended, blocked) ->
                 CaseAdvice.createDuringMaintenance maintenance acts history blocked
                 |> Result.bind (CaseAdvice.withRecommendation recommended)
-                |> Result.mapError (fun reason -> { Path = path; Reason = reason }))
+                |> Result.mapError (Problem.rejected path))
             (fun (advice: CaseAdvice) ->
                 advice.Acts, advice.History, advice.Maintenance, advice.Recommended, advice.Blocked)
         |> enumPartition (CaseAdvice.taskIds |> List.map TaskId.token) "acts" "blocked" "act"
@@ -754,7 +754,7 @@ module ResponseCodecs =
                     |> Result.mapError (fun _ ->
                         {
                             Path = path
-                            Reason = "Invalid profile contact."
+                            Reason = ProblemReason.Rejected "Invalid profile contact."
                         }))
                 ContactText.format
 

@@ -8,6 +8,7 @@
     <Compile Include="LegalNotice.fs" />
     <Compile Include="BuildIdentity.fsi" />
     <Compile Include="BuildIdentity.fs" />
+    <Compile Include="Api/HttpNames.fs" />
     <Compile Include="Api/Representation.fs" />
     <Compile Include="Api/SessionActivity.fs" />
     <Compile Include="Catalog/EndpointInputs.fs" />

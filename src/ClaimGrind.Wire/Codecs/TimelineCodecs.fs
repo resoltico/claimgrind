@@ -474,7 +474,9 @@ module TimelineCodecs =
                             Error
                                 {
                                     Path = sprintf "%s.overview.highlights[%d]" path ordinal
-                                    Reason = "Invalid disclosed highlight reference."
+                                    Reason =
+                                        ProblemReason.Rejected
+                                            "Invalid disclosed highlight reference."
                                 }
 
                         match JsonValue.tryMember "index" reference with

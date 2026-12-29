@@ -33,7 +33,7 @@ module internal ActorCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "Invalid email address."
+                        Reason = ProblemReason.Rejected "Invalid email address."
                     }))
             EmailAddress.format
 
@@ -46,7 +46,7 @@ module internal ActorCodecs =
                     |> Result.mapError (fun _ ->
                         {
                             Path = path
-                            Reason = "Invalid profile contact."
+                            Reason = ProblemReason.Rejected "Invalid profile contact."
                         }))
                 ContactText.format
 

@@ -87,7 +87,7 @@ type HostInputHeader =
 module HostInputHeader =
     let name =
         function
-        | HostInputHeader.Installation -> "ClaimGrind-Installation"
+        | HostInputHeader.Installation -> HttpNames.InstallationHeader
         | HostInputHeader.Representation -> Representation.HeaderName
 
     let vocabulary =

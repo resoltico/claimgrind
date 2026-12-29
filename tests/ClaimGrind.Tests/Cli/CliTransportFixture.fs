@@ -58,11 +58,7 @@ let frame endpoint =
         CliExamples.queryArguments task
         |> Grammar.prepare (fun () -> CliReplyFixtures.id.ToString("D"))
         |> Result.map _.Invocation
-        |> Result.mapError (fun errors ->
-            {
-                Problem.Path = "$"
-                Reason = string errors
-            })
+        |> Result.mapError (string >> Problem.rejected "$")
     |> Result.defaultWith (fun problem -> failtestf "Typed fixture frame: %A" problem)
 
 let peopleFrame () =

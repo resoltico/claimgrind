@@ -456,6 +456,6 @@ module OperationSubmissionCodecs =
                 |> Result.mapError (fun () ->
                     {
                         Path = path
-                        Reason = "Invalid declared submission."
+                        Reason = ProblemReason.Rejected "Invalid declared submission."
                     }))
             (fun (submission: OperationSubmission) -> submission.Envelope)

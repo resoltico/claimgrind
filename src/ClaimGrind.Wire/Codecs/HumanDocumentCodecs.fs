@@ -232,7 +232,7 @@ module HumanDocumentCodecs =
                     Error
                         {
                             Path = path
-                            Reason = "Invalid document construction."
+                            Reason = ProblemReason.Rejected "Invalid document construction."
                         })
             admitDocument
         |> named "HumanDocument"

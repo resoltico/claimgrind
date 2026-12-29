@@ -76,9 +76,7 @@ module internal ExportBinaryCall =
                     response.StatusCode <> HttpStatusCode.OK
                     || not uncached
                     || not validCursor
-                    || RemoteServiceCall.singleton
-                        ExportTransport.installationHeader
-                        response.Headers
+                    || RemoteServiceCall.singleton HttpNames.InstallationHeader response.Headers
                        <> Some(installation.ToString("D"))
                     || RemoteServiceCall.singleton "Content-Type" headers
                        <> Some ExportTransport.mediaType
@@ -122,12 +120,9 @@ module internal ExportBinaryCall =
 
                     request.Headers.Authorization <- access.Authorization
 
-                    request.Headers.Add(
-                        ExportTransport.installationHeader,
-                        installation.ToString("D")
-                    )
+                    request.Headers.Add(HttpNames.InstallationHeader, installation.ToString("D"))
 
-                    request.Headers.Add("ClaimGrind-Contract", ContractIdentity.value)
+                    request.Headers.Add(HttpNames.ContractHeader, ContractIdentity.value)
 
                     request.Headers.Accept.Add(
                         MediaTypeWithQualityHeaderValue ExportTransport.successMediaType

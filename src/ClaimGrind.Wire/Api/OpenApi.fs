@@ -298,14 +298,15 @@ module OpenApi =
                 ])
 
     let private operation (endpoint: Route) =
-        let parameters = [ header "ClaimGrind-Contract" true ResponseScalars.digest.Schema ]
+        let parameters =
+            [ header HttpNames.ContractHeader true ResponseScalars.digest.Schema ]
 
         let parameters =
             if endpoint.Token = "session" then
                 parameters
             else
                 parameters
-                @ [ header "X-ClaimGrind-Antiforgery" false ResponseScalars.nonempty.Schema ]
+                @ [ header HttpNames.AntiforgeryHeader false ResponseScalars.nonempty.Schema ]
 
         let parameters =
             match endpoint.Id with
@@ -313,7 +314,7 @@ module OpenApi =
                 parameters
                 @ [
                     header
-                        "ClaimGrind-Installation"
+                        HttpNames.InstallationHeader
                         (Api.requiresInstallation endpoint)
                         Codec.uuid.Schema
                 ]
@@ -396,8 +397,7 @@ module OpenApi =
                                             )
                                         ]
                                 ]
-                            ExportTransport.installationHeader,
-                            csvHeader true (schema Codec.uuid.Schema)
+                            HttpNames.InstallationHeader, csvHeader true (schema Codec.uuid.Schema)
                             ExportTransport.requesterHeader,
                             csvHeader true (schema Codec.uuid.Schema)
                             "Content-Encoding", csvHeader true (object [ "const", text "identity" ])
@@ -450,9 +450,9 @@ module OpenApi =
                 "parameters",
                 array
                     [
-                        header "ClaimGrind-Contract" true ResponseScalars.digest.Schema
-                        header ExportTransport.installationHeader true Codec.uuid.Schema
-                        header "X-ClaimGrind-Antiforgery" false ResponseScalars.nonempty.Schema
+                        header HttpNames.ContractHeader true ResponseScalars.digest.Schema
+                        header HttpNames.InstallationHeader true Codec.uuid.Schema
+                        header HttpNames.AntiforgeryHeader false ResponseScalars.nonempty.Schema
                         header
                             ExportTransport.pageSizeHeader
                             false
@@ -498,7 +498,7 @@ module OpenApi =
                         schema (Schema.Integer(0L, int64 AttachmentLimits.FileBytes))
                         |> responseHeader
                         "Content-Encoding", schema (Schema.Const "identity") |> responseHeader
-                        "ClaimGrind-Installation",
+                        HttpNames.InstallationHeader,
                         object
                             [
                                 "required", JsonValue.Boolean true
@@ -636,7 +636,7 @@ module OpenApi =
                             "headers",
                             object
                                 [
-                                    "ClaimGrind-Installation",
+                                    HttpNames.InstallationHeader,
                                     object
                                         [
                                             "required", JsonValue.Boolean true
@@ -665,9 +665,9 @@ module OpenApi =
                 "parameters",
                 array
                     [
-                        header "ClaimGrind-Contract" true ResponseScalars.digest.Schema
-                        header "ClaimGrind-Installation" true Codec.uuid.Schema
-                        header "X-ClaimGrind-Antiforgery" false ResponseScalars.nonempty.Schema
+                        header HttpNames.ContractHeader true ResponseScalars.digest.Schema
+                        header HttpNames.InstallationHeader true Codec.uuid.Schema
+                        header HttpNames.AntiforgeryHeader false ResponseScalars.nonempty.Schema
                         if upload then
                             representationHeader
                     ]
@@ -693,14 +693,14 @@ module OpenApi =
                     [
                         "type", text "apiKey"
                         "in", text "cookie"
-                        "name", text "__Host-ClaimGrindSession"
+                        "name", text HttpNames.SessionCookie
                     ]
                 "antiforgery",
                 object
                     [
                         "type", text "apiKey"
                         "in", text "header"
-                        "name", text "X-ClaimGrind-Antiforgery"
+                        "name", text HttpNames.AntiforgeryHeader
                     ]
                 "bearerAuth", object [ "type", text "http"; "scheme", text "bearer" ]
             ]

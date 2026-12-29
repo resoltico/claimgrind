@@ -119,7 +119,7 @@ let private csvPage () =
     content.Headers.ContentEncoding.Add "identity"
     response.Content <- content
     response.Headers.CacheControl <- CacheControlHeaderValue(NoStore = true, NoTransform = true)
-    response.Headers.Add(ExportTransport.installationHeader, installation.ToString("D"))
+    response.Headers.Add(HttpNames.InstallationHeader, installation.ToString("D"))
     response.Headers.Add(ExportTransport.completeHeader, ExportTransport.continuingValue)
     response.Headers.Add(ExportTransport.nextHeader, "synthetic-cursor")
     response

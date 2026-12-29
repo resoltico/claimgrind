@@ -26,7 +26,7 @@ module ReminderRecord =
                     ReminderState.Cancelled, "CANCELLED"
                 ])
         |> optionalField "doneOn" Reminder.doneOn date
-        |> buildResult (fun path reason -> { Path = path; Reason = reason })
+        |> buildResult Problem.rejected
 
     let private snapshotCodec = record id |> field "reminder" id reminder |> build
 
@@ -38,5 +38,5 @@ module ReminderRecord =
         |> Result.mapError (fun problem ->
             {
                 DecodeProblem.Field = problem.Path
-                Message = problem.Reason
+                Message = ProblemReason.text problem.Reason
             })

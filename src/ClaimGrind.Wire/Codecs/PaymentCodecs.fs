@@ -32,7 +32,7 @@ module PaymentCodecs =
                          Error
                              {
                                  Path = path
-                                 Reason = "Invalid party identity."
+                                 Reason = ProblemReason.Rejected "Invalid party identity."
                              }
                      ))
                  PartyId.value)
@@ -47,7 +47,7 @@ module PaymentCodecs =
         (record BalanceDifference.create: Fields<BalanceDifference, _>)
         |> field "currency" _.Currency currencyCode
         |> field "net" _.Net (ValueChangeCodecs.change "NetBalanceValueChange" (decimalTotal true))
-        |> buildResult (fun path reason -> { Path = path; Reason = reason })
+        |> buildResult Problem.rejected
         |> named "BalanceDifference"
 
     let balances minimum =
@@ -62,6 +62,8 @@ module PaymentCodecs =
                     Error
                         {
                             Path = path
-                            Reason = "Balance currencies must be in strict order."
+                            Reason =
+                                ProblemReason.Rejected
+                                    "Balance currencies must be in strict order."
                         })
             id

@@ -322,7 +322,8 @@ module Grammar =
                 let admitted = admit endpoint body
 
                 match admitted with
-                | Error problem -> Error [ UsageError.InvalidValue("command", problem.Reason) ]
+                | Error problem ->
+                    Error [ UsageError.InvalidValue("command", ProblemReason.text problem.Reason) ]
                 | Ok input ->
                     finish
                         input
@@ -357,7 +358,8 @@ module Grammar =
                     Error
                         {
                             Path = "$"
-                            Reason = "Executable command metadata is required."
+                            Reason =
+                                ProblemReason.Rejected "Executable command metadata is required."
                         }
                 )
 
@@ -427,7 +429,7 @@ module Grammar =
                     Error
                         {
                             Path = "$"
-                            Reason = "An operation draft is required."
+                            Reason = ProblemReason.Rejected "An operation draft is required."
                         }
 
             let finish (endpoint, intent) _ format _ language _ _ _ _ _ =
@@ -473,7 +475,7 @@ module Grammar =
                 Error
                     {
                         Path = "$"
-                        Reason = "An operation draft is required."
+                        Reason = ProblemReason.Rejected "An operation draft is required."
                     }
 
         let finish input _ format _ language preview _ upload _ _ =

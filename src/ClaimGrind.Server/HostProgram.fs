@@ -98,7 +98,7 @@ let private configureAntiforgery
     SessionKeys.configure directory keyRing issuer methods idle sessions providerSessionTag services
 
     services.AddAntiforgery(fun options ->
-        options.HeaderName <- RequestGate.antiforgeryHeader
+        options.HeaderName <- HttpNames.AntiforgeryHeader
         options.SuppressReadingTokenFromFormBody <- true
         options.Cookie.Name <- "__Host-ClaimGrindAntiforgery"
         options.Cookie.HttpOnly <- true
@@ -623,9 +623,10 @@ let private runWriterAsync log (ct: CancellationToken) =
                     )
 
                     do! application.WaitForShutdownAsync(ct)
-                    return 0
+                    return ExitCode.value ExitCode.Success
                 with
-                | :? OperationCanceledException when ct.IsCancellationRequested -> return 0
+                | :? OperationCanceledException when ct.IsCancellationRequested ->
+                    return ExitCode.value ExitCode.Success
                 | error ->
                     // Keep the primary failure visible even if the drain watchdog wins.
                     RequestLog.reportException Console.Error error
@@ -659,10 +660,15 @@ let private runWriterAsync log (ct: CancellationToken) =
         if obj.ReferenceEquals(completed, host) || host.IsCompleted then
             watchdog.Cancel()
             let! result, shutdown = host
-            return if shutdown = ShutdownOutcome.Drained then result else 3
+
+            return
+                if shutdown = ShutdownOutcome.Drained then
+                    result
+                else
+                    ExitCode.value ExitCode.Failed
         else
             reportShutdown ShutdownOutcome.BoundExpired
-            return 3
+            return ExitCode.value ExitCode.Failed
     }
 
 let private runFrontAsync log (ct: CancellationToken) =
@@ -700,9 +706,9 @@ let private runFrontAsync log (ct: CancellationToken) =
 
         try
             do! (application :> IHost).RunAsync(ct)
-            return 0
+            return ExitCode.value ExitCode.Success
         with :? OperationCanceledException when ct.IsCancellationRequested ->
-            return 0
+            return ExitCode.value ExitCode.Success
     }
 
 let private hosted (run: CancellationToken -> Task<int>) =
@@ -712,7 +718,7 @@ let private hosted (run: CancellationToken -> Task<int>) =
     try
         run lifetime.Token |> _.GetAwaiter().GetResult()
     with :? OperationCanceledException when lifetime.Token.IsCancellationRequested ->
-        0
+        ExitCode.value ExitCode.Success
 
 /// Neither server process runs privileged: a compromise would otherwise own its container or host.
 let internal refusePrivileged privileged =

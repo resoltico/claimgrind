@@ -21,7 +21,7 @@ module CaseTotalsCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "Invalid currency."
+                        Reason = ProblemReason.Rejected "Invalid currency."
                     }))
             Currency.format
 
@@ -100,7 +100,7 @@ module CaseTotalsCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "Expected a calendar month."
+                        Reason = ProblemReason.Rejected "Expected a calendar month."
                     }))
             CaseMonth.format
 

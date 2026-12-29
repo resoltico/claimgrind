@@ -47,7 +47,7 @@ module RequestCodecs =
                         Error
                             {
                                 Path = path
-                                Reason = "Expected an RFC UUIDv7."
+                                Reason = ProblemReason.Rejected "Expected an RFC UUIDv7."
                             }))
         |> map (OperationId.create >> Option.get) OperationId.value
 
@@ -155,7 +155,7 @@ module RequestCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "Invalid case reference."
+                        Reason = ProblemReason.Rejected "Invalid case reference."
                     }))
             CaseReference.format
 

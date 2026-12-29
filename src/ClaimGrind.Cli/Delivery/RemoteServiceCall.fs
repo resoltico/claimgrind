@@ -87,7 +87,7 @@ module RemoteServiceCall =
         }
 
     let internal confirms (installation: Guid) (response: HttpResponseMessage) =
-        singleton "ClaimGrind-Installation" response.Headers = Some(installation.ToString("D"))
+        singleton HttpNames.InstallationHeader response.Headers = Some(installation.ToString("D"))
 
     let private multipart frame bytes =
         let content = new MultipartFormDataContent()
@@ -189,11 +189,11 @@ module RemoteServiceCall =
 
             access.InstallationId
             |> Option.iter (fun id ->
-                request.Headers.Add("ClaimGrind-Installation", id.ToString("D")))
+                request.Headers.Add(HttpNames.InstallationHeader, id.ToString("D")))
 
             request.Headers.Authorization <- authorization
             request.Headers.Accept.Add(MediaTypeWithQualityHeaderValue "application/json")
-            request.Headers.Add("ClaimGrind-Contract", ContractIdentity.value)
+            request.Headers.Add(HttpNames.ContractHeader, ContractIdentity.value)
 
             Frames.approval frame
             |> Option.iter (fun approval ->

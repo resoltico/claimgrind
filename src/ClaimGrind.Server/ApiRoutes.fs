@@ -159,7 +159,7 @@ module internal ApiRoutes =
         bind endpoint |> requireClassification endpoint
 
     let handshake (context: HttpContext) =
-        match context.Request.Headers.TryGetValue "ClaimGrind-Contract" with
+        match context.Request.Headers.TryGetValue HttpNames.ContractHeader with
         | true, values when values.Count = 1 -> string values[0] = ContractIdentity.value
         | _ -> false
 
@@ -263,7 +263,7 @@ module internal ApiRoutes =
         }
 
     let internal installationBinding (context: HttpContext) =
-        match context.Request.Headers.TryGetValue "ClaimGrind-Installation" with
+        match context.Request.Headers.TryGetValue HttpNames.InstallationHeader with
         | true, values when values.Count = 1 ->
             Codec.uuid.Read "$.installation" (JsonValue.String(string values[0]))
             |> Result.toOption
@@ -294,7 +294,7 @@ module internal ApiRoutes =
 
             let requiresBinding =
                 Api.requiresInstallation endpoint
-                || context.Request.Headers.ContainsKey "ClaimGrind-Installation"
+                || context.Request.Headers.ContainsKey HttpNames.InstallationHeader
 
             match selection with
             | _ when not (handshake context) ->

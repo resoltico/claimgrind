@@ -512,7 +512,8 @@ module ReceiptCodecs =
                         {
                             Path = path
                             Reason =
-                                "Receipt effects disagree with their parent, operation, act or version."
+                                ProblemReason.Rejected
+                                    "Receipt effects disagree with their parent, operation, act or version."
                         })
             id
         |> named "OperationReceipt"

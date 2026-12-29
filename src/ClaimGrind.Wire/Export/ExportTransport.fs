@@ -30,7 +30,6 @@ module ExportTransport =
     [<Literal>]
     let MaximumObjectBytes = 4194304
 
-    let installationHeader = "ClaimGrind-Installation"
     /// Names the person whom the reply was authorized for. A client drops it for anyone else.
     let requesterHeader = "ClaimGrind-Requester"
     let pageSizeHeader = "ClaimGrind-Export-Page-Size"
@@ -50,35 +49,35 @@ module ExportTransport =
             "ExportRequest"
             [
                 variant
-                    "case.list"
+                    (DisclosureExportQuery.token DisclosureExportQuery.Cases)
                     ExportSelection.Cases
                     (function
                     | ExportSelection.Cases value -> Some value
                     | _ -> None)
                     (record id |> field "selection" id RequestCodecs.caseFilter)
                 variant
-                    "case.summary"
+                    (DisclosureExportQuery.token DisclosureExportQuery.CaseSummary)
                     ExportSelection.CaseSummary
                     (function
                     | ExportSelection.CaseSummary value -> Some value
                     | _ -> None)
                     (record id |> field "selection" id RequestCodecs.caseSummarySelection)
                 variant
-                    "case.timeline"
+                    (DisclosureExportQuery.token DisclosureExportQuery.Timeline)
                     ExportSelection.Timeline
                     (function
                     | ExportSelection.Timeline value -> Some value
                     | _ -> None)
                     (record id |> field "selection" id RequestCodecs.timelineSelection)
                 variant
-                    "reminder.list"
+                    (DisclosureExportQuery.token DisclosureExportQuery.Reminders)
                     ExportSelection.Reminders
                     (function
                     | ExportSelection.Reminders value -> Some value
                     | _ -> None)
                     (record id |> field "selection" id RequestCodecs.reminderSelection)
                 variant
-                    "people.history"
+                    (DisclosureExportQuery.token DisclosureExportQuery.PeopleHistory)
                     ExportSelection.PeopleHistory
                     (function
                     | ExportSelection.PeopleHistory value -> Some value
@@ -150,17 +149,20 @@ module ExportTransport =
                 | ExportFailure.InvalidContinuation _ -> None
         }
 
+    let private filenameOf =
+        function
+        | DisclosureExportQuery.Cases -> "claimgrind-cases.csv"
+        | DisclosureExportQuery.CaseSummary -> "claimgrind-case-summary.csv"
+        | DisclosureExportQuery.Timeline -> "claimgrind-case-timeline.csv"
+        | DisclosureExportQuery.Reminders -> "claimgrind-reminders.csv"
+        | DisclosureExportQuery.PeopleHistory -> "claimgrind-people-history.csv"
+
     let filenamesByQuery =
-        Map.ofList
-            [
-                QueryTaskId.key QueryTaskId.CaseList, "claimgrind-cases.csv"
-                QueryTaskId.key QueryTaskId.CaseSummary, "claimgrind-case-summary.csv"
-                QueryTaskId.key QueryTaskId.CaseTimeline, "claimgrind-case-timeline.csv"
-                QueryTaskId.key QueryTaskId.ReminderList, "claimgrind-reminders.csv"
-                QueryTaskId.key QueryTaskId.PeopleHistory, "claimgrind-people-history.csv"
-            ]
+        Vocabulary.all DisclosureExportQuery.vocabulary
+        |> List.map (fun query -> DisclosureExportQuery.token query, filenameOf query)
+        |> Map.ofList
 
     let filenames = filenamesByQuery |> Map.values |> Seq.toList
 
     let filename selection =
-        filenamesByQuery[ExportSelection.query selection |> QueryTaskId.key]
+        ExportSelection.exportQuery selection |> filenameOf

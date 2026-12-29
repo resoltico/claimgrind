@@ -38,7 +38,7 @@ module internal CaseFieldCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "value outside its wire grammar"
+                        Reason = ProblemReason.Rejected "value outside its wire grammar"
                     }))
             FieldValue.format
 

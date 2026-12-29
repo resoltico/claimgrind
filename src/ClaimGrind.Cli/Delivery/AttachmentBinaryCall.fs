@@ -148,8 +148,8 @@ module internal AttachmentBinaryCall =
                         )
 
                     request.Headers.Authorization <- access.Authorization
-                    request.Headers.Add("ClaimGrind-Installation", installation.ToString("D"))
-                    request.Headers.Add("ClaimGrind-Contract", ContractIdentity.value)
+                    request.Headers.Add(HttpNames.InstallationHeader, installation.ToString("D"))
+                    request.Headers.Add(HttpNames.ContractHeader, ContractIdentity.value)
 
                     request.Headers.Accept.Add(
                         MediaTypeWithQualityHeaderValue AttachmentTransport.downloadMediaType

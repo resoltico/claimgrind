@@ -19,7 +19,7 @@ module internal ReadRowCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "value outside its wire grammar"
+                        Reason = ProblemReason.Rejected "value outside its wire grammar"
                     }))
             format
 
@@ -143,7 +143,7 @@ module internal ReadRowCodecs =
         |> field "claimed" _.Claimed (nullable (decimalTotal false))
         |> field "payable" _.Payable (nullable (decimalTotal false))
         |> field "netPaid" _.NetPaid (nullable (decimalTotal true))
-        |> buildResult (fun path reason -> { Path = path; Reason = reason })
+        |> buildResult Problem.rejected
         |> named "CaseCurrencyContribution"
 
     let private contributions =
@@ -158,7 +158,9 @@ module internal ReadRowCodecs =
                     Error
                         {
                             Path = path
-                            Reason = "Contribution currencies must be in strict order."
+                            Reason =
+                                ProblemReason.Rejected
+                                    "Contribution currencies must be in strict order."
                         })
             id
 

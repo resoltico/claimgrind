@@ -33,7 +33,7 @@ module RetainedOperation =
         RetainedOperationProblem.Content
             {
                 Field = problem.Path
-                Message = problem.Reason
+                Message = ProblemReason.text problem.Reason
             }
 
     let private any (inputs: InputMap) =
@@ -173,7 +173,8 @@ module RetainedOperation =
                             Error
                                 {
                                     Path = "$"
-                                    Reason = "Private content is not canonical."
+                                    Reason =
+                                        ProblemReason.Rejected "Private content is not canonical."
                                 })
                     |> Result.map (fun (inputs, values) -> Some inputs, values)
                     |> Result.mapError contentProblem)

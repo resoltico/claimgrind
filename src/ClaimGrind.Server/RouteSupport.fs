@@ -135,11 +135,10 @@ module internal RouteSupport =
     let invalidStructure context value (problem: Problem) =
         let reason =
             match problem.Reason with
-            | "unexpected object member" -> BodyProblemReason.MemberUnknown
-            | reason when reason.StartsWith("missing member ", StringComparison.Ordinal) ->
-                BodyProblemReason.MemberMissing
-            | "missing or duplicate member" -> BodyProblemReason.MemberMissing
-            | _ -> BodyProblemReason.Schema
+            | ProblemReason.MemberUnknown -> BodyProblemReason.MemberUnknown
+            | ProblemReason.MemberMissing _
+            | ProblemReason.MemberNotSingle -> BodyProblemReason.MemberMissing
+            | ProblemReason.Rejected _ -> BodyProblemReason.Schema
 
         inputProblem context (HostInputProblem.Body(pointerFor problem.Path value, reason))
 

@@ -38,7 +38,8 @@ module ResponseScalars =
                     Error
                         {
                             Path = path
-                            Reason = "Expected a canonical exact decimal total."
+                            Reason =
+                                ProblemReason.Rejected "Expected a canonical exact decimal total."
                         })
             DecimalTotal.format
         |> named name
@@ -111,7 +112,7 @@ module ResponseScalars =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "value outside its wire grammar"
+                        Reason = ProblemReason.Rejected "value outside its wire grammar"
                     }))
             format
 
@@ -144,7 +145,8 @@ module ResponseScalars =
         |> buildResult (fun path _ ->
             {
                 Path = path
-                Reason = "At least one party name or detail must be present."
+                Reason =
+                    ProblemReason.Rejected "At least one party name or detail must be present."
             })
         |> named "PartyContent"
 
@@ -167,7 +169,7 @@ module ResponseScalars =
         |> buildResult (fun path _ ->
             {
                 Path = path
-                Reason = "Invalid currency precision."
+                Reason = ProblemReason.Rejected "Invalid currency precision."
             })
         |> named "Money"
 

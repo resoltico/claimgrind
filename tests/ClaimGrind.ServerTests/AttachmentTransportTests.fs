@@ -213,7 +213,7 @@ let private csrf () =
             context.Request.Headers.Cookie <- "__Host-ClaimGrindSession=opaque"
             context.Request.Headers.Origin <- origin.GetLeftPart UriPartial.Authority
             context.Request.ContentType <- "multipart/form-data; boundary=x"
-            context.Request.Headers[RequestGate.antiforgeryHeader] <- tokens
+            context.Request.Headers[HttpNames.AntiforgeryHeader] <- tokens
 
             let! result =
                 RequestGate.actorUpload
@@ -434,11 +434,11 @@ let private protectedIngress () =
                 (fun request -> request.Headers.Authorization <- "Bearer synthetic"),
                 401
                 "missing antiforgery",
-                (fun request -> request.Headers.Remove RequestGate.antiforgeryHeader |> ignore),
+                (fun request -> request.Headers.Remove HttpNames.AntiforgeryHeader |> ignore),
                 403
                 "duplicated antiforgery",
                 (fun request ->
-                    request.Headers[RequestGate.antiforgeryHeader] <-
+                    request.Headers[HttpNames.AntiforgeryHeader] <-
                         StringValues [| browser.Token; browser.Token |]),
                 403
             ] do
@@ -523,7 +523,7 @@ let private oversizedUnread () =
                         request.ContentLength <- Nullable(int64 size)
 
                         if not valid then
-                            request.Headers[RequestGate.antiforgeryHeader] <- "invalid")
+                            request.Headers[HttpNames.AntiforgeryHeader] <- "invalid")
                     CancellationToken.None
 
             use reply = response.Response.Body

@@ -38,7 +38,7 @@ module WorkCodecs =
         |> field "kind" Reminder.kind (VocabularyCodec.create ReminderKind.vocabulary)
         |> field "state" Reminder.state (VocabularyCodec.create ReminderState.vocabulary)
         |> field "doneOn" Reminder.doneOn (nullable calendarDate)
-        |> buildResult (fun path reason -> { Path = path; Reason = reason })
+        |> buildResult Problem.rejected
         |> named "Reminder"
 
     let party =

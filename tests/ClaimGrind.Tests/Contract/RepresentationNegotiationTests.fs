@@ -67,7 +67,8 @@ let tests =
                             codec
                             (Encoding.UTF8.GetBytes
                                 """{"representation":"HUMAN","document":{"regions":[]}}""")
-                        |> Result.defaultWith (fun error -> failtest error.Reason)
+                        |> Result.defaultWith (fun error ->
+                            failtest (ProblemReason.text error.Reason))
 
                     Expect.isTrue
                         (RepresentationReply.matches Representation.Human decoded)

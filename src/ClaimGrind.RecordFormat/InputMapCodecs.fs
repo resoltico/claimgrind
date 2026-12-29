@@ -16,7 +16,7 @@ module InputMapCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "Invalid retained case selection."
+                        Reason = ProblemReason.Rejected "Invalid retained case selection."
                     }))
             CaseSelector.authored
 
@@ -86,7 +86,9 @@ module InputMapCodecs =
                             Error
                                 {
                                     Path = path
-                                    Reason = "Collection ordinals must be contiguous."
+                                    Reason =
+                                        ProblemReason.Rejected
+                                            "Collection ordinals must be contiguous."
                                 })
                     (List.mapi (fun ordinal value -> ordinal, value))
 
@@ -134,7 +136,7 @@ module InputMapCodecs =
                     Error
                         {
                             Path = path
-                            Reason = "Invalid input collection."
+                            Reason = ProblemReason.Rejected "Invalid input collection."
                         }
                 ))
             (fun (inputs: InputMap) ->

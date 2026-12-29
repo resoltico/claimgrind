@@ -25,7 +25,7 @@ module internal RecordCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "Invalid accepted scalar format."
+                        Reason = ProblemReason.Rejected "Invalid accepted scalar format."
                     }))
             format
 
@@ -50,7 +50,7 @@ module internal RecordCodecs =
                 |> List.choose (fun (field, value) ->
                     value |> Option.map (fun value -> field, value))
                 |> create
-                |> Result.mapError (fun reason -> { Path = path; Reason = reason }))
+                |> Result.mapError (Problem.rejected path))
             (values >> List.map (fun (field, value) -> field, Some value) >> Map.ofList)
 
     let registration =

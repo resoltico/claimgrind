@@ -38,7 +38,7 @@ module CheckpointRecord =
         |> buildResult (fun path () ->
             {
                 Path = path
-                Reason = "Invalid installation checkpoint."
+                Reason = ProblemReason.Rejected "Invalid installation checkpoint."
             })
         |> named "InstallationCheckpoint"
 

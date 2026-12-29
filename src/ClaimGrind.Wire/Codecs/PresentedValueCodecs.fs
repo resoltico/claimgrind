@@ -37,7 +37,7 @@ module PresentedValueCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "Value outside its presentation grammar."
+                        Reason = ProblemReason.Rejected "Value outside its presentation grammar."
                     }))
             format
 
@@ -156,7 +156,7 @@ module PresentedValueCodecs =
                         |> Result.mapError (fun _ ->
                             {
                                 Path = path
-                                Reason = "Invalid currency precision."
+                                Reason = ProblemReason.Rejected "Invalid currency precision."
                             }))
                     (function
                     | PresentedValue.Money value ->

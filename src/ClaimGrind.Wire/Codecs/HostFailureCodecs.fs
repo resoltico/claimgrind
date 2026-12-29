@@ -116,7 +116,8 @@ module HostFailureCodecs =
                         Error
                             {
                                 Path = path
-                                Reason = "Invalid host failure code and phase."
+                                Reason =
+                                    ProblemReason.Rejected "Invalid host failure code and phase."
                             }))
         |> Codec.named "HostFailure"
 

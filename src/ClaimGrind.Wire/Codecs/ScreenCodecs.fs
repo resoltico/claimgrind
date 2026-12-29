@@ -478,6 +478,6 @@ module ScreenCodecs =
                  PresentationStructure.regions
                  regions)
         |> optionalField "currentGroups" (_.CurrentGroups >> supplied) (list 2 currentGroup)
-        |> buildResult (fun path reason -> { Path = path; Reason = reason })
+        |> buildResult Problem.rejected
         |> fun codec -> restrict codec.Schema PresentationStructure.screen codec
         |> named "Screen"
