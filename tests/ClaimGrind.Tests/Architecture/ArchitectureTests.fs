@@ -68,22 +68,31 @@ let private check rule (assembly: Assembly) =
         (assembly.GetName().Name |> nonNull)
         (ApiRules.subjects assembly)
 
-let private rejects rule (fixture: System.Type) =
+/// Selects from the same subjects as a product's, so a control disappears with what it stands for.
+let private rejectsMatching rule name pattern =
     let subjects =
-        ApiRules.subjects fixture.Assembly
-        |> fun selected -> selected.And().HaveFullName(fixture.FullName |> nonNull)
+        (ApiRules.subjects typeof<ClockCall>.Assembly).And().HaveFullNameMatching pattern
 
     Expect.isFalse
         (subjects.GetObjects model.Value |> Seq.isEmpty)
-        "The compiled negative fixture must be present"
+        $"The subjects include the compiled control {name}"
 
     Expect.isFalse
         ((ApiRules.rule model.Value rule subjects).HasNoViolations model.Value)
-        "The rule detects a compiled violation, rather than only throwing"
+        $"The rule detects {name}, rather than only throwing"
 
     Expect.throwsT<InvalidOperationException>
-        (fun () -> ApiRules.check model.Value rule fixture.Name subjects)
-        "The compiled prohibited dependency must be detected"
+        (fun () -> ApiRules.check model.Value rule name subjects)
+        $"The prohibited dependency of {name} must be reported"
+
+let private rejects rule (fixture: System.Type) =
+    let name = fixture.FullName |> nonNull
+    rejectsMatching rule name ("^" + RegularExpressions.Regex.Escape name + "$")
+
+/// F# compiles a closure or task body to a type named after its member.
+let private rejectsDeferred rule members =
+    for name in members do
+        rejectsMatching rule name (@"\+" + name + "@")
 
 let private explicitInputs = ArchitectureRule.NotReach ApiRules.surroundings
 
@@ -171,6 +180,8 @@ let private ambientEffects () =
             ApiRules.check model.Value explicitInputs name selected
         else
             check explicitInputs assembly
+
+    rejectsDeferred explicitInputs [ "ClockInClosure"; "ClockInTask" ]
 
 let private importedReference projects =
     let directory = Directory.CreateTempSubdirectory("claimgrind-project-edge-")
@@ -282,6 +293,7 @@ let private serializer () =
         check ArchitectureRule.Serializer (Assembly.Load name)
 
     rejects ArchitectureRule.Serializer typeof<JsonSerializerCall>
+    rejectsDeferred ArchitectureRule.Serializer [ "SerializerInClosure"; "SerializerInTask" ]
 
 let private taskModules () =
     for assembly in products.Value do
@@ -317,5 +329,9 @@ let tests =
             testCase "Json, Wire and RecordFormat avoid JsonSerializer" serializer
             testCase "closed wire vocabularies use the typed codec adapter" (fun () ->
                 check ArchitectureRule.ClosedVocabularyCodecs (Assembly.Load "ClaimGrind.Wire")
-                rejects ArchitectureRule.ClosedVocabularyCodecs typeof<DirectEnumeration>)
+                rejects ArchitectureRule.ClosedVocabularyCodecs typeof<DirectEnumeration>
+
+                rejectsDeferred
+                    ArchitectureRule.ClosedVocabularyCodecs
+                    [ "EnumerationInClosure"; "EnumerationInTask" ])
         ]

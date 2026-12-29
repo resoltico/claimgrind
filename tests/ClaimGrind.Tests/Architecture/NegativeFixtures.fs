@@ -5,8 +5,17 @@ open ClaimGrind.Domain
 open ClaimGrind.Wire
 
 
+/// A deferred body keeps its call in a compiler-generated type outside the declaring one. The
+/// architecture tests select that type by the member's name.
 type ClockCall =
     static member Read() = DateTimeOffset.UtcNow
+    static member ClockInClosure() = fun () -> DateTimeOffset.UtcNow
+
+    static member ClockInTask() =
+        task {
+            do! System.Threading.Tasks.Task.CompletedTask
+            return DateTimeOffset.UtcNow
+        }
 
 type EnvironmentCall =
     static member Read() = Environment.MachineName
@@ -43,11 +52,27 @@ type JsonSerializerCall =
     static member Write() =
         System.Text.Json.JsonSerializer.Serialize("control")
 
+    static member SerializerInClosure() =
+        fun () -> System.Text.Json.JsonSerializer.Serialize("control")
 
+    static member SerializerInTask() =
+        task {
+            do! System.Threading.Tasks.Task.CompletedTask
+            return System.Text.Json.JsonSerializer.Serialize("control")
+        }
 
 type DirectEnumeration =
     static member Read() =
         ClaimGrind.Json.Codec.enumeration [ 0, "ZERO" ]
+
+    static member EnumerationInClosure() =
+        fun () -> ClaimGrind.Json.Codec.enumeration [ 0, "ZERO" ]
+
+    static member EnumerationInTask() =
+        task {
+            do! System.Threading.Tasks.Task.CompletedTask
+            return ClaimGrind.Json.Codec.enumeration [ 0, "ZERO" ]
+        }
 
 
 type TaskModuleFromClient =
