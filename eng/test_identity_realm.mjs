@@ -9,6 +9,7 @@ import {
   sessionMaximumSeconds,
   signInClients,
 } from "../deployment/identity-realm.mjs";
+import { requireStrongFactors } from "../deployment/identity-realm-state.mjs";
 
 const newRealm = importedRealm({
   webOrigin: "https://claimgrind.test",
@@ -105,6 +106,49 @@ test("a passkey verifies the person, and nobody is handed recovery codes", () =>
   assert.equal(enabled.CONFIGURE_RECOVERY_AUTHN_CODES, false);
   // An import that names any action creates no other, so the owner's must be named.
   for (const action of newRealm.users[0].requiredActions) assert.equal(enabled[action], true);
+});
+
+test("a code that changed while it was typed still works", () => {
+  assert.equal(newRealm.otpPolicyLookAheadWindow, 1);
+});
+
+test("a realm may be stricter than declared, never weaker", () => {
+  const withSettings = (settings) => () => requireStrongFactors({ ...newRealm, ...settings });
+  for (const settings of [
+    {},
+    { webAuthnPolicyPasswordlessExtraOrigins: [] },
+    { otpPolicyLookAheadWindow: 0 },
+    { otpPolicyDigits: 8, otpPolicyAlgorithm: "HmacSHA256" },
+    { webAuthnPolicyPasswordlessRpEntityName: "Another name" },
+    { failureFactor: 1, bruteForceStrategy: "LINEAR", permanentLockout: true },
+  ]) {
+    assert.doesNotThrow(withSettings(settings), JSON.stringify(settings));
+  }
+  for (const [settings, refusal] of [
+    [{ webAuthnPolicyPasswordlessUserVerificationRequirement: "preferred" }, /verify the person/u],
+    [{ webAuthnPolicyPasswordlessExtraOrigins: ["https://elsewhere.test"] }, /another address/u],
+    [{ otpPolicyType: "hotp" }, /codes that are shorter, older/u],
+    [{ otpPolicyCodeReusable: true }, /used before/u],
+    [{ otpPolicyDigits: 5 }, /shorter/u],
+    [{ otpPolicyLookAheadWindow: 2 }, /older/u],
+    [{ otpPolicyPeriod: 31 }, /older/u],
+    [{ otpPolicyPeriod: 0 }, /older/u],
+    [{ otpPolicyPeriod: 10, otpPolicyLookAheadWindow: 4 }, /older/u],
+    [{ bruteForceProtected: false }, /more wrong/u],
+    [{ failureFactor: 0 }, /more wrong/u],
+    [{ failureFactor: 11 }, /more wrong/u],
+    [{ waitIncrementSeconds: 59 }, /more wrong/u],
+    [{ maxFailureWaitSeconds: 899 }, /more wrong/u],
+    [{ quickLoginCheckMilliSeconds: 0 }, /more wrong/u],
+    [{ minimumQuickLoginWaitSeconds: 0 }, /more wrong/u],
+    [{ maxDeltaTimeSeconds: 43_199 }, /more wrong/u],
+    // A setting that Keycloak no longer reports is no proof of strength.
+    [{ otpPolicyDigits: undefined }, /shorter/u],
+    [{ otpPolicyLookAheadWindow: undefined }, /older/u],
+    [{ failureFactor: undefined }, /more wrong/u],
+  ]) {
+    assert.throws(withSettings(settings), refusal, JSON.stringify(settings));
+  }
 });
 
 test("the owner's code is kept as a digest, and every new code differs", () => {

@@ -620,11 +620,16 @@ In the evaluation realm, and as a recommendation for your own:
 - **The account page can remove a factor.** Someone at a signed-in, unattended browser can open that
   page while the provider's session lasts, up to 8 hours. The provider
   [records it](#what-the-provider-records). Have people sign out of the provider when they finish.
-- **Wrong passwords or codes lock an account for a while.** A stranger who knows a user name can so
-  keep out someone who has only a password and an authenticator app. A passkey still works during a
-  lockout. The sign-in page does not say that an account is locked, because that would tell a stranger
-  that it exists; the provider's events do. [Resetting the sign-in](#reset-a-persons-sign-in) ends a
-  lockout, and so does **Unlock** on the user's page in Keycloak's administration console.
+- **An authenticator code works once**, during its own 30 seconds and the 30 before and after them, so
+  a code that changes while someone types it still counts. In your own Keycloak realm, set the **Look
+  around window** of the OTP policy to 1; without it, an imported realm allows no difference at all.
+- **Wrong passwords or codes lock an account for a while**, for a minute after ten and then for
+  longer. That slows down guessing and does not end it. A stranger who knows a user name can so keep
+  out someone who has only a password and an authenticator app. A passkey still works during a
+  lockout. The sign-in page does not say that an account is locked, because that would tell a
+  stranger that it exists; the provider's events do. [Resetting the
+  sign-in](#reset-a-persons-sign-in) ends a lockout. At your own Keycloak, so does **Unlock** on the
+  user's page in the administration console, which the evaluation stack does not have.
 
 ### Approvals
 
@@ -678,8 +683,10 @@ node deployment/reset-sign-in.mjs CONFIG USERNAME
   account with a temporary password and a one-time code. If it is interrupted, the account stays
   disabled; run it again.
 - It first checks that the realm still asks everyone for what the [evaluation
-  realm](../deployment/identity-realm.mjs) declares. If someone changed that, it names the difference
-  and changes nothing.
+  realm](../deployment/identity-realm.mjs) declares, and has not loosened the limits on
+  authenticator codes, on wrong passwords and codes or on the addresses where passkeys work. If
+  someone changed that, it names the difference and changes nothing. A stricter choice, such as
+  fewer attempts or a longer wait, is fine.
 - It works through a temporary administration client in Keycloak's `master` realm, `claimgrind-setup-`
   and eight characters. It prints that name first and its removal at the end. The next run removes a
   client that an interrupted one left, so run it once at a time.
@@ -792,7 +799,7 @@ provider. The evaluation stack has Keycloak keep these events for 90 days in the
 
 - successful sign-ins and sign-outs;
 - a password, authenticator app or passkey that was added, changed or removed;
-- a temporary lockout after repeated wrong passwords;
+- a temporary lockout after repeated wrong passwords or codes;
 - every change that an operator makes through Keycloak's administration interface, without the
   values.
 

@@ -17,6 +17,7 @@
     "e2e/approval-smoke.mjs",
     "e2e/provider-sign-out-smoke.mjs",
     "e2e/failed-sign-ins-smoke.mjs",
+    "e2e/refused-factors-smoke.mjs",
     "../contracts/*.ts",
     "src/protocol/schema.ts",
     "e2e/published-session-driver.mjs"

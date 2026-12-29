@@ -2,8 +2,13 @@
 
 ## [Unreleased]
 
+### Action required
+
+- If someone loosened the evaluation realm's limits on codes, lockout or passkey addresses, put them back; `reset-sign-in.mjs` now refuses it ([details](docs/operating.md#reset-a-persons-sign-in)).
+
 ### Fixed
 
+- A new evaluation stack accepts an authenticator code up to 30 seconds early or late, such as one that changed while you typed it ([details](docs/operating.md#second-factors)).
 - An attachment transfer sent right after the reply to an upload, or to a refused transfer, is no longer refused as busy.
 - The evaluation stack's sign-in page names ClaimGrind and uses one word for signing in, in every language; Latvian texts in Web and the CLI now use that word too.
 

@@ -82,9 +82,33 @@ export const factorTypes = ["webauthn-passwordless", "otp"];
 // A passkey counts as both factors only because the device must verify the person, by a PIN,
 // fingerprint or face. Without that, a security key that someone finds would be enough.
 export const passkeyPolicy = {
-  webAuthnPolicyPasswordlessRpEntityName: "ClaimGrind",
   webAuthnPolicyPasswordlessUserVerificationRequirement: "required",
   webAuthnPolicyPasswordlessResidentKey: "required",
+};
+
+// Without the window Keycloak takes none at all, not its default of one step, and refuses a code that
+// changed while it was typed. The window counts steps before and after the present one.
+export const authenticatorCodePolicy = {
+  otpPolicyType: "totp",
+  otpPolicyAlgorithm: "HmacSHA1",
+  otpPolicyDigits: 6,
+  otpPolicyPeriod: 30,
+  otpPolicyLookAheadWindow: 1,
+  otpPolicyCodeReusable: false,
+};
+
+// Six digits are a second factor only while few can be tried. Wrong passwords and codes count
+// together; passkeys, which nobody can guess, neither count nor stop working.
+export const guessingPolicy = {
+  bruteForceProtected: true,
+  bruteForceStrategy: "MULTIPLE",
+  failureFactor: 10,
+  waitIncrementSeconds: 60,
+  maxFailureWaitSeconds: 900,
+  maxDeltaTimeSeconds: 43_200,
+  quickLoginCheckMilliSeconds: 1000,
+  minimumQuickLoginWaitSeconds: 60,
+  permanentLockout: false,
 };
 
 // What the provider can ask of a person, and so what people can set up. Keycloak would hand out a set of
@@ -284,22 +308,11 @@ export const importedRealm = ({
   internationalizationEnabled: true,
   supportedLocales: ["en", "lv", "ar", "ko", "zh-Hans", "zh-Hant", "ja", "es", "de"],
   defaultLocale: "en",
-  bruteForceProtected: true,
-  bruteForceStrategy: "MULTIPLE",
-  failureFactor: 10,
-  waitIncrementSeconds: 60,
-  maxFailureWaitSeconds: 900,
-  maxDeltaTimeSeconds: 43_200,
-  quickLoginCheckMilliSeconds: 1000,
-  minimumQuickLoginWaitSeconds: 60,
-  permanentLockout: false,
+  ...guessingPolicy,
   passwordPolicy:
     "length(15) and maxLength(128) and notUsername and notEmail and passwordHistory(5)",
-  otpPolicyType: "totp",
-  otpPolicyAlgorithm: "HmacSHA1",
-  otpPolicyDigits: 6,
-  otpPolicyPeriod: 30,
-  otpPolicyCodeReusable: false,
+  ...authenticatorCodePolicy,
+  webAuthnPolicyPasswordlessRpEntityName: "ClaimGrind",
   ...passkeyPolicy,
   requiredActions: [...requiredActions, ...otherActions].map((action) => ({
     ...action,

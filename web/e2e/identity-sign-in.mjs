@@ -21,7 +21,7 @@ const replace = (file, contents) => {
   renameSync(temporary, file);
 };
 
-// RFC 6238 with Keycloak's default policy: HMAC-SHA1, 6 digits, 30 second steps.
+// RFC 6238 as the realm declares it: HMAC-SHA1, 6 digits, 30 second steps.
 export const totp = (secret, step) => {
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(step));
@@ -43,6 +43,15 @@ const freshCode = async (configuration, secret) => {
   }
   replace(step, `${current}\n`);
   return totp(secret, current);
+};
+
+/** Where the form `id` of a page of the provider sends its fields. */
+export const formAction = (page, id) => {
+  const action = new RegExp(`<form[^>]*id="${id}"[^>]*action="([^"]+)"`, "u").exec(page)?.[1];
+  if (action === undefined) {
+    throw new Error(`The provider showed no form ${id}.`);
+  }
+  return action.replaceAll("&amp;", "&");
 };
 
 const visible = async (locator) => (await locator.count()) > 0 && locator.first().isVisible();

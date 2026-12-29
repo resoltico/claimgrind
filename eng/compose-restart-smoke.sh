@@ -1278,6 +1278,11 @@ node "${build_source}/web/e2e/changed-realm-smoke.mjs" "${config}" \
   "https://identity.localhost:${identity_port}" "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}"
 echo 'A reset refuses a realm that an operator weakened and changes nothing; the checks above see a realm that lets a password alone in, and ClaimGrind refuses that password.'
 
+# Changes the provider's record of events for its own time, so it follows everything that counts them.
+node "${build_source}/web/e2e/refused-factors-smoke.mjs" "${config}" \
+  "https://identity.localhost:${identity_port}"
+echo 'The provider refuses used, old and guessed codes, and passkeys that are unverified, from another address, removed or of a disabled account.'
+
 # The writer names why it refused each of the approvals above. It holds the second line for a minute.
 verify_approval_refusals() {
   local log="${work}/approvals.log" cause
