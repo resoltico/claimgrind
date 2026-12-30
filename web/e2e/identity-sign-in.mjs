@@ -62,7 +62,9 @@ const submit = (page, button) =>
 // Nobody should have to scroll sideways, on a phone either.
 const requireFit = async (page, name) => {
   const beyond = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  if (beyond > 0) throw new Error(`The provider's page for ${name} is ${beyond} pixels too wide.`);
+  if (beyond > 0) {
+    throw new Error(`The provider's page for ${name} is ${beyond} pixels too wide.`);
+  }
 };
 
 // Answers the provider's pages until `done(url)`. `steps` are the pages this sign-in may show, each
