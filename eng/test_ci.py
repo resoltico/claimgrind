@@ -372,7 +372,7 @@ class QualificationTests(unittest.TestCase):
         success = {
             name: {"result": "success"}
             for name in (
-                "configuration", "lint", "unit", "release_artifacts", "distribution", "integration", "server",
+                "configuration", "format_and_workflows", "unit", "release_artifacts", "distribution", "integration", "server",
                 "frontend", "acceptance_native", "acceptance", "advisories", "compose_restart",
             )
         }

@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from acceptance_shards import JOB_MINUTES, manifest
 
 
-ALWAYS_REQUIRED = {"configuration", "lint", "unit", "release_artifacts", "distribution"}
+ALWAYS_REQUIRED = {"configuration", "format_and_workflows", "unit", "release_artifacts", "distribution"}
 PRODUCT_CHECKS = {"integration", "server", "frontend", "acceptance_native", "acceptance"}
 CONDITIONAL_CHECKS = {"advisories", "compose_restart"}
 

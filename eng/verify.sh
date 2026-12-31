@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-default_stages=(lint unit disclosure frontend workflows advisories integration acceptance)
-fast_stages=(lint unit disclosure frontend)
+default_stages=(format-native unit disclosure frontend workflows advisories integration acceptance)
+fast_stages=(format-native unit disclosure frontend)
 valid_stages=("${default_stages[@]}" postgres server browsers acceptance-native acceptance-browser automation-contract distribution scale)
 
 if [[ $# -eq 1 && "$1" == --help ]]; then
@@ -191,7 +191,7 @@ build_frontend() {
   frontend_built=true
 }
 
-lint() {
+format-native() {
   dotnet tool restore
   dotnet fantomas --check src tests eng
 }
