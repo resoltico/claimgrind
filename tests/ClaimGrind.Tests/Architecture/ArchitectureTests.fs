@@ -261,26 +261,48 @@ let private importedReference projects =
 
         File.WriteAllText(
             properties,
-            $"""<Project><ItemGroup Condition="'$(Configuration)' == 'Release'"><ProjectReference Include="{escaped}" /></ItemGroup></Project>"""
+            $"""<Project><ItemGroup Condition="'$(Configuration)' == 'Release'"><ProjectReference Include="{escaped}" /><PackageReference Include="Npgsql" /><FrameworkReference Include="Microsoft.AspNetCore.App" /><Reference Include="Unlisted" /></ItemGroup></Project>"""
         )
 
         let path = Path.Combine(directory.FullName, "client.fsproj")
         File.WriteAllText(path, "<Project><Import Project=\"edge.props\" /></Project>")
 
-        Expect.isEmpty
-            (ProjectReferences.read ("Debug", None) path)
-            "This imported edge is absent in Debug"
+        let debug = ProjectReferences.read ("Debug", None) path
+        Expect.isEmpty debug.Projects "This imported edge is absent in Debug"
+
+        Expect.isTrue
+            (ProjectReferences.componentsPermitted "ClaimGrind.Wire" debug)
+            "The imported components are absent in Debug"
 
         let references = ProjectReferences.read ("Release", None) path
 
         Expect.equal
-            references
+            references.Projects
             (Set.singleton library)
             "The Release-only imported project edge is evaluated"
 
         Expect.isFalse
-            (ProjectReferences.permitted projects "ClaimGrind.Wire" references)
+            (ProjectReferences.permitted projects "ClaimGrind.Wire" references.Projects)
             "Wire cannot declare the Application edge"
+
+        for kind, only in
+            [
+                "package",
+                { debug with
+                    Packages = references.Packages
+                }
+                "framework",
+                { debug with
+                    Frameworks = references.Frameworks
+                }
+                "assembly",
+                { debug with
+                    Assemblies = references.Assemblies
+                }
+            ] do
+            Expect.isFalse
+                (ProjectReferences.componentsPermitted "ClaimGrind.Wire" only)
+                $"Wire cannot declare the Release-only imported {kind}"
 
         let lookalike = Path.Combine(directory.FullName, "ClaimGrind.Domain.fsproj")
 
@@ -292,7 +314,10 @@ let private importedReference projects =
 
 let private jsonDependencies () =
     let path = Path.Combine(root, "src", "ClaimGrind.Json", "ClaimGrind.Json.fsproj")
-    Expect.isEmpty (ProjectReferences.read ("Debug", None) path) "JSON has no product dependencies"
+
+    Expect.isEmpty
+        (ProjectReferences.read ("Debug", None) path).Projects
+        "JSON has no product dependencies"
 
 let private projectEdges () =
     let projects =
@@ -307,6 +332,11 @@ let private projectEdges () =
         (ProjectReferences.allowed |> Map.keys |> Set.ofSeq)
         "Every product project has an edge policy"
 
+    Expect.equal
+        (projects |> Map.keys |> Set.ofSeq)
+        (ProjectReferences.allowedComponents |> Map.keys |> Set.ofSeq)
+        "Every product project has a package and framework policy"
+
     let configurations =
         ProjectReferences.shippingConfigurations projects["ClaimGrind.Cli"]
 
@@ -317,12 +347,15 @@ let private projectEdges () =
 
     for configuration in configurations do
         for KeyValue(name, path) in projects do
+            let references = ProjectReferences.read configuration path
+
             Expect.isTrue
-                (ProjectReferences.permitted
-                    projects
-                    name
-                    (ProjectReferences.read configuration path))
+                (ProjectReferences.permitted projects name references.Projects)
                 $"{name} evaluated project references for {configuration}"
+
+            Expect.isTrue
+                (ProjectReferences.componentsPermitted name references)
+                $"{name} evaluated packages and frameworks for {configuration}: {references}"
 
     Expect.isTrue
         (ProjectReferences.permitted
@@ -393,7 +426,7 @@ let tests =
                 surroundingsRejected
             testCase "clients use the task registry rather than implementations" taskModules
             testCase "JSON has no project dependencies" jsonDependencies
-            testCase "evaluated product edges" projectEdges
+            testCase "evaluated product edges, packages and frameworks" projectEdges
             testCase "Json, Wire and RecordFormat avoid JsonSerializer" serializer
             testCase "closed wire vocabularies use the typed codec adapter" (fun () ->
                 check ArchitectureRule.ClosedVocabularyCodecs (Assembly.Load "ClaimGrind.Wire")
