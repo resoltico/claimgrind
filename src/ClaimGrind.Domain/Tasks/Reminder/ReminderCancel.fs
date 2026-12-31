@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Reminder.Cancel
+module internal ClaimGrind.Domain.Tasks.Reminder.Cancel
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

@@ -222,7 +222,6 @@ type ArchitectureRule =
     | NotReach of Surroundings list
     | Serializer
     | ClosedVocabularyCodecs
-    | TaskModules
     | DatabaseAccess
 
 let private describe =
@@ -306,16 +305,6 @@ let rule (architecture: Architecture) name (subjects: IObjectProvider<IType>) =
                     | _ -> true)),
             "construct closed enums through VocabularyCodec",
             "Only VocabularyCodec may call the generic enumeration constructor"
-        )
-        :> IArchRule
-    | ArchitectureRule.TaskModules ->
-        clauses.NotDependOnAny(
-            Types()
-                .That()
-                .HaveFullNameMatching(
-                    @"^ClaimGrind\.Domain\.Tasks\.(?!(?:Registry|Task|TaskModule)(?:$|\+))"
-                )
-            |> targets "task implementation modules"
         )
         :> IArchRule
     | ArchitectureRule.DatabaseAccess ->

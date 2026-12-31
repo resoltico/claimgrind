@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Case.RemovePayment
+module internal ClaimGrind.Domain.Tasks.Case.RemovePayment
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

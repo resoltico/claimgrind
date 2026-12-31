@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Link.Add
+module internal ClaimGrind.Domain.Tasks.Link.Add
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

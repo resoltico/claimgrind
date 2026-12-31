@@ -1,5 +1,5 @@
 /// Ends the access a person has obtained so far, and changes nothing else about them.
-module ClaimGrind.Domain.Tasks.People.EndAccess
+module internal ClaimGrind.Domain.Tasks.People.EndAccess
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

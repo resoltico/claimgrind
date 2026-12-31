@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Case.Erase
+module internal ClaimGrind.Domain.Tasks.Case.Erase
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.People.SetProfile
+module internal ClaimGrind.Domain.Tasks.People.SetProfile
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes

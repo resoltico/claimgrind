@@ -301,7 +301,8 @@ let internal replies () : IEndpointOutput list =
                                     Offers =
                                         [
                                             InstallationOffer.Open(
-                                                ClaimGrind.Domain.Tasks.Case.Open.editableInputs
+                                                ClaimGrind.Domain.Tasks.Registry
+                                                    .openCase.EditableInputs
                                             )
                                         ]
                                 }

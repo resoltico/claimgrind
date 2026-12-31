@@ -350,7 +350,7 @@ let private pageAdvice (_: PostgresFixture.Database) (fixture: Fixture) =
 
         Expect.contains
             offers
-            (InstallationOffer.Open(ClaimGrind.Domain.Tasks.Case.Open.editableInputs))
+            (InstallationOffer.Open(ClaimGrind.Domain.Tasks.Registry.openCase.EditableInputs))
             "Same-page people supplies registration advice"
 
         Expect.contains

@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.AttachmentTasks
+module internal ClaimGrind.Domain.Tasks.AttachmentTasks
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

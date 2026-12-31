@@ -1,8 +1,6 @@
 namespace ClaimGrind.Tests.Architecture.NegativeFixtures
 
 open System
-open ClaimGrind.Domain
-open ClaimGrind.Wire
 
 
 /// A deferred body keeps its call in a compiler-generated type outside the declaring one. The
@@ -153,8 +151,3 @@ type DirectEnumeration =
             do! System.Threading.Tasks.Task.CompletedTask
             return ClaimGrind.Json.Codec.enumeration [ 0, "ZERO" ]
         }
-
-
-type TaskModuleFromClient =
-    static member Read() =
-        ClaimGrind.Domain.Tasks.Case.Open.declaration

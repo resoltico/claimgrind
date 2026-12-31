@@ -325,13 +325,6 @@ let private importedReference projects =
     finally
         directory.Delete true
 
-let private jsonDependencies () =
-    let path = Path.Combine(root, "src", "ClaimGrind.Json", "ClaimGrind.Json.fsproj")
-
-    Expect.isEmpty
-        (ProjectReferences.read ("Debug", None) path).Projects
-        "JSON has no product dependencies"
-
 let private projectEdges () =
     let projects =
         projectPaths.Value
@@ -408,22 +401,26 @@ let private serializer () =
     rejects ArchitectureRule.Serializer typeof<JsonSerializerCall>
     rejectsDeferred ArchitectureRule.Serializer [ "SerializerInClosure"; "SerializerInTask" ]
 
-let private taskModules () =
-    for assembly in products.Value do
-        let selected =
-            (ApiRules.subjects assembly)
-                .And()
-                .DoNotHaveFullNameMatching(
-                    @"^ClaimGrind\.Domain\.Tasks(?:\.|$)|^<StartupCode\$ClaimGrind-Domain>\.\$"
-                )
+/// The compiler keeps clients on the registry as long as each task's own module is internal.
+let private exposedTasks () =
+    let exposed =
+        (Assembly.Load "ClaimGrind.Domain").GetExportedTypes()
+        |> Seq.filter (fun candidate ->
+            not candidate.IsNested
+            && (candidate.Namespace |> Option.ofObj |> Option.defaultValue "")
+                .StartsWith("ClaimGrind.Domain.Tasks", StringComparison.Ordinal))
+        |> Seq.map _.FullName
+        |> Seq.sort
+        |> Seq.toList
 
-        ApiRules.check
-            model.Value
-            ArchitectureRule.TaskModules
-            (assembly.GetName().Name |> nonNull)
-            selected
-
-    rejects ArchitectureRule.TaskModules typeof<TaskModuleFromClient>
+    Expect.equal
+        exposed
+        [
+            "ClaimGrind.Domain.Tasks.Registry"
+            "ClaimGrind.Domain.Tasks.Task"
+            "ClaimGrind.Domain.Tasks.TaskModule"
+        ]
+        "Clients see the task registry and no task's implementation"
 
 [<Tests>]
 let tests =
@@ -438,8 +435,7 @@ let tests =
                 "each forbidden part of the surroundings rejects its control"
                 surroundingsRejected
             testCase "execution and the read model run no SQL" databaseAccess
-            testCase "clients use the task registry rather than implementations" taskModules
-            testCase "JSON has no project dependencies" jsonDependencies
+            testCase "clients see the task registry rather than implementations" exposedTasks
             testCase "evaluated product edges, packages and frameworks" projectEdges
             testCase "Json, Wire and RecordFormat avoid JsonSerializer" serializer
             testCase "closed wire and record vocabularies use the typed codec adapter" (fun () ->

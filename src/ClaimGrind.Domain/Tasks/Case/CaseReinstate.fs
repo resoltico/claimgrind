@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Case.Reinstate
+module internal ClaimGrind.Domain.Tasks.Case.Reinstate
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.ResultFlow
