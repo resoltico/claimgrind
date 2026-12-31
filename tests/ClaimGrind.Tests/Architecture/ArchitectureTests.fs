@@ -166,6 +166,47 @@ let private surroundingsRejected () =
         [ string absent ]
         "A target that matches nothing is found even beside one that matches"
 
+/// The types of one Application namespace and its children, for a pattern on full names.
+let private applicationArea name =
+    let area = "ClaimGrind.Application." + name
+
+    // F# startup types retain the source filename, rather than its declaring namespace.
+    let files =
+        Directory.EnumerateFiles(
+            Path.Combine(root, "src", "ClaimGrind.Application"),
+            "*.fs",
+            SearchOption.AllDirectories
+        )
+        |> Seq.filter (fun path ->
+            RegularExpressions.Regex.IsMatch(
+                File.ReadAllText path,
+                @"\Anamespace " + RegularExpressions.Regex.Escape area + @"(\.|\s)"
+            ))
+        |> Seq.map (Path.GetFileNameWithoutExtension >> RegularExpressions.Regex.Escape)
+        |> String.concat "|"
+
+    Expect.isNotEmpty files $"The source files of {area} must be discovered"
+
+    "^"
+    + RegularExpressions.Regex.Escape area
+    + @"(?:\.|$)|^<StartupCode\$ClaimGrind-Application>\.\$(?:"
+    + files
+    + @")(?:\+|$)"
+
+/// Applies a rule to one Application namespace, deferred bodies included.
+let private checkArea rule name =
+    let selected =
+        (ApiRules.subjects (Assembly.Load "ClaimGrind.Application"))
+            .And()
+            .HaveFullNameMatching(applicationArea name)
+
+    Expect.exists
+        (selected.GetObjects model.Value)
+        (fun subject -> subject.FullName.StartsWith("<StartupCode$", StringComparison.Ordinal))
+        $"The subjects of {name} include its deferred bodies"
+
+    ApiRules.check model.Value rule name selected
+
 let private ambientEffects () =
     Expect.isEmpty
         (ApiRules.unmatched model.Value ApiRules.surroundings)
@@ -179,40 +220,35 @@ let private ambientEffects () =
             "ClaimGrind.Application.Contracts"
             "ClaimGrind.RecordFormat"
             "ClaimGrind.ValueFormat"
+            "ClaimGrind.Presentation"
+            "ClaimGrind.CommandLine"
             "ClaimGrind.Application"
         ] do
         let assembly = Assembly.Load name
 
         if name = "ClaimGrind.Application" then
-            // F# startup types retain the source filename, rather than its declaring namespace.
-            let directory = Path.Combine(root, "src", "ClaimGrind.Application")
+            let selected =
+                (ApiRules.subjects assembly)
+                    .And()
+                    .DoNotHaveFullNameMatching(applicationArea "Storage")
 
-            let storageFiles =
-                Directory.EnumerateFiles(directory, "*.fs", SearchOption.AllDirectories)
-                |> Seq.filter (fun path ->
-                    (File.ReadAllText path)
-                        .StartsWith(
-                            "namespace ClaimGrind.Application.Storage",
-                            StringComparison.Ordinal
-                        ))
-                |> Seq.map (
-                    Path.GetFileNameWithoutExtension >> System.Text.RegularExpressions.Regex.Escape
-                )
-                |> String.concat "|"
-
-            Expect.isNotEmpty storageFiles "Storage ownership must be discovered"
-
-            let excluded =
-                @"^ClaimGrind\.Application\.Storage(?:\.|$)|^<StartupCode\$ClaimGrind-Application>\.\$(?:"
-                + storageFiles
-                + @")(?:\+|$)"
-
-            let selected = (ApiRules.subjects assembly).And().DoNotHaveFullNameMatching excluded
             ApiRules.check model.Value explicitInputs name selected
         else
             check explicitInputs assembly
 
     rejectsDeferred explicitInputs [ "ClockInClosure"; "ClockInTask" ]
+
+/// Storage talks to PostgreSQL and takes time and randomness for its records, but nothing else.
+let private storageEffects () =
+    let forbidden =
+        [ "environment"; "filesystem"; "HTTP"; "sockets"; "name resolution"; "console" ]
+
+    let parts =
+        ApiRules.surroundings
+        |> List.filter (fun part -> List.contains part.Name forbidden)
+
+    Expect.equal parts.Length forbidden.Length "Every named part of the surroundings is found"
+    checkArea (ArchitectureRule.NotReach parts) "Storage"
 
 let private importedReference projects =
     let directory = Directory.CreateTempSubdirectory("claimgrind-project-edge-")
@@ -351,6 +387,7 @@ let tests =
             testCase
                 "pure projects reject ambient effects including timezone and resources"
                 ambientEffects
+            testCase "storage reaches no files, network, environment or console" storageEffects
             testCase
                 "each forbidden part of the surroundings rejects its control"
                 surroundingsRejected
