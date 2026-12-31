@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { importedRealm } from "../deployment/identity-realm.mjs";
 import { faultsOf, messagesIn } from "../deployment/identity-theme/check-texts.mjs";
+import { otherPages } from "../deployment/identity-theme/reachable-texts.mjs";
 
 const messageFiles = new URL("../deployment/identity-theme/messages/", import.meta.url);
 
@@ -41,6 +42,19 @@ test("the realm is set as reachable-texts.mjs assumes", () => {
   for (const client of realm.clients) {
     assert.notEqual(client.consentRequired, true, `${client.clientId}: ${advice}`);
   }
+});
+
+test("the image leaves out device sign-in, as reachable-texts.mjs assumes", () => {
+  const image = readFileSync(new URL("../deployment/Dockerfile", import.meta.url), "utf8");
+  const disabled = [...image.matchAll(/ --features-disabled=(\S+)/gu)].map(([, names]) => names);
+  assert.equal(disabled.length, 1, "One command builds the provider and names what it leaves out.");
+  assert.ok(
+    disabled[0].split(",").includes("device-flow"),
+    "Sort the pages and texts of device sign-in in reachable-texts.mjs.",
+  );
+  assert.deepEqual(otherPages["the image leaves out device sign-in"], [
+    "login-oauth2-device-verify-user-code",
+  ]);
 });
 
 test("a message file is read as Java reads it", () => {
