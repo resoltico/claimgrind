@@ -135,7 +135,7 @@ let tests =
                     let encoded =
                         snapshot () |> CaseRecord.encodeSnapshot |> Encoding.UTF8.GetString
 
-                    Expect.equal InstallationFormat.Current 4 "Fresh installation grammar"
+                    Expect.equal InstallationFormat.Current 5 "Fresh installation grammar"
 
                     for altered in
                         [

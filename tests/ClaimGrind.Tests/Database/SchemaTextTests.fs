@@ -43,6 +43,27 @@ let tests =
                     "An unknown name is found"
 
                 Expect.isEmpty (missing sql names) "Every inventoried name exists")
+            // The lengths that people may enter are the domain's; storage bounds bytes. A time zone's
+            // name comes from the system's own list, and the witness owns the limit of a correction's reason,
+            // which its administrator types in SQL.
+            testCase "storage repeats no limit on the characters of a text" (fun () ->
+                let counted sql =
+                    Regex.Matches(
+                        sql,
+                        @"\b(?:char_length|character_length|length)\((\w+)\)\s*(?:BETWEEN|[<>=])"
+                    )
+                    |> Seq.map (fun found -> found.Groups[1].Value)
+                    |> Set.ofSeq
+
+                Expect.equal
+                    (counted "CHECK (char_length(name) BETWEEN 1 AND 200)")
+                    (set [ "name" ])
+                    "A repeated limit is found"
+
+                Expect.equal
+                    (counted (read "baseline.sql" + read "witness.sql"))
+                    (set [ "business_time_zone"; "reason" ])
+                    "No other column counts characters")
             // The witness administrator types the reason in SQL, and verify must be able to read it.
             testCase "the witness admits exactly the gap reasons that verify reads" (fun () ->
                 let admitted =
