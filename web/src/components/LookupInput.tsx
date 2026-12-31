@@ -1,3 +1,4 @@
+import { limits } from "@contracts/client";
 import { useCallback, useState } from "react";
 import { Button } from "../ui/Button";
 import { PageMoves } from "../ui/PageMoves";
@@ -151,7 +152,7 @@ const LookupChoices = ({ caseId, lookup, checking = false, ...props }: Props) =>
   const input = useCallback(
     (cursor: string | null) => ({
       target: { kind: "ID" as const, caseId },
-      limit: 50,
+      limit: limits.maximumPageSize,
       ...(cursor === null ? {} : { cursor }),
     }),
     [caseId],

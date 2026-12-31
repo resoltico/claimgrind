@@ -10,7 +10,7 @@ import {
   type OperationTaskDefinition,
 } from "@contracts/client";
 import { diagnosticMessageKeys } from "@contracts/messages";
-import { usableSelectionId } from "../routing/routes";
+import { isCanonicalUuid } from "../protocol/uuid";
 import { grantFields, grantTarget } from "./grantTargetDraft";
 
 import { operationTask, taskScalar } from "../protocol/taskCatalog";
@@ -72,7 +72,7 @@ const admitCaseSelection = (
   }
   if (mode === "ID") {
     const caseId = text.toLowerCase();
-    if (!usableSelectionId(caseId)) {
+    if (!isCanonicalUuid(caseId)) {
       recordSelectionIssue(issues, input, diagnosticMessageKeys.CASE_ID_REQUIRED, row);
       return undefined;
     }

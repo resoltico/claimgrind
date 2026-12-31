@@ -512,7 +512,7 @@ test("an open preview stays through refreshes and returns after a mask, without 
     expect(close).toHaveFocus();
   });
   for (const _ of [1, 2, 3]) {
-    await act(() => cache.revalidate());
+    await act(() => cache.refreshes.revalidate());
   }
   expect(list).toHaveBeenCalledTimes(4);
   expect(picture).toBeVisible();
@@ -549,7 +549,7 @@ test.each([
     list.mockResolvedValue(listed(sequence, digest));
     await chooseAttachmentAction("Try preview");
     await screen.findByRole("img", { name: filename });
-    await act(() => cache.revalidate());
+    await act(() => cache.refreshes.revalidate());
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The preview closed because the attachments changed.",
     );
@@ -567,7 +567,7 @@ test("a refresh that brings another sequence keeps the list and the focus in it"
   act(() => {
     menu.focus();
   });
-  await act(() => cache.revalidate());
+  await act(() => cache.refreshes.revalidate());
   expect(cache.attachmentDisclosure(selected.caseId)).toBe(4);
   expect(rowMenu()).toBe(menu);
   expect(menu).toHaveFocus();
@@ -686,7 +686,7 @@ test("a download goes on through masks and refreshes and is saved once, also whi
   await screen.findByText("Attachment transfer in progress.");
   for (const _ of [1, 2, 3]) {
     clock.pass(13_000);
-    await act(() => cache.revalidate());
+    await act(() => cache.refreshes.revalidate());
   }
   act(() => {
     cache.invalidate();
@@ -1113,7 +1113,7 @@ const mockAcceptedReceipt = (document: HumanDocument, operationId: string) => ({
 });
 
 const mountCaseWithPendingRecovery = (actId: "attachment.withdraw" | "attachment.add") => {
-  const { credential, sessionEpoch, ...scope } = testWorkspaceIdentity;
+  const { sessionEpoch, ...scope } = testWorkspaceIdentity;
   const record = { ...recoveryRecord(), ...scope, subject: "ATTACHMENT" as const, act: actId };
   const pending = Promise.withResolvers<Awaited<ReturnType<typeof service.operationGet>>>();
   const lookup = vi.spyOn(service, "operationGet").mockReturnValue(pending.promise);
@@ -1134,7 +1134,7 @@ const mountCaseWithPendingRecovery = (actId: "attachment.withdraw" | "attachment
         }}
       />
       <JournalContext value={journal}>
-        <RecoveryProvider identity={{ ...scope, credential, sessionEpoch }}>
+        <RecoveryProvider identity={{ ...scope, sessionEpoch }}>
           <CaseDetail
             target={selected}
             reloadSignal={0}

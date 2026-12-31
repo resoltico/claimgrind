@@ -1,3 +1,4 @@
+import { isCanonicalUuid } from "../protocol/uuid";
 import { parseReminderPageQuery } from "./reminderQuery";
 import { isCaseAct } from "../operation/metadata";
 import { operationTask } from "../protocol/taskCatalog";
@@ -54,11 +55,6 @@ export const referencePath = (reference: string): string =>
   `/cases/reference/${referenceSegment(reference)}`;
 const selectionBinding = (act: string) => (isCaseAct(act) ? operationTask(act).binding : null);
 
-export const usableSelectionId = (value: unknown): value is string =>
-  typeof value === "string" &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(value) &&
-  value !== "00000000-0000-0000-0000-000000000000";
-
 /** Only a declared row identity belongs in the route. Reviewed facts come from current controls. */
 export const actPath = (
   target: CaseSelector,
@@ -72,7 +68,7 @@ export const actPath = (
   }
   const key = declaration.identity.memberName;
   const id = binding[key];
-  const value = binding["kind"] === declaration.kind && usableSelectionId(id) ? id : "";
+  const value = binding["kind"] === declaration.kind && isCanonicalUuid(id) ? id : "";
   return `${path}?${new URLSearchParams({ [key]: value })}`;
 };
 
@@ -86,7 +82,7 @@ const readSelection = (
   }
   const [key, id] = fields[0]!;
   const identity = selectionBinding(act)?.identity;
-  return fields.length === 1 && key === identity?.memberName && usableSelectionId(id)
+  return fields.length === 1 && key === identity?.memberName && isCanonicalUuid(id)
     ? { kind: "selected", id }
     : { kind: "invalid" };
 };

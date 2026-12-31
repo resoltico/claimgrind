@@ -95,7 +95,7 @@ const Neighbour = ({ refresh }: { refresh: () => Promise<RefreshResult> }) => {
       answer: () => ({ sent, facts: true }),
       refresh,
     };
-    return cache?.registerView(neighbour);
+    return cache?.views.register(neighbour);
   }, [cache, refresh]);
   return null;
 };
@@ -308,6 +308,30 @@ it.each(["maskDisplay", "invalidate"] as const)(
   },
 );
 
+it("renews two views of the same page with one request", async () => {
+  const pages = threePages();
+  const cursors = serve(pages);
+  render(
+    <>
+      <Harness actorId={caseA} />
+      <Harness actorId={caseA} />
+    </>,
+  );
+  await waitFor(() => {
+    expect(screen.getAllByText("one")).toHaveLength(2);
+  });
+  cursors.length = 0;
+  pages[""] = () => reply("renewed");
+  act(() => {
+    current!.refresh();
+  });
+  await waitFor(() => {
+    expect(screen.getAllByText("renewed")).toHaveLength(2);
+  });
+  expect(cursors).toEqual([""]);
+  expect(screen.queryByText("failed")).toBeNull();
+});
+
 it("keeps the place when a mask takes the view away, but not when the person leaves it", async () => {
   const cursors = serve(threePages());
   const Leaving = ({ shown }: { shown: boolean }) => {
@@ -422,7 +446,7 @@ it("lets a failed page be tried again although an earlier refresh waited for the
   });
   await asked(2);
   act(() => {
-    void endpoints!.revalidate();
+    void endpoints!.refreshes.revalidate();
   });
   await settle();
   act(() => {
@@ -455,7 +479,7 @@ it("shows the page asked for during a refresh, whichever answer comes last", asy
   await asked(1);
   await answer(0, response(reply("one", "FULL", "b")));
   act(() => {
-    void endpoints!.revalidate();
+    void endpoints!.refreshes.revalidate();
   });
   await asked(2);
   act(() => {
@@ -479,8 +503,8 @@ it("lets a page be asked for while two refreshes wait for the one before", async
   });
   await asked(2);
   act(() => {
-    void endpoints!.revalidate();
-    void endpoints!.revalidate();
+    void endpoints!.refreshes.revalidate();
+    void endpoints!.refreshes.revalidate();
   });
   await settle();
   act(() => {

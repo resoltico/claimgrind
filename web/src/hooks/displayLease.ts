@@ -9,6 +9,9 @@ export const displayRefreshMs = 12_000;
 export type ClockReading = Readonly<{ monotonic: number; wall: number }>;
 export const readClocks = (): ClockReading => ({ monotonic: performance.now(), wall: Date.now() });
 
+/** An answer counts from the sending of its request, whoever joined that one later. */
+export type Answered<R = EndpointOutcome> = Readonly<{ result: ApiResult<R>; sent: ClockReading }>;
+
 /** Larger than the clocks' ordinary drift apart over one lease. */
 const wallClockStepMs = 1_000;
 

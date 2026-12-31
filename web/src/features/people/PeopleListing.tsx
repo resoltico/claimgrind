@@ -1,3 +1,4 @@
+import { limits } from "@contracts/client";
 import { SearchField } from "../../ui/SearchField";
 import { Toolbar } from "../../ui/Toolbar";
 import { ListFooter } from "../../ui/ListFooter";
@@ -57,7 +58,7 @@ const usePeoplePage = (
   const input = useCallback(
     (cursor: string | null) => ({
       ...(cursor === null ? {} : { cursor }),
-      limit: 50,
+      limit: limits.maximumPageSize,
       ...(filter.text === "" ? {} : { text: filter.text }),
       ...(filter.role === "" ? {} : { role: filter.role }),
     }),

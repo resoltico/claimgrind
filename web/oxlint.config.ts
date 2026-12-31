@@ -1,12 +1,8 @@
-import {
-  browserTransportPolicy,
-  coordinatorFiles,
-  transportImport,
-} from "./browser-transport-lint.config.ts";
+import { browserTransportPolicy, transportImport } from "./browser-transport-lint.config.ts";
+import { importBoundaryPolicy } from "./import-boundary-lint.config.ts";
 import { importPolicy } from "./private-facts-lint.config.ts";
 import { defineConfig, type OxlintConfig } from "oxlint";
 import { fileURLToPath } from "node:url";
-import { parse } from "node:path";
 
 const typedPresentationPolicy: NonNullable<OxlintConfig["overrides"]>[number] = {
   files: ["**/*.ts", "**/*.tsx"],
@@ -56,9 +52,7 @@ const typedPresentationPolicy: NonNullable<OxlintConfig["overrides"]>[number] = 
   plugins: ["typescript"],
 };
 
-const checkout = fileURLToPath(new URL("../", import.meta.url));
-const { root } = parse(checkout);
-const allowed = (path: string) => fileURLToPath(new URL(path, import.meta.url)).slice(root.length);
+const web = fileURLToPath(new URL(".", import.meta.url));
 
 const config: OxlintConfig = defineConfig({
   categories: {
@@ -341,56 +335,7 @@ const config: OxlintConfig = defineConfig({
         ],
       },
     },
-    {
-      files: ["src/protocol/**", "**/contracts/**"],
-      rules: {
-        "import-boundary/no-unresolved": "error",
-        "import-boundary/no-nodejs-modules": "error",
-        "import-boundary/no-restricted-paths": [
-          "error",
-          {
-            zones: [
-              {
-                target: ["./src/protocol", "../contracts/!(messages).ts"],
-                from: root,
-                except: ["./src/protocol/", "../contracts/"].map(allowed),
-                message: "Pure modules import only protocol and contracts.",
-              },
-              {
-                target: "../contracts/messages.ts",
-                from: root,
-                except: [
-                  "../src/ClaimGrind.Presentation/Messages/Localization/en.json",
-                  "../src/ClaimGrind.Presentation/Messages/Localization/lv.json",
-                  "../src/ClaimGrind.Presentation/Messages/Localization/ar.json",
-                  "./src/protocol/",
-                  "../contracts/",
-                ].map(allowed),
-              },
-            ],
-          },
-        ],
-        "import/no-dynamic-require": ["error", { esmodule: true }],
-      },
-    },
-    {
-      files: coordinatorFiles,
-      rules: {
-        "import-boundary/no-restricted-paths": [
-          "error",
-          {
-            zones: [
-              {
-                target: coordinatorFiles,
-                from: "./src/presentation",
-                message: "Keep presentation outside transport and request coordination.",
-              },
-            ],
-          },
-        ],
-        "import/no-dynamic-require": ["error", { esmodule: true }],
-      },
-    },
+    ...importBoundaryPolicy(web),
   ],
 });
 

@@ -1,3 +1,4 @@
+import type { Affordance } from "@contracts/client";
 import { workViewsDocument } from "./view-counts.fixtures";
 import { workBasis } from "./inputs";
 import { activeRequester } from "./human-requester.fixtures";
@@ -12,7 +13,7 @@ export const stubViewCounts = () => {
     },
   });
 };
-export const stubDashboardContext = () => {
+export const stubDashboardContext = (more: ReadonlyArray<Affordance> = []) => {
   stubViewCounts();
   return mockEndpoint("context").mockResolvedValue({
     kind: "outcome",
@@ -21,7 +22,11 @@ export const stubDashboardContext = () => {
       representation: "HUMAN",
       outcome: {
         kind: "SUCCEEDED",
-        document: { ...activeRequester, basis: { kind: "SNAPSHOT", observation: workBasis } },
+        document: {
+          ...activeRequester,
+          actions: [...activeRequester.actions, ...more],
+          basis: { kind: "SNAPSHOT", observation: workBasis },
+        },
       },
     },
   });

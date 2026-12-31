@@ -355,7 +355,7 @@ export const CaseReport = ({ query, available }: { query: string; available: boo
     <CaseSelectionRecovery key={query} admission={selection} report />
   ) : (
     <SummaryBand
-      key={`${state.epoch}:${state.token}`}
+      key={state.epoch}
       filter={selection.selection}
       change={(next, focusId) => {
         navigate(

@@ -30,7 +30,7 @@ const disclosed = caseDocumentInput({
   history: "FULL",
 });
 beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
-it("closes prior actor prefills synchronously on token change without reusing the old observation", () => {
+it("closes prior actor prefills synchronously on session change without reusing the old observation", () => {
   const view = render(
     <TestSession credential="token">
       {editor({ current: disclosed, initialAct: "case.amendRegistration" })}
@@ -39,7 +39,7 @@ it("closes prior actor prefills synchronously on token change without reusing th
 
   expect(screen.getByLabelText("Policy number", { exact: true })).toHaveValue(canary);
   view.rerender(
-    <TestSession credential="new-token">
+    <TestSession epoch={1} credential="new-token">
       {editor({ current: disclosed, initialAct: "case.amendRegistration" })}
     </TestSession>,
   );

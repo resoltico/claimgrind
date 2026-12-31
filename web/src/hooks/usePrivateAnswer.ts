@@ -3,7 +3,7 @@ import type { EndpointId, RequestByEndpoint } from "@contracts/client";
 import { requestEndpoint, type ApiResult, type ServiceResponse } from "../api/service";
 import type { Notice, OpenNotice } from "../protocol/notices";
 import { sealed, type WithoutPrivateFacts } from "./privateFacts";
-import { useCredential } from "../session/SessionContext";
+import { useCredential, useSessionContext } from "../session/SessionContext";
 import { oldestReading, readClocks, type ClockReading } from "./displayLease";
 import { useDisplayGeneration, useEndpointCache } from "./EndpointProvider";
 
@@ -101,7 +101,7 @@ export const useKeptAnswer = <T>() => {
     if (shown === null) {
       return;
     }
-    return cache.registerView({
+    return cache.views.register({
       key: Symbol("kept answer"),
       leads: false,
       answer: () => ({ sent: shown.sent, facts: true }),
@@ -135,10 +135,10 @@ export const useKeptAnswer = <T>() => {
  */
 export const useViewNotice = (granted: boolean) => {
   const cache = useCache();
-  const credential = useCredential();
+  const { epoch } = useSessionContext().state;
   const display = useDisplayGeneration();
   const [kept, setKept] = useState<{
-    credential: string;
+    epoch: number;
     notice: PrivateAnswer<Notice> | OpenNotice;
   } | null>(null);
   const drop = useCallback(() => {
@@ -146,12 +146,12 @@ export const useViewNotice = (granted: boolean) => {
   }, []);
   const keep = useCallback(
     (notice: PrivateAnswer<Notice> | OpenNotice) => {
-      setKept({ credential, notice });
+      setKept({ epoch, notice });
     },
-    [credential],
+    [epoch],
   );
   useLayoutEffect(() => cache.subscribeRefusal(drop), [cache, drop]);
   const shown =
-    granted && kept?.credential === credential && cache.admitsDisplay(display) ? kept.notice : null;
+    granted && kept?.epoch === epoch && cache.admitsDisplay(display) ? kept.notice : null;
   return { value: shown instanceof PrivateAnswer ? reveal(shown) : shown, keep, drop };
 };

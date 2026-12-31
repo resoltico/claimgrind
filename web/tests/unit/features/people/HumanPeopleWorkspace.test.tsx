@@ -130,8 +130,8 @@ const Refresh = () => {
   const cache = useEndpointCache();
   return <button onClick={() => cache?.invalidate()}>Invalidate read artifacts</button>;
 };
-const workspace = (credential = "owner-a", requester = owner) => (
-  <TestSession credential={credential}>
+const workspace = (credential = "owner-a", requester = owner, epoch = 0) => (
+  <TestSession credential={credential} epoch={epoch}>
     <RequesterContext value={requester}>
       <Refresh />
       <PeoplePanel onLockChange={vi.fn()} />
@@ -335,7 +335,7 @@ it("uses a bound person task and renders the current Core people outcome after a
     ...owner,
     subject: { ...owner.subject, actorId: "00000000-0000-4000-8000-000000000099" },
   };
-  view.rerender(workspace("owner-b", currentOwner));
+  view.rerender(workspace("owner-b", currentOwner, 1));
   expect(screen.queryByText("Core current people outcome Χ")).not.toBeInTheDocument();
   expect(executions).toHaveLength(1);
 });

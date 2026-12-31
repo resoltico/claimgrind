@@ -7,6 +7,7 @@ import type { PresentedPage } from "../../protocol/types";
 import type { EndpointCache } from "../../hooks/endpointCache";
 import { apiEndpoints } from "../../api/service";
 import {
+  limits,
   type ExportRequest,
   taskChoices,
   type CaseTimelineRequest,
@@ -161,7 +162,7 @@ export const CaseTimeline = ({
         targetKind === "ID"
           ? { kind: targetKind, caseId: targetValue }
           : { kind: targetKind, caseReference: targetValue },
-      limit: 50,
+      limit: limits.maximumPageSize,
       ...(filter === "ALL" ? {} : { filter }),
       ...(cursor === null ? {} : { cursor }),
     }),

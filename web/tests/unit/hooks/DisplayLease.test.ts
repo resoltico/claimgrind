@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiResult, EndpointOutcome } from "../../../src/protocol/types";
 import { localNotice } from "../../../src/protocol/notices";
-import { EndpointCache } from "../../../src/hooks/endpointCache";
+import { EndpointCache, refreshResult } from "../../../src/hooks/endpointCache";
 import {
   displayRefreshMs,
   privateDisplayLifetimeMs,
@@ -61,7 +61,7 @@ const show = async (
 ) => {
   const request = vi.fn(() => Promise.resolve(replies.shift() ?? answered()));
   cache.subscribe(key, () => undefined);
-  const leave = cache.registerView({
+  const leave = cache.views.register({
     key,
     leads,
     answer: () => cache.answer(key),
@@ -145,10 +145,10 @@ describe("the refresh", () => {
     const { request, shown } = await show(cache, "case");
     const display = cache.display();
     pass(displayRefreshMs - 1);
-    cache.refreshWhenDue();
+    cache.refreshes.startWhenDue();
     expect(request).toHaveBeenCalledTimes(1);
     pass(1);
-    cache.refreshWhenDue();
+    cache.refreshes.startWhenDue();
     await settle();
     expect(request).toHaveBeenCalledTimes(2);
     pass(privateDisplayLifetimeMs - 1);
@@ -162,7 +162,7 @@ describe("the refresh", () => {
     const fast = await show(cache, "fast");
     const slow = await show(cache, "slow", [answered(), held.promise]);
     pass(displayRefreshMs);
-    cache.refreshWhenDue();
+    cache.refreshes.startWhenDue();
     await settle();
     expect(fast.request).toHaveBeenCalledTimes(2);
     pass(privateDisplayLifetimeMs - displayRefreshMs);
@@ -182,7 +182,7 @@ describe("the refresh", () => {
       waits.map((wait, index) => show(cache, `view ${index}`, [answered(), wait.promise])),
     );
     const refreshed = () => views.filter(({ request }) => request.mock.calls.length === 2).length;
-    const round = cache.revalidate();
+    const round = cache.refreshes.revalidate();
     await settle();
     expect(context.request).toHaveBeenCalledTimes(2);
     expect(refreshed()).toBe(0);
@@ -203,9 +203,9 @@ describe("the refresh", () => {
     const cache = new EndpointCache();
     const held = Promise.withResolvers<Reply>();
     const { request } = await show(cache, "case", [answered(), held.promise]);
-    void cache.revalidate();
-    const next = cache.revalidate();
-    expect(cache.revalidate()).toBe(next);
+    void cache.refreshes.revalidate();
+    const next = cache.refreshes.revalidate();
+    expect(cache.refreshes.revalidate()).toBe(next);
     await settle();
     expect(request).toHaveBeenCalledTimes(2);
     held.resolve(answered());
@@ -234,7 +234,7 @@ describe("the refresh", () => {
     const other = await show(cache, "case");
     const context = await show(cache, "context", [answered(), reply], true);
     const display = cache.display();
-    await cache.revalidate();
+    await cache.refreshes.revalidate();
     expect(cache.display()).toBeGreaterThan(display);
     expect(other.shown()).toBe(false);
     // The answer that shows the change was read under the new access. It alone stays.
@@ -247,7 +247,7 @@ describe("the refresh", () => {
     const held = Promise.withResolvers<Reply>();
     const failing = await show(cache, "failing", [answered(), unreachable]);
     await show(cache, "refusing", [answered(), held.promise]);
-    const round = cache.revalidate();
+    const round = cache.refreshes.revalidate();
     await settle();
     expect(failing.shown()).toBe(true);
     held.resolve(refused);
@@ -260,7 +260,7 @@ describe("the refresh", () => {
     const good = await show(cache, "good");
     await show(cache, "bad", [unreachable, unreachable]);
     pass(displayRefreshMs);
-    cache.refreshWhenDue();
+    cache.refreshes.startWhenDue();
     await settle();
     pass(privateDisplayLifetimeMs - 1);
     expect(good.shown()).toBe(true);
@@ -284,7 +284,7 @@ describe("an answer already under way when a refresh starts", () => {
     const due = async () => {
       const started = await underWay();
       pass(1);
-      started.cache.refreshWhenDue();
+      started.cache.refreshes.startWhenDue();
       await settle();
       return started;
     };
@@ -303,11 +303,11 @@ describe("an answer already under way when a refresh starts", () => {
       await settle();
       const asked = other.request.mock.calls.length;
       pass(4_999);
-      await cache.refreshOnReturn();
+      await cache.refreshes.startOnReturn();
       expect(view.request).toHaveBeenCalledTimes(2);
       expect(other.request).toHaveBeenCalledTimes(asked);
       pass(1);
-      await cache.refreshOnReturn();
+      await cache.refreshes.startOnReturn();
       expect(other.request).toHaveBeenCalledTimes(asked + 1);
     });
 
@@ -324,11 +324,11 @@ describe("an answer already under way when a refresh starts", () => {
   describe("for someone who asks now", () => {
     const newer = { ...activeRequester, displayName: "Newer" };
 
-    it.each(["revalidate", "refreshOnReturn"] as const)(
+    it.each(["revalidate", "startOnReturn"] as const)(
       "does not count, however late it arrives: %s",
       async (ask) => {
         const { cache, view, held } = await underWay(answered(newer));
-        const round = cache[ask]();
+        const round = cache.refreshes[ask]();
         await settle();
         expect(view.request).toHaveBeenCalledTimes(3);
         held.resolve(answered());
@@ -343,7 +343,7 @@ describe("an answer already under way when a refresh starts", () => {
       ["a busy server", busy(5_000)],
     ])("leaves nothing loading after %s", async (_name, reply) => {
       const { cache, held } = await underWay(reply);
-      expect(await cache.revalidate()).toEqual({ kind: "FAILED", reply });
+      expect(await cache.refreshes.revalidate()).toEqual({ kind: "FAILED", reply });
       held.resolve(answered());
       await settle();
       expect(cache.snapshot("asked again")).toMatchObject({ result: reply, loading: false });
@@ -354,7 +354,7 @@ describe("an answer already under way when a refresh starts", () => {
       const first = Promise.withResolvers<Reply>();
       const leading = await show(cache, "requester", [answered(), first.promise], true);
       const view = await show(cache, "case");
-      const round = cache.revalidate();
+      const round = cache.refreshes.revalidate();
       await settle();
       expect(leading.request).toHaveBeenCalledTimes(2);
       const held = Promise.withResolvers<Reply>();
@@ -375,7 +375,7 @@ describe("a view that stays due", () => {
   const paintFor = async (cache: EndpointCache, milliseconds: number) => {
     for (let passed = 0; passed < milliseconds; passed += 16) {
       pass(16);
-      cache.refreshWhenDue();
+      cache.refreshes.startWhenDue();
       await settle();
     }
   };
@@ -389,7 +389,7 @@ describe("a view that stays due", () => {
     const cache = new EndpointCache();
     const answer = old();
     const refresh = vi.fn(() => Promise.resolve(result));
-    cache.registerView({ key: "stale", leads: false, answer: () => answer, refresh });
+    cache.views.register({ key: "stale", leads: false, answer: () => answer, refresh });
     pass(displayRefreshMs);
     await paintFor(cache, 3_200);
     expect(refresh.mock.calls.length).toBeGreaterThan(0);
@@ -402,7 +402,7 @@ describe("a busy server", () => {
     const cache = new EndpointCache();
     const { request, shown } = await show(cache, "case", [answered(), busy(20_000)]);
     pass(displayRefreshMs);
-    cache.refreshWhenDue();
+    cache.refreshes.startWhenDue();
     await settle();
     expect(shown()).toBe(true);
     expect(request).toHaveBeenCalledTimes(2);
@@ -410,13 +410,13 @@ describe("a busy server", () => {
     pass(privateDisplayLifetimeMs - displayRefreshMs);
     expect(shown()).toBe(false);
     cache.changeDisplay(true);
-    expect(await cache.fetch("case", request)).toEqual(busy(20_000));
+    expect((await cache.fetch("case", request)).result).toEqual(busy(20_000));
     pass(16_999);
-    cache.refreshWhenDue();
+    cache.refreshes.startWhenDue();
     await settle();
     expect(request).toHaveBeenCalledTimes(2);
     pass(1);
-    cache.refreshWhenDue();
+    cache.refreshes.startWhenDue();
     await settle();
     expect(request).toHaveBeenCalledTimes(3);
     expect(shown()).toBe(true);
@@ -426,10 +426,10 @@ describe("a busy server", () => {
     const cache = new EndpointCache();
     const { request } = await show(cache, "case", [answered(), unreachable, unreachable]);
     pass(displayRefreshMs - 2_000);
-    await cache.revalidate();
+    await cache.refreshes.revalidate();
     const attempts = async (after: number) => {
       pass(after);
-      cache.refreshWhenDue();
+      cache.refreshes.startWhenDue();
       await settle();
       return request.mock.calls.length;
     };
@@ -444,14 +444,14 @@ it("ends the lease for facts that nothing renews, and wastes no refresh on them"
   const cache = new EndpointCache();
   const sent = { monotonic, wall };
   const { request, shown } = await show(cache, "case");
-  cache.registerView({
+  cache.views.register({
     key: Symbol("review"),
     leads: false,
     answer: () => ({ sent, facts: true }),
     refresh: null,
   });
   pass(displayRefreshMs);
-  cache.refreshWhenDue();
+  cache.refreshes.startWhenDue();
   expect(request).toHaveBeenCalledTimes(1);
   pass(privateDisplayLifetimeMs - displayRefreshMs);
   expect(shown()).toBe(false);
@@ -462,7 +462,7 @@ it("ends the lease at the deadline of an older fact that nothing renews", async 
   const sent = { monotonic, wall };
   pass(5_000);
   const { shown } = await show(cache, "case");
-  cache.registerView({
+  cache.views.register({
     key: Symbol("review"),
     leads: false,
     answer: () => ({ sent, facts: true }),
@@ -488,7 +488,7 @@ it("sends new requests after a mask although a list still holds its old answer",
   const cache = new EndpointCache();
   const { request } = await show(cache, "case");
   const sent = { monotonic, wall };
-  cache.registerView({
+  cache.views.register({
     key: Symbol("list"),
     leads: false,
     answer: () => ({ sent, facts: true }),
@@ -508,13 +508,13 @@ it("does not count a good answer as a failure because another view's lease ended
   const held = Promise.withResolvers<Reply>();
   pass(5_000);
   const { request, shown } = await show(cache, "case", [answered(), held.promise]);
-  cache.registerView({
+  cache.views.register({
     key: Symbol("review"),
     leads: false,
     answer: () => ({ sent: old, facts: true }),
     refresh: null,
   });
-  const round = cache.revalidate();
+  const round = cache.refreshes.revalidate();
   pass(privateDisplayLifetimeMs - 5_000);
   held.resolve(answered());
   expect(await round).toEqual({ kind: "RENEWED" });
@@ -529,10 +529,10 @@ it("reads once more for someone who returns during a refresh, however often", as
   const cache = new EndpointCache();
   const held = Promise.withResolvers<Reply>();
   const { request } = await show(cache, "case", [answered(), held.promise]);
-  void cache.revalidate();
+  void cache.refreshes.revalidate();
   await settle();
-  void cache.refreshOnReturn();
-  void cache.refreshOnReturn();
+  void cache.refreshes.startOnReturn();
+  void cache.refreshes.startOnReturn();
   await settle();
   expect(request).toHaveBeenCalledTimes(2);
   held.resolve(answered());
@@ -543,22 +543,22 @@ it("reads once more for someone who returns during a refresh, however often", as
 it("respects Retry-After when someone returns to the window", async () => {
   const cache = new EndpointCache();
   const { request } = await show(cache, "case", [answered(), busy(5_000)]);
-  await cache.refreshOnReturn();
+  await cache.refreshes.startOnReturn();
   expect(request).toHaveBeenCalledTimes(2);
   pass(4_999);
-  await cache.refreshOnReturn();
+  await cache.refreshes.startOnReturn();
   expect(request).toHaveBeenCalledTimes(2);
   pass(1);
-  await cache.refreshOnReturn();
+  await cache.refreshes.startOnReturn();
   expect(request).toHaveBeenCalledTimes(3);
 });
 
 it("sends what someone opens after another view failed, but nothing by itself", async () => {
   const cache = new EndpointCache();
   const failing = await show(cache, "failing", [answered(), unreachable]);
-  await cache.revalidate();
-  cache.refreshWhenDue();
-  await cache.refreshOnReturn();
+  await cache.refreshes.revalidate();
+  cache.refreshes.startWhenDue();
+  await cache.refreshes.startOnReturn();
   expect(failing.request).toHaveBeenCalledTimes(2);
   const opened = await show(cache, "opened");
   expect(opened.request).toHaveBeenCalledTimes(1);
@@ -570,15 +570,99 @@ it("neither stops nor waits after a refresh that a retry replaced", async () => 
   const replaced = Promise.withResolvers<Reply>();
   const retried = await show(cache, "retried", [answered(), replaced.promise], true);
   const other = await show(cache, "other");
-  const round = cache.revalidate();
+  const round = cache.refreshes.revalidate();
   await settle();
   cache.retry("retried");
   replaced.resolve(answered());
   expect(await round).toEqual({ kind: "RENEWED" });
   expect(retried.shown()).toBe(true);
   expect(other.request).toHaveBeenCalledTimes(2);
-  await cache.refreshOnReturn();
+  await cache.refreshes.startOnReturn();
   expect(other.request).toHaveBeenCalledTimes(3);
+});
+
+describe("two views that renew the same answer", () => {
+  it("share one request, which renews both", async () => {
+    const cache = new EndpointCache();
+    const held = Promise.withResolvers<Reply>();
+    const { request } = await show(cache, "list", [answered(), held.promise]);
+    const reads = [cache.fetch("list", request, true), cache.fetch("list", request, true)];
+    expect(request).toHaveBeenCalledTimes(2);
+    held.resolve(answered());
+    for (const { result } of await Promise.all(reads)) {
+      expect(refreshResult(result)).toEqual({ kind: "RENEWED" });
+    }
+  });
+
+  it("share its age as well, however late the second one asks", async () => {
+    const cache = new EndpointCache();
+    const held = Promise.withResolvers<Reply>();
+    const { request } = await show(cache, "list", [answered(), held.promise]);
+    const first = cache.fetch("list", request, true);
+    const asked = { monotonic, wall };
+    pass(6_000);
+    const second = cache.fetch("list", request, true);
+    held.resolve(answered());
+    expect((await first).sent).toEqual(asked);
+    expect((await second).sent).toEqual(asked);
+  });
+
+  it.each([
+    ["no answer", unreachable],
+    ["a good answer", answered()],
+  ])("leave nothing loading if one joined the other's refresh and got %s", async (_name, reply) => {
+    const cache = new EndpointCache();
+    const held = Promise.withResolvers<Reply>();
+    const { request } = await show(cache, "list", [answered(), held.promise]);
+    const refresh = cache.refresh("list", request);
+    const joined = cache.fetch("list", request, true);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(cache.snapshot("list").loading).toBe(true);
+    held.resolve(reply);
+    expect((await joined).result).toEqual(reply);
+    await refresh;
+    expect(cache.snapshot("list")).toMatchObject({ result: reply, loading: false });
+  });
+
+  it("ask again if the request under way is older than what they are asked for", async () => {
+    const cache = new EndpointCache();
+    const early = Promise.withResolvers<Reply>();
+    const renamed = { ...activeRequester, displayName: "Newer" };
+    const newer = answered(renamed);
+    const request = vi.fn(() => Promise.resolve<Reply>(newer));
+    cache.subscribe("list", () => undefined);
+    const opened = cache.fetch("list", () => early.promise);
+    const refresh = vi.fn(async (): Promise<RefreshResult> => {
+      const { result } = await cache.fetch("list", request, true);
+      return refreshResult(result);
+    });
+    const sent = { monotonic, wall };
+    cache.views.register({
+      key: Symbol("page"),
+      leads: false,
+      answer: () => ({ sent, facts: true }),
+      refresh,
+    });
+    expect(await cache.refreshes.revalidate()).toEqual({ kind: "RENEWED" });
+    expect(request).toHaveBeenCalledTimes(1);
+    early.resolve(answered());
+    // Whoever waited for the replaced request gets the answer that took its place.
+    expect((await opened).result).toEqual(newer);
+  });
+});
+
+it("sends what a person tries again, after a failure and during another request", async () => {
+  const cache = new EndpointCache();
+  const held = Promise.withResolvers<Reply>();
+  const { request } = await show(cache, "case", [unreachable, held.promise]);
+  cache.retry("case");
+  expect(request).toHaveBeenCalledTimes(2);
+  cache.retry("case");
+  expect(request).toHaveBeenCalledTimes(3);
+  await settle();
+  held.resolve(unreachable);
+  await settle();
+  expect(cache.snapshot("case")).toMatchObject({ result: answered(), loading: false });
 });
 
 describe("an answer that arrives while someone presses on the page", () => {
@@ -599,7 +683,7 @@ describe("an answer that arrives while someone presses on the page", () => {
     const before = cache.snapshot("list").result;
     cache.press.begin(1);
     pass(5_000);
-    const round = cache.revalidate();
+    const round = cache.refreshes.revalidate();
     await settle();
     expect(view.request).toHaveBeenCalledTimes(2);
     return { cache, view, round, replaced: () => cache.snapshot("list").result !== before };

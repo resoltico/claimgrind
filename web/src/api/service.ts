@@ -477,28 +477,6 @@ export const service = {
     credential: string,
     signal: AbortSignal,
   ) => request(apiEndpoints.approvalStart, credential, { request: approved, language }, signal),
-  context: (credential: string, signal?: AbortSignal) => request("context", credential, {}, signal),
-  list: (cursor: string | null, limit: number, credential: string, signal?: AbortSignal) =>
-    request("case.list", credential, { ...(cursor === null ? {} : { cursor }), limit }, signal),
-  peopleList: (cursor: string | null, credential: string, signal?: AbortSignal) =>
-    request(
-      "people.list",
-      credential,
-      { ...(cursor === null ? {} : { cursor }), limit: 50 },
-      signal,
-    ),
-  peopleGrants: (
-    actorId: string,
-    cursor: string | null,
-    credential: string,
-    signal?: AbortSignal,
-  ) =>
-    request(
-      "people.grants",
-      credential,
-      { actorId, ...(cursor === null ? {} : { cursor }), limit: 50 },
-      signal,
-    ),
   operationGet: (
     operationId: string,
     credential: string,

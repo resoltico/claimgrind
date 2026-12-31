@@ -332,7 +332,7 @@ it("aborts dismissal and forgets request hints on a session change", async () =>
     within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss access request" }),
   );
   rerender(
-    <TestSession credential="other-session">
+    <TestSession epoch={1} credential="other-session">
       <AccessRequests {...props} />
     </TestSession>,
   );

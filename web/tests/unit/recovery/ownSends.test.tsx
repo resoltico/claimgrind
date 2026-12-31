@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-type Shown = { credential: string; target: typeof current };
+type Shown = { epoch: number; target: typeof current };
 /** A workspace that watches unconfirmed changes, with an editor that can leave it. */
 const workspace = () => {
   const shown: Recovery[] = [];
@@ -60,7 +60,7 @@ const workspace = () => {
     shown.push(useRecovery());
     return null;
   };
-  const Editor = ({ credential, target }: Shown) => {
+  const Editor = ({ epoch, target }: Shown) => {
     model = useOperation({
       recoveryScope,
       journal,
@@ -68,7 +68,8 @@ const workspace = () => {
       kind: "case.close",
       current: target,
       observedCase: target,
-      credential,
+      credential: "token",
+      contextEpoch: epoch,
       onLockChange: vi.fn(),
     });
     return null;
@@ -81,7 +82,7 @@ const workspace = () => {
       </RecoveryProvider>
     </JournalContext>
   );
-  const view = render(ui({ credential: "token", target: current }));
+  const view = render(ui({ epoch: 0, target: current }));
   return {
     shown,
     latest: () => shown.at(-1)!,
@@ -318,8 +319,8 @@ const otherCase = {
   subject: { ...current.subject, caseId: "00000000-0000-4000-8000-000000000077" },
 };
 it.each([
-  { change: "session", shows: { credential: "another", target: current } },
-  { change: "case", shows: { credential: "token", target: otherCase } },
+  { change: "session", shows: { epoch: 1, target: current } },
+  { change: "case", shows: { epoch: 0, target: otherCase } },
 ])("takes over when the page changes its $change during the send", async ({ shows }) => {
   const page = await sending();
   page.show(shows);

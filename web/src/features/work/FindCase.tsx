@@ -93,7 +93,7 @@ const FindControl = ({
   const field = useRef<HTMLInputElement>(null);
   const suggestionRequest = useRef<AbortController | null>(null);
   // A search that was asked for goes on through a mask, and asks again once access is granted.
-  const [exact, setExact] = useState<{ text: string; credential: string } | null>(null);
+  const [exact, setExact] = useState<{ text: string; epoch: number } | null>(null);
   const flight = useRef<Promise<void>>(Promise.resolve());
   const search = query.value;
   const suggestionsId = `${titleId}-suggestions`;
@@ -161,7 +161,7 @@ const FindControl = ({
       return;
     }
     suggestionRequest.current?.abort();
-    setExact({ text: search.trim(), credential });
+    setExact({ text: search.trim(), epoch: state.epoch });
   };
   const settleExact = useEffectEvent(
     (answer: Awaited<ReturnType<typeof askForData<typeof apiEndpoints.caseList>>>) => {
@@ -174,7 +174,7 @@ const FindControl = ({
     },
   );
   useEffect(() => {
-    if (exact === null || exact.credential !== credential || !cache.admitsDisplay(display)) {
+    if (exact === null || exact.epoch !== state.epoch || !cache.admitsDisplay(display)) {
       return;
     }
     const request = new AbortController();
@@ -195,7 +195,7 @@ const FindControl = ({
     return () => {
       request.abort();
     };
-  }, [exact, credential, cache, display, askForData]);
+  }, [exact, state.epoch, cache, display, askForData]);
   useLayoutEffect(
     () =>
       cache.subscribeRefusal(() => {

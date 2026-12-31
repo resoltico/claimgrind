@@ -1,3 +1,4 @@
+import { limits } from "@contracts/client";
 import { apiEndpoints } from "../../api/service";
 import { isOperationAffordance } from "../../operation/affordances";
 import type {
@@ -63,7 +64,7 @@ export const ReminderList = ({
       ...(target === undefined ? {} : { target }),
       ...(cursor === null ? {} : { cursor }),
       traversal: "KEEP_POSITION",
-      limit: 50,
+      limit: limits.maximumPageSize,
     }),
     [filter, target],
   );

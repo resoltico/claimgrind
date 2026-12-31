@@ -264,7 +264,7 @@ it("takes one parent read and carries the selected reminder version through revi
     1,
   );
   view.rerender(
-    <TestSession credential="owner-b">
+    <TestSession credential="owner-b" epoch={1}>
       <Page id="reminders-title" title="Reminders">
         <ReminderQueueWork
           renderToolbar={(exportAction) => exportAction}

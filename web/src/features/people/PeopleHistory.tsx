@@ -1,3 +1,4 @@
+import { limits } from "@contracts/client";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { Page } from "../../ui/Page";
 import { DirectoryPersonPicker } from "../../components/DirectoryPersonPicker";
@@ -41,7 +42,7 @@ export const PeopleHistory = ({ actorId }: { actorId: string }) => {
   const selection = useMemo(() => (actorId === "" ? {} : { actorId }), [actorId]);
   const input = useCallback(
     (cursor: string | null) => ({
-      limit: 50,
+      limit: limits.maximumPageSize,
       ...selection,
       ...(cursor === null ? {} : { cursor }),
     }),
