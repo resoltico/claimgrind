@@ -74,6 +74,7 @@
     <Compile Include="AuditService.fs" />
     <Compile Include="DigestService.fs" />
     <Compile Include="HostProgram.fs" />
+    <Compile Include="Administration/CommandForms.fs" />
     <Compile Include="Administration/Inputs.fs" />
     <Compile Include="Administration/Replies.fs" />
     <Compile Include="Administration/Execution.fs" />

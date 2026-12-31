@@ -149,12 +149,7 @@ module Execution =
     let private execute (commits: CommitWatch) token command =
         task {
             let inputs =
-                let appends =
-                    match command with
-                    | Initialize _
-                    | RecoverOwner _
-                    | EndAccess _ -> true
-                    | _ -> false
+                let appends = Command.effect command = CommandEffect.ChangesLedger
 
                 Inputs.connection ()
                 |> Result.bind (fun connection ->

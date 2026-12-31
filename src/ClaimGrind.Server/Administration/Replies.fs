@@ -524,14 +524,63 @@ module Replies =
             "DatabaseReply"
             (successVariants @ operationVariants @ witnessVariants @ discoveryVariants)
 
+    let private faultExitCode =
+        function
+        | OperatorFault.InvocationInvalid -> ExitCode.Usage
+        | OperatorFault.Cancelled -> ExitCode.Cancelled
+        | OperatorFault.Unavailable
+        | OperatorFault.IntegrityFailure
+        | OperatorFault.InternalFailure -> ExitCode.Failed
+        | OperatorFault.ConnectionFileRequired
+        | OperatorFault.ConnectionFileRefused
+        | OperatorFault.ConnectionFileInvalid
+        | OperatorFault.DataKeyFileRequired
+        | OperatorFault.DataKeyFileInvalid
+        | OperatorFault.DataKeyInvalid
+        | OperatorFault.LedgerKeyFileRequired
+        | OperatorFault.LedgerKeyFileInvalid
+        | OperatorFault.LedgerKeyMismatch
+        | OperatorFault.ConnectionInvalid
+        | OperatorFault.ConnectionRejected
+        | OperatorFault.UnsafeTransport
+        | OperatorFault.PermissionDenied
+        | OperatorFault.TimeZoneInvalid
+        | OperatorFault.InitialOwnerInvalid
+        | OperatorFault.OwnerIssuerRequired
+        | OperatorFault.OwnerIssuerTooLong
+        | OperatorFault.OwnerIssuerInvalidCharacters
+        | OperatorFault.OwnerIssuerAbsoluteHttpsRequired
+        | OperatorFault.OwnerIssuerUserInformationQueryOrFragment
+        | OperatorFault.OwnerIssuerOriginSlashRequired
+        | OperatorFault.OwnerIssuerNonCanonical
+        | OperatorFault.OwnerSignInIdInvalid
+        | OperatorFault.OwnerRecoveryRefused
+        | OperatorFault.OwnerRecoveryNameRequired
+        | OperatorFault.OwnerRecoveryIdentityReserved
+        | OperatorFault.PersonNotFound
+        | OperatorFault.AccessEndRefused
+        | OperatorFault.AlreadyInitialized
+        | OperatorFault.UnsupportedServer
+        | OperatorFault.UnsupportedDatabase
+        | OperatorFault.SchemaMismatch
+        | OperatorFault.FormatMismatch
+        | OperatorFault.WitnessMismatch
+        | OperatorFault.InstallationInvalid
+        | OperatorFault.HeadMismatch
+        | OperatorFault.MaintenanceRequired
+        | OperatorFault.MaintenanceConflict
+        | OperatorFault.StaleRecoveryPreparation
+        | OperatorFault.AttachmentFileRefused
+        | OperatorFault.AttachmentRepairRefused
+        | OperatorFault.CheckpointFileRefused
+        | OperatorFault.CheckpointInvalid -> ExitCode.Rejected
+
     let exitCode =
         function
         | Reply.Succeeded _
         | Reply.RegisterVerified _ -> ExitCode.Success
         | Reply.Fault(_, Some _) -> ExitCode.Configuration
-        | Reply.Fault((OperatorFault.Unavailable | OperatorFault.IntegrityFailure | OperatorFault.InternalFailure | OperatorFault.Cancelled),
-                      None) -> ExitCode.Failed
-        | Reply.Fault _ -> ExitCode.Rejected
+        | Reply.Fault(fault, None) -> faultExitCode fault
         | Reply.Usage _ -> ExitCode.Usage
         | Reply.OutcomeUnknown _ -> ExitCode.OutcomeUnknown
         | Reply.Diverged _

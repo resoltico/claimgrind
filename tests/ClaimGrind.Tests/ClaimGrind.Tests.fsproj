@@ -33,6 +33,7 @@
     <Compile Include="Contract/CommandLineModelTests.fs" />
     <Compile Include="Contract/DatabaseTimingTests.fs" />
     <Compile Include="Database/OwnerInputTests.fs" />
+    <Compile Include="Database/CommandFormTests.fs" />
     <Compile Include="Database/SchemaTextTests.fs" />
     <Compile Include="Contract/VocabularyTests.fs" />
     <Compile Include="Contract/WireCodecTests.fs" />

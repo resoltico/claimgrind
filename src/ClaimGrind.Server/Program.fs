@@ -121,6 +121,7 @@ let commands =
                             ExitCode.Diverged
                             ExitCode.Usage
                             ExitCode.Configuration
+                            ExitCode.Cancelled
                         ]
                     Internal = false
                     Target = CommandTarget.Administration name
@@ -169,8 +170,7 @@ let admitAdministration arguments =
         match tryCommand token with
         | Some {
                    Target = CommandTarget.Administration name
-                   Synopsis = synopsis
-               } -> Inputs.command name synopsis rest
+               } -> Inputs.command name rest
         | _ ->
             Error(
                 CommandInputFailure.Usage(
@@ -357,8 +357,7 @@ let private execute command arguments =
     | CommandTarget.Help, [ "exit-codes" ] -> help false true
     | CommandTarget.Help, [ "exit-codes"; "--json" ] -> help true true
     | CommandTarget.Version, ([] | [ "--json" ]) -> Replies.version () |> write
-    | CommandTarget.Administration name, _ ->
-        Administration.Program.run name command.Synopsis arguments
+    | CommandTarget.Administration name, _ -> Administration.Program.run name arguments
     | _ -> extra ()
 
 [<EntryPoint>]

@@ -143,9 +143,9 @@ let private initialize binary connection keyFile =
                 connection
                 keyFile
                 (skip @ [ "--case-reference-policy"; "CUSTOM_ALLOWED" ])
-                2
+                64
 
-        fault "INVOCATION_INVALID" obsolete
+        Expect.equal (kind obsolete) "USAGE_ERROR" "An option that is not declared is refused"
 
         let! after = invoke binary connection keyFile [ "head" ] 0
 
@@ -389,7 +389,10 @@ let private checkpoints binary connection keyFile configureRestore =
             "GENERATION"
             "The issue names the operand"
 
-        Expect.equal (issue.GetProperty("value").GetString()) "0" "The issue retains zero"
+        Expect.equal
+            (issue.GetProperty("value").GetString())
+            ""
+            "The reply repeats no submitted value"
 
         for retired in [ "on"; "off" ] do
             let! refused = invoke binary connection keyFile [ "maintenance"; retired ] 64

@@ -495,7 +495,7 @@ let private signalled () =
                     |})
                 =
                 Expect.isTrue result.Delivered "Applicable POSIX signal delivered"
-                Expect.equal result.ExitCode 3 "Definite cancellation uses the public failed exit"
+                Expect.equal result.ExitCode 130 "Definite cancellation has its own exit"
 
                 Expect.equal
                     result.Fault
