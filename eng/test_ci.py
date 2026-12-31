@@ -548,7 +548,8 @@ class AdvisoryTests(unittest.TestCase):
 
 def ignored_failures(script):
     """The lines of a shell script that are only a condition, whose failure `set -e` does not turn into
-    the script's: the Bash of macOS goes on after [[ ]] and (( )), and every Bash after `!`."""
+    the script's: the Bash of macOS goes on after [[ ]] and (( )), and every Bash after `!`. It reads single
+    lines: a condition after a `;`, or one that spans several lines, is not found."""
     alone = r"^\s*(?:\[\[.*\]\]|\(\(.*\)\)|! (?!.*(?:\|\||&&|; then)).*[^\\])$"
     return [line.strip() for line in re.findall(alone, script, re.MULTILINE)]
 
