@@ -1,0 +1,49 @@
+[
+  { "name": "no-administration-service", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "server-image", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "served-source", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "database-owner", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "database-networks", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "database-containers", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "realm-import", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "front-isolation", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "front-egress", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "container-settings", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "front-tls", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "no-root-server", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "no-device-sign-in", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "session-maximum", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "writer-socket-directory", "stack": "evaluation", "leaves": "restored" },
+  { "name": "register-maintenance", "stack": "evaluation", "leaves": "restored" },
+  { "name": "paused-register", "stack": "evaluation", "leaves": "restored" },
+  { "name": "witness-outage", "stack": "evaluation", "leaves": "restored" },
+  { "name": "missing-identity-provider", "stack": "evaluation", "leaves": "restored" },
+  { "name": "slow-clients", "stack": "evaluation", "leaves": "restored" },
+  { "name": "restart-keeps-installation", "stack": "evaluation", "leaves": "restored" },
+  { "name": "production-sign-in", "stack": "production", "leaves": "history" },
+  { "name": "omitted-module", "stack": "production", "leaves": "unchanged" },
+  {
+    "name": "newcomer",
+    "stack": "production",
+    "leaves": "history",
+    "after": ["production-sign-in"]
+  },
+  {
+    "name": "approval",
+    "stack": "production",
+    "leaves": "history",
+    "after": ["production-sign-in"]
+  },
+  {
+    "name": "identity-events",
+    "stack": "production",
+    "leaves": "restored",
+    "after": ["production-sign-in", "newcomer"]
+  },
+  { "name": "weakened-realm", "stack": "production", "leaves": "restored" },
+  { "name": "refused-factors", "stack": "production", "leaves": "restored" },
+  { "name": "killed-reset", "stack": "production", "leaves": "history" },
+  { "name": "provider-sign-out", "stack": "evaluation", "leaves": "history" },
+  { "name": "realm-lost-while-running", "stack": "evaluation", "leaves": "destroyed" },
+  { "name": "realm-lost-under-configuration", "stack": "evaluation", "leaves": "destroyed" }
+]

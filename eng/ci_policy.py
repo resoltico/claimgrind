@@ -66,10 +66,11 @@ def dependency_input(path):
 def compose_input(path):
     # The image restores the entire solution before publishing the server and browser.
     return package_input(path) or path.startswith(
-        ("deployment/", "db/", "src/", "web/", "contracts/", "eng/licenses/", "eng/ClaimGrind.ContractGenerator/")
+        ("deployment/", "db/", "src/", "web/", "contracts/", "eng/licenses/", "eng/ClaimGrind.ContractGenerator/",
+         "eng/compose-smoke/")
     ) or path in {
-        ".dockerignore", "eng/compose-restart-smoke.sh", "eng/check-server-image.sh",
-        "eng/capture-image-evidence.sh", "eng/source-archive.sh", "eng/slow-clients.py", "LICENSE-COMMERCIAL.md",
+        ".dockerignore", "eng/compose_smoke.py", "eng/check-server-image.sh",
+        "eng/capture-image-evidence.sh", "eng/source-archive.sh", "LICENSE-COMMERCIAL.md",
         "eng/prepare-browser-catalogs.sh", "eng/ci_policy.py",
         ".github/workflows/ci.yml", ".github/workflows/compose.yml",
     }

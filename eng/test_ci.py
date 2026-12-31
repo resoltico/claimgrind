@@ -16,6 +16,7 @@ from action_scripts import UnsupportedStep, run_scripts, write_scripts
 from acceptance_shards import BROWSER_CASE, JOB_MINUTES, SESSION_MINUTES, manifest, plan as check_shards
 from scale import check_csv_cases, check_growth, deep_page_rows, growth_failures, main as scale_main, page_scan_rows
 
+from compose_smoke import Refused, SCRIPTS, Stack, list_faults, listed_checks, run_all, with_predecessors
 from ci_policy import (
     BROWSER_SESSION_LIMITS_MINUTES, BROWSER_SHARD_PLAYWRIGHT_MINUTES, BROWSER_SHARD_RUN_MINUTES, browser_matrix, browser_stage_minutes,
     check_dotnet_servicing, gate_failures, native_platforms, platform_failures,
@@ -90,13 +91,15 @@ class ActionScriptTests(unittest.TestCase):
                 self.assertEqual(len(write_scripts(output, [action])), runs, action)
 
 
-COMPOSE_SMOKE = "eng/compose-restart-smoke.sh"
+COMPOSE_SMOKE = ["eng/compose_smoke.py", *(
+    path.relative_to(SCRIPTS.parents[1]).as_posix() for path in SCRIPTS.rglob("*") if path.is_file()
+)]
 
 
-def files_reached(start, read):
-    """The repository files that a script names in its code, and those that the eng/ scripts among them
+def files_reached(starts, read):
+    """The repository files that scripts name in their code, and those that the eng/ scripts among them
     name. `read` answers a path's text, or None if there is no such file."""
-    reached, waiting = set(), [start]
+    reached, waiting = set(), list(starts)
     while waiting:
         script = waiting.pop()
         code = "\n".join(line for line in read(script).splitlines() if not line.lstrip().startswith("#"))
@@ -104,8 +107,8 @@ def files_reached(start, read):
             if read(path) is None:
                 raise ValueError(f"{script} names {path}, which is not a file. Write the path in full.")
         for name in re.findall(r"[\w./-]*\w\.\w+", code):
-            for path in (name.lstrip("/"), f"{os.path.dirname(script)}/{name.lstrip('/')}"):
-                if path == start or path in reached or read(path) is None:
+            for path in (name.lstrip("/"), os.path.normpath(f"{os.path.dirname(script)}/{name.lstrip('/')}")):
+                if path in starts or path in reached or read(path) is None:
                     continue
                 reached.add(path)
                 if path.startswith("eng/"):
@@ -399,9 +402,9 @@ class QualificationTests(unittest.TestCase):
     def test_every_file_of_the_compose_smoke_selects_it(self):
         reached = files_reached(COMPOSE_SMOKE, repository_text)
         self.assertLessEqual(
-            {"eng/slow-clients.py", "eng/check-server-image.sh", "deployment/reset-sign-in.mjs"}, reached,
+            {"eng/source-archive.sh", "eng/check-server-image.sh", "deployment/reset-sign-in.mjs"}, reached,
         )
-        for path in sorted(reached | {COMPOSE_SMOKE}):
+        for path in sorted(reached.union(COMPOSE_SMOKE)):
             with self.subTest(path=path):
                 self.assertTrue(
                     qualification("pull_request", [path])["compose_restart"],
@@ -415,10 +418,10 @@ class QualificationTests(unittest.TestCase):
             "eng/beside.py": "",
             "LICENSE.md": "eng/unread.sh",
         }
-        self.assertEqual(files_reached("eng/start.sh", files.get), {"eng/direct.sh", "eng/beside.py", "LICENSE.md"})
+        self.assertEqual(files_reached(["eng/start.sh"], files.get), {"eng/direct.sh", "eng/beside.py", "LICENSE.md"})
         files["eng/direct.sh"] = 'bash "${root}/eng/${name}.sh"\n'
         with self.assertRaisesRegex(ValueError, "Write the path in full"):
-            files_reached("eng/start.sh", files.get)
+            files_reached(["eng/start.sh"], files.get)
 
     def test_gate_rejects_missing_and_incomplete_jobs(self):
         success = {
@@ -541,6 +544,119 @@ class AdvisoryTests(unittest.TestCase):
             findings(vulnerable, expected),
             ["/workspace/Example.fsproj [net11.0] Example.Dependency Low https://example.invalid/advisory"],
         )
+
+
+class ComposeSmokeTests(unittest.TestCase):
+    """That a check cannot be forgotten, end early or run on a stack that is gone. No Docker."""
+
+    def listed(self, *names, **changes):
+        return [{"name": name, "stack": "evaluation", "leaves": "unchanged"} | changes for name in names]
+
+    def test_the_list_and_the_scripts_agree(self):
+        self.assertGreater(len(listed_checks()), 20)
+        sound = self.listed("a", "b")
+        self.assertEqual(list_faults(sound, {"a", "b"}), [])
+        for checks, scripts, fault in (
+            (sound, {"a", "b", "c"}, "c has a script but is not listed."),
+            (sound, {"a"}, "b is listed but has no script."),
+            ([*sound, *self.listed("a")], {"a", "b"}, "a is listed twice."),
+            ([*self.listed("a", after=["b"]), *self.listed("b")], {"a", "b"}, "a needs b, which is not listed before it."),
+            ([*self.listed("a", leaves="destroyed"), *self.listed("b")], {"a", "b"},
+             "b follows a check that destroys the stack."),
+            (self.listed("a", leaves="nothing"), {"a"}, "a has an unknown stack or effect."),
+            (self.listed("a", needs=["b"]), set(), "a: an entry has name, stack and leaves, and may have after."),
+            ([], set(), "There are no checks."),
+        ):
+            with self.subTest(fault=fault):
+                self.assertEqual(list_faults(checks, scripts), [fault])
+
+    @contextlib.contextmanager
+    def stack(self, platform="darwin", **bodies):
+        with tempfile.TemporaryDirectory() as parent:
+            scripts, directory = Path(parent) / "compose-smoke", Path(parent) / "stack"
+            (scripts / "checks").mkdir(parents=True)
+            directory.mkdir()
+            for shared in ("stack.sh", "check.sh"):
+                (scripts / shared).write_text((SCRIPTS / shared).read_text())
+            (directory / "stack.env").touch()
+            for name, body in bodies.items():
+                (scripts / "checks" / f"{name}.sh").write_text(
+                    'source "$(dirname "${BASH_SOURCE[0]}")/../check.sh"\n' + body
+                )
+            stack = Stack(directory, scripts, platform)
+            stack.note(serves="evaluation", passed=[], spent=False, doubtful=None)
+            with contextlib.redirect_stdout(io.StringIO()):
+                yield stack
+
+    def test_a_check_passes_only_by_saying_so(self):
+        for body, platform, refusal in (
+            ("passed yes\n", "linux", None),
+            ("not_checked here\n", "darwin", None),
+            ("not_checked here\n", "linux", "must be checked on Linux"),
+            ("true\n", "darwin", "ended without saying that it passed"),
+            ("exit 0\npassed yes\n", "darwin", "ended without saying that it passed"),
+            ("[[ 1 == 2 ]] || fail no 2>/dev/null\npassed yes\n", "darwin", "failed with status 1"),
+            ("found=$(false)\npassed yes\n", "darwin", "failed with status 1"),
+            ("false | cat\npassed yes\n", "darwin", "failed with status 1"),
+            ('echo "${unknown}"\npassed yes\n', "darwin", "failed with status 1"),
+            ("passed yes\nfalse\n", "darwin", "failed with status 1"),
+            ("passed yes\npassed twice 2>/dev/null\n", "darwin", "failed with status 1"),
+        ):
+            with self.subTest(body=body, platform=platform), self.stack(platform, a=body) as stack:
+                if refusal is None:
+                    stack.check(*self.listed("a"))
+                    self.assertEqual((stack.state["passed"], stack.state["doubtful"]), (["a"], None))
+                else:
+                    with self.assertRaisesRegex(Refused, refusal):
+                        stack.check(*self.listed("a"))
+                    self.assertEqual((stack.state["passed"], stack.state["doubtful"]), ([], "a"))
+
+    # The Bash that macOS brings continues after either, although `set -e` is on. No Bash stops at a `!`.
+    IGNORED_FAILURE = re.compile(r"^\s*(\[\[.*\]\]|\(\(.*\)\)|! (?!.*(\|\||&&|; then)).*[^\\])$", re.MULTILINE)
+
+    def test_no_failed_condition_is_ignored(self):
+        for planted in ("  [[ a == b ]]\n", "(( 1 > 2 ))\n", "! grep x file\n"):
+            self.assertRegex(planted, self.IGNORED_FAILURE)
+        for sound in ("[[ a == b ]] || fail no\n", "[[ a == b ]] ||\n  fail no\n", "if [[ a == b ]]; then\n",
+                      "    ! grep x file; then\n", "! grep x file || break\n"):
+            self.assertNotRegex(sound, self.IGNORED_FAILURE)
+        for path in SCRIPTS.rglob("*.sh"):
+            with self.subTest(path=path.name):
+                self.assertEqual([match[0].strip() for match in self.IGNORED_FAILURE.finditer(path.read_text())], [])
+
+    def test_an_outcome_of_an_earlier_run_does_not_count(self):
+        with self.stack(a='[[ ! -e "${stack}/once" ]] || exit 0\ntouch "${stack}/once"\npassed yes\n') as stack:
+            stack.check(*self.listed("a"))
+            with self.assertRaisesRegex(Refused, "ended without saying"):
+                stack.check(*self.listed("a"))
+
+    def test_the_full_run_needs_every_check_and_stops_at_the_first_fault(self):
+        with self.stack(a="passed yes\n", b="not_checked here\n") as stack:
+            self.assertEqual(run_all(stack, self.listed("a", "b")), ["b"])
+            with self.assertRaisesRegex(Refused, "not the listed ones"):
+                run_all(stack, self.listed("a"))
+        with self.stack(a="exit 3\n", b="passed yes\n") as stack:
+            with self.assertRaisesRegex(Refused, "a failed with status 3"):
+                run_all(stack, self.listed("a", "b"))
+            self.assertEqual(stack.outcomes(), {})
+
+    def test_a_destroyed_stack_serves_no_other_check(self):
+        with self.stack(a="passed yes\n", b="exit 1\n", c="passed yes\n") as stack:
+            with self.assertRaises(Refused):
+                stack.check(*self.listed("b", leaves="destroyed"))
+            with self.assertRaisesRegex(Refused, "an earlier check destroyed this stack"):
+                stack.check(*self.listed("a"))
+            stack.check(*self.listed("c", leaves="destroyed"))
+
+    def test_a_single_check_brings_what_it_follows(self):
+        checks = [*self.listed("a"), *self.listed("b", after=["a"]), *self.listed("c", after=["b"]), *self.listed("d")]
+        def names(wanted, passed):
+            return [check["name"] for check in with_predecessors(wanted, checks, passed)]
+        self.assertEqual(names(["c"], []), ["a", "b", "c"])
+        self.assertEqual(names(["c"], ["b"]), ["c"])
+        self.assertEqual(names(["d", "a"], ["a"]), ["a", "d"])
+        with self.assertRaisesRegex(Refused, "Unknown: e"):
+            names(["e"], [])
 
 
 def limits_inside_a_group(configuration):

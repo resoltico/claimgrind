@@ -1,5 +1,5 @@
 // That the declared realm lets nobody in with a password alone and states how people signed in.
-// compose-restart-smoke.sh checks the live realm.
+// compose_smoke.py checks the live realm.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {

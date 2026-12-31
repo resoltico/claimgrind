@@ -13,7 +13,7 @@ the applicable final stages once, choosing CI or local execution as their owner.
 | [check-disclosure-boundary.sh](check-disclosure-boundary.sh) | Builds the server from an isolated source archive and requires the same build to reject a case-detail producer that returns its raw snapshot |
 | [native_test_report.py](native_test_report.py) | Requires every selected native test to pass in the fresh TRX report |
 | [versioning.py](versioning.py) | Evaluated product version, lockfile and toolchain version checks, and release-note extraction |
-| [compose-restart-smoke.sh](compose-restart-smoke.sh) | Builds the evaluation Compose stack and proves `down`/`up` keeps the installation in [CI qualification and scheduled runs](../.github/workflows/compose.yml) |
+| [compose_smoke.py](compose_smoke.py) | Builds the evaluation Compose stack and runs [its checks](compose-smoke/checks.json) in [CI qualification and scheduled runs](../.github/workflows/compose.yml), or [single ones](../docs/contributing.md#compose-smoke) on a stack that is left standing |
 | [ci_policy.py](ci_policy.py) | Selects qualification work and checks required GitHub job results and .NET servicing consistency |
 | [rerun_unassigned_jobs.py](rerun_unassigned_jobs.py) | Reruns the jobs of a CI run that GitHub never gave a runner, with the caller's own `gh` sign-in, and stops at a real failure |
 | [action_scripts.py](action_scripts.py) | Writes composite actions' bash steps out for shellcheck in the `workflows` stage, which actionlint does not read; the stage also requires shellcheck to reject [the control](gate-controls/apostrophe-in-quoted-script.yml) |
