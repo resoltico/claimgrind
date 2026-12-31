@@ -1,3 +1,4 @@
+import { antiforgeryHeader } from "@contracts/client";
 import { readClocks } from "../hooks/displayLease";
 import { activityHeaders } from "../session/personActivity";
 import { observeSessionEnd } from "../session/sessionEnd";
@@ -30,7 +31,7 @@ export const sendHttp = async (
     ...deliveryOptions(signal),
   });
   observeSessionEnd(sent, response.headers);
-  const credential = headers["X-ClaimGrind-Antiforgery"];
+  const credential = headers[antiforgeryHeader];
   if (credential !== undefined && !signal.aborted && reportsRefusal) {
     reportCredentialRefusal(response, credential);
   }

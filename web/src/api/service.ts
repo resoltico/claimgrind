@@ -10,6 +10,9 @@ import { withinResponseDeadline } from "./responseDeadline";
 import { localNotice, type OpenNotice } from "../protocol/notices";
 import { openNotice, resultNotice } from "./outcomes";
 import {
+  antiforgeryHeader,
+  contractHeader,
+  installationHeader,
   type ApprovalRequest,
   type EndpointId,
   type Link,
@@ -213,10 +216,10 @@ const requestHeaders = (
   }>,
 ): Record<string, string> => ({
   Accept: "application/json",
-  "ClaimGrind-Contract": consumerContractIdentity,
+  [contractHeader]: consumerContractIdentity,
   ...(representation === undefined ? {} : { [representationHeader]: representation }),
-  ...(installationId === undefined ? {} : { "ClaimGrind-Installation": installationId }),
-  ...(credential === undefined ? {} : { "X-ClaimGrind-Antiforgery": credential }),
+  ...(installationId === undefined ? {} : { [installationHeader]: installationId }),
+  ...(credential === undefined ? {} : { [antiforgeryHeader]: credential }),
   ...(hasBody ? { "Content-Type": "application/json" } : {}),
   ...approval?.headers,
 });
@@ -420,9 +423,9 @@ const uploadAttachment = (
             { path: attachmentTransport.uploadPath, method: attachmentTransport.method },
             {
               Accept: "application/json",
-              "ClaimGrind-Contract": consumerContractIdentity,
-              "ClaimGrind-Installation": installationId,
-              "X-ClaimGrind-Antiforgery": credential,
+              [contractHeader]: consumerContractIdentity,
+              [installationHeader]: installationId,
+              [antiforgeryHeader]: credential,
               [representationHeader]: "HUMAN",
             },
             form,
@@ -441,7 +444,7 @@ const uploadAttachment = (
         }, signal);
         if (
           reply.kind === "outcome" &&
-          response.headers.get("ClaimGrind-Installation") !== installationId
+          response.headers.get(installationHeader) !== installationId
         ) {
           return {
             kind: "deliveryFailure",
