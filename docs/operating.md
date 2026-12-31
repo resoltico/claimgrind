@@ -359,20 +359,25 @@ claimgrind-server end-access --actor-id ID
 - Each run is recorded as by the installation operator, also when nobody was signed in. It works
   during maintenance.
 
+## Replies and faults of the host commands
+
 Help and version are offline. Use `claimgrind-server version --json` for compiled release identity. Owner failures use a separate bounded envelope,
 with `kind: "OPERATOR_FAULT"` and a `fault` code. Local configuration faults also identify the
 setting and give guidance in `configuration`. The output contains no submitted values, paths,
-connection strings or provider messages. Syntax omissions still return structured usage. An
-application Owner alone grants no case access.
+connection strings or provider messages. A malformed command returns structured usage with exit 64,
+which names the option or operand at fault; text that no command declares is not repeated either.
+Options may stand in any order. An application Owner alone grants no case access.
 
 Administration registers SIGINT/SIGTERM handling before database I/O on Unix and console cancellation
 on supported platforms. A command started with SIGINT ignored, as a non-interactive shell starts a
 background job, keeps ignoring it, as POSIX programs do; stop such a command with SIGTERM. A
 cancelled command answers within half a second, whatever the database or the
 network does. If the work has not ended by then, the process answers and exits, and the database rolls
-back the open transaction: the answer is `CANCELLED` when the command sent no COMMIT and
-`OUTCOME_UNKNOWN` when it did. A lock or statement timeout that ends a wait after cancellation was
-requested is also `CANCELLED`. Cancellation known before COMMIT is definite; lost confirmation after
+back the open transaction: the answer is `CANCELLED`, with exit 130, when the command sent no COMMIT and
+`OUTCOME_UNKNOWN` when it did. Some commands commit more than once, such as `initialize` with a witness.
+From the first COMMIT on, a cancellation, `UNAVAILABLE` or `INTERNAL_FAILURE` also becomes
+`OUTCOME_UNKNOWN`; a fault that names its cause keeps its name. A lock or statement timeout that ends a wait after cancellation was
+requested counts as that cancellation. Cancellation known before COMMIT is definite; lost confirmation after
 COMMIT dispatch remains `OUTCOME_UNKNOWN`. Confirmed commit success survives later cancellation or
 cleanup faults when the command finishes within that bound. Inspect status/checkpoint evidence before another uncertain
 administrative change. SIGKILL, power loss and forced termination cannot guarantee graceful cleanup or
@@ -384,9 +389,10 @@ an output reply. Stdout remains one JSON reply; storage diagnostics use stderr.
 | `CONNECTION_FILE_REQUIRED`, `CONNECTION_FILE_REFUSED`, `CONNECTION_FILE_INVALID` | Set `CLAIMGRIND_ADMIN_CONNECTION_FILE` to an absolute private file containing a nonempty UTF-8 connection string; check permissions. |
 | `CONNECTION_INVALID`, `CONNECTION_REJECTED`, `UNSAFE_TRANSPORT` | Check connection syntax, credentials, and `SSL Mode=VerifyFull;Channel Binding=Require` for remote hosts. |
 | `PERMISSION_DENIED` | Use the dedicated `claimgrind_admin` login directly. It must not own the database, belong to the owner or hold elevated attributes. |
-| `TIME_ZONE_INVALID`, `INITIAL_OWNER_INVALID`, `INVOCATION_INVALID` | Check the command's help, canonical IANA zone, owner principal/profile and supported roles. |
+| `TIME_ZONE_INVALID`, `INITIAL_OWNER_INVALID` | Check the canonical IANA zone, and the owner's name and contact. |
+| `INVOCATION_INVALID` | Set `CLAIMGRIND_RESTORE_TRANSITION` to the restore transition's UUID. |
 | `ALREADY_INITIALIZED` | Inspect status; initialization does not adopt or upgrade an existing schema. |
-| `UNSUPPORTED_DATABASE` | Use UTF8 encoding, the built-in C.UTF-8 locale, and a cluster with data checksums enabled. The owner command exits with code 2. Web startup reports `RUNTIME_UNSUPPORTED_DATABASE`. |
+| `UNSUPPORTED_DATABASE` | Use UTF8 encoding, the built-in C.UTF-8 locale, and a cluster with data checksums enabled. A register with a recovery witness also needs `fsync=on`. The owner command exits with code 2. Web startup reports `RUNTIME_UNSUPPORTED_DATABASE`. |
 | `UNSUPPORTED_SERVER`, `SCHEMA_MISMATCH`, `FORMAT_MISMATCH`, `INSTALLATION_INVALID` | Check the supported PostgreSQL version and the register's compatibility with the build. Format changes require a fresh installation. |
 | `WITNESS_MISMATCH` | Use the independent witness admitted for this register and compatible with the build. |
 | `CHECKPOINT_FILE_REFUSED`, `CHECKPOINT_INVALID` | Check the absolute private path, permissions and closed checkpoint JSON. |

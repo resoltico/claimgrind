@@ -4,15 +4,26 @@
 
 ### Action required
 
+- Set up a fresh installation and a fresh recovery witness; a 0.5.0 register and its witness are refused ([details](docs/operating.md#install-a-fresh-register)).
+- Check scripts that read `claimgrind-server` exit codes: a malformed command exits 64, not 2, a cancelled one 130, not 3 ([details](docs/operating.md#replies-and-faults-of-the-host-commands)).
 - If someone loosened the evaluation realm's limits on codes, lockout or passkey addresses, put them back; `reset-sign-in.mjs` now refuses it ([details](docs/operating.md#reset-a-persons-sign-in)).
 - If someone switched on registration or password reset in the evaluation realm, switch it off; `reset-sign-in.mjs` now refuses it ([details](docs/operating.md#reset-a-persons-sign-in)).
 
 ### Changes
 
 - The evaluation stack's provider no longer offers signing in another device with a code, which none of ClaimGrind's clients may use.
+- The options of a `claimgrind-server` administration command may stand in any order, and a refusal names the option at fault.
 
 ### Fixed
 
+- An administration command that is cancelled or fails after its first commit answers `OUTCOME_UNKNOWN`, not `CANCELLED`, as if nothing had changed.
+- `initialize` with a witness refuses a database that runs without `fsync` before it initializes anything, not afterwards.
+- A witness anchor correction with a reason that `verify` cannot report is refused; it could make every later `verify` fail.
+- A divergence that a rebuild, restore admission or attachment repair finds no longer claims a verification time of 0 ms.
+- A page whose request was refused for an outdated security token goes on with the new one and keeps typed text ([details](docs/web-ui.md#when-a-session-ends)).
+- If ending your browser sessions is refused and the session cannot be checked, the page stays instead of giving way to an error.
+- Two lists on a page that show the same data no longer report a failed refresh because one cancelled the other's request.
+- Reminders, the case report and an action on a case keep their own heading when your access does not cover them, instead of "Cases".
 - A new evaluation stack accepts an authenticator code up to 30 seconds early or late, such as one that changed while you typed it ([details](docs/operating.md#second-factors)).
 - An attachment transfer sent right after the reply to an upload, or to a refused transfer, is no longer refused as busy.
 - The evaluation stack's sign-in page names ClaimGrind and uses one word for signing in, in every language; Latvian texts in Web and the CLI now use that word too.

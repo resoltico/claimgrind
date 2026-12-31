@@ -172,6 +172,8 @@ While someone presses a button of the page, new answers wait for the release and
 renews itself does not move the button away. They wait for at most 1.5 seconds, and their time goes on meanwhile.
 A refusal, an erasure, changed access, a hidden page and the deadline still take facts away at once.
 If a refresh that the person asked for fails, the list says so and keeps its rows until their deadline.
+Views that refresh the same data share one request. The 15 seconds count from when that request was sent,
+for a view that joined later too.
 
 The reason a command was refused can name facts of the case, such as the state it must have. It is
 shown as long as the case is. A mask hides it, renewed access to the case brings it back, and a
@@ -296,4 +298,8 @@ as well.
 
 A tab works in the session it was opened in. If someone signs in again from another tab, the older tab's next
 request is refused. It then asks the server which session the browser holds, puts its text away as after any
-other end, and goes on in the new session. A refusal alone ends nothing.
+other end, and goes on in the new session.
+
+A refusal alone ends nothing. If the same session goes on, the page takes the new security token from the
+answer, asks for its views once more and keeps what was typed. If that token is refused as well, the page
+takes another one only after 15 seconds. If the question gets no answer, the page stays as it is.
