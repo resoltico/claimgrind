@@ -546,6 +546,37 @@ class AdvisoryTests(unittest.TestCase):
         )
 
 
+def ignored_failures(script):
+    """The lines of a shell script that are only a condition, whose failure `set -e` does not turn into
+    the script's: the Bash of macOS goes on after [[ ]] and (( )), and every Bash after `!`."""
+    alone = r"^\s*(?:\[\[.*\]\]|\(\(.*\)\)|! (?!.*(?:\|\||&&|; then)).*[^\\])$"
+    return [line.strip() for line in re.findall(alone, script, re.MULTILINE)]
+
+
+class ShellScriptTests(unittest.TestCase):
+    def test_no_script_ignores_a_failed_condition(self):
+        root = Path(__file__).resolve().parents[1]
+        listed = subprocess.run(
+            ["git", "ls-files", "*.sh", "eng/hooks"], cwd=root, check=True, capture_output=True, text=True,
+        ).stdout.split()
+        self.assertLessEqual({"eng/verify.sh", "eng/hooks/pre-push", "deployment/configure-local.sh"}, set(listed))
+        for path in listed:
+            with self.subTest(path=path):
+                self.assertEqual(ignored_failures((root / path).read_text()), [], 'Write CONDITION || fail "...".')
+
+    def test_each_ignored_form_is_found(self):
+        for planted in ("[[ a == b ]]", "(( 1 > 2 ))", "! grep x file"):
+            for script in (f"set -e\n{planted}\necho on\n", f"f() {{\n  {planted}\n  echo on\n}}\n"):
+                with self.subTest(script=script):
+                    self.assertEqual(ignored_failures(script), [planted])
+        for sound in (
+            "[[ a == b ]] || fail no\n", "[[ a == b ]] ||\n  fail no\n", "if [[ a == b ]]; then\n",
+            "(( failed == 0 )) || exit 1\n", "    ! grep x file; then\n", "! grep x file || break\n",
+        ):
+            with self.subTest(sound=sound):
+                self.assertEqual(ignored_failures(sound), [])
+
+
 class ComposeSmokeTests(unittest.TestCase):
     """That a check cannot be forgotten, end early or run on a stack that is gone. No Docker."""
 
@@ -610,19 +641,6 @@ class ComposeSmokeTests(unittest.TestCase):
                     with self.assertRaisesRegex(Refused, refusal):
                         stack.check(*self.listed("a"))
                     self.assertEqual((stack.state["passed"], stack.state["doubtful"]), ([], "a"))
-
-    # The Bash that macOS brings continues after either, although `set -e` is on. No Bash stops at a `!`.
-    IGNORED_FAILURE = re.compile(r"^\s*(\[\[.*\]\]|\(\(.*\)\)|! (?!.*(\|\||&&|; then)).*[^\\])$", re.MULTILINE)
-
-    def test_no_failed_condition_is_ignored(self):
-        for planted in ("  [[ a == b ]]\n", "(( 1 > 2 ))\n", "! grep x file\n"):
-            self.assertRegex(planted, self.IGNORED_FAILURE)
-        for sound in ("[[ a == b ]] || fail no\n", "[[ a == b ]] ||\n  fail no\n", "if [[ a == b ]]; then\n",
-                      "    ! grep x file; then\n", "! grep x file || break\n"):
-            self.assertNotRegex(sound, self.IGNORED_FAILURE)
-        for path in SCRIPTS.rglob("*.sh"):
-            with self.subTest(path=path.name):
-                self.assertEqual([match[0].strip() for match in self.IGNORED_FAILURE.finditer(path.read_text())], [])
 
     def test_an_outcome_of_an_earlier_run_does_not_count(self):
         with self.stack(a='[[ ! -e "${stack}/once" ]] || exit 0\ntouch "${stack}/once"\npassed yes\n') as stack:
