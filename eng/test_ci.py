@@ -90,6 +90,34 @@ class ActionScriptTests(unittest.TestCase):
                 self.assertEqual(len(write_scripts(output, [action])), runs, action)
 
 
+COMPOSE_SMOKE = "eng/compose-restart-smoke.sh"
+
+
+def files_reached(start, read):
+    """The repository files that a script names in its code, and those that the eng/ scripts among them
+    name. `read` answers a path's text, or None if there is no such file."""
+    reached, waiting = set(), [start]
+    while waiting:
+        script = waiting.pop()
+        code = "\n".join(line for line in read(script).splitlines() if not line.lstrip().startswith("#"))
+        for path in re.findall(r"\beng/[^\s\"',;)]*", code):
+            if read(path) is None:
+                raise ValueError(f"{script} names {path}, which is not a file. Write the path in full.")
+        for name in re.findall(r"[\w./-]*\w\.\w+", code):
+            for path in (name.lstrip("/"), f"{os.path.dirname(script)}/{name.lstrip('/')}"):
+                if path == start or path in reached or read(path) is None:
+                    continue
+                reached.add(path)
+                if path.startswith("eng/"):
+                    waiting.append(path)
+    return reached
+
+
+def repository_text(path):
+    file = Path(__file__).resolve().parents[1] / path
+    return file.read_text() if file.is_file() else None
+
+
 class QualificationTests(unittest.TestCase):
     def test_dispatch_plan_uses_the_pinned_node_from_the_deployment_dockerfile(self):
         root = Path(__file__).resolve().parents[1]
@@ -367,6 +395,30 @@ class QualificationTests(unittest.TestCase):
             qualification("push", ["docs/contributing.md"]),
             {"docs_only": False, "advisories": True, "compose_restart": True},
         )
+
+    def test_every_file_of_the_compose_smoke_selects_it(self):
+        reached = files_reached(COMPOSE_SMOKE, repository_text)
+        self.assertLessEqual(
+            {"eng/slow-clients.py", "eng/check-server-image.sh", "deployment/reset-sign-in.mjs"}, reached,
+        )
+        for path in sorted(reached | {COMPOSE_SMOKE}):
+            with self.subTest(path=path):
+                self.assertTrue(
+                    qualification("pull_request", [path])["compose_restart"],
+                    f"Add {path} to compose_input in eng/ci_policy.py: the Compose smoke uses it.",
+                )
+
+    def test_files_are_found_through_the_scripts_that_use_them(self):
+        files = {
+            "eng/start.sh": '# See eng/gone.sh.\nbash "${root}/eng/direct.sh"\ncp "${root}/LICENSE.md" x\n',
+            "eng/direct.sh": 'python3 "$(dirname "$0")/beside.py"\n',
+            "eng/beside.py": "",
+            "LICENSE.md": "eng/unread.sh",
+        }
+        self.assertEqual(files_reached("eng/start.sh", files.get), {"eng/direct.sh", "eng/beside.py", "LICENSE.md"})
+        files["eng/direct.sh"] = 'bash "${root}/eng/${name}.sh"\n'
+        with self.assertRaisesRegex(ValueError, "Write the path in full"):
+            files_reached("eng/start.sh", files.get)
 
     def test_gate_rejects_missing_and_incomplete_jobs(self):
         success = {
