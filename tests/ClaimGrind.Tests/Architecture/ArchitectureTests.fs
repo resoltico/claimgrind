@@ -6,6 +6,7 @@ open System
 open System.IO
 open System.Reflection
 open System.Diagnostics
+open System.Runtime.CompilerServices
 open System.Runtime.InteropServices
 open System.Text
 open System.Text.Json
@@ -422,6 +423,47 @@ let private exposedTasks () =
         ]
         "Clients see the task registry and no task's implementation"
 
+/// Every assembly that may see a product's internals: test projects, their shared support, and the
+/// relay fuzzer, which drives the server's own relay code and ships with nothing.
+let private friends =
+    [
+        "ClaimGrind.Application",
+        [
+            "ClaimGrind.IntegrationTests"
+            "ClaimGrind.ServerTests"
+            "ClaimGrind.TestSupport"
+            "ClaimGrind.Tests"
+        ]
+        "ClaimGrind.Domain", [ "ClaimGrind.Tests" ]
+        "ClaimGrind.HostSecurity", [ "ClaimGrind.Tests" ]
+        "claimgrind", [ "ClaimGrind.Tests" ]
+        "claimgrind-server",
+        [
+            "ClaimGrind.IntegrationTests"
+            "ClaimGrind.RelayFuzz"
+            "ClaimGrind.ServerTests"
+            "ClaimGrind.TestSupport"
+            "ClaimGrind.Tests"
+        ]
+    ]
+    |> Map.ofList
+
+let private friendship () =
+    let declared =
+        products.Value
+        |> Seq.choose (fun product ->
+            match
+                product.GetCustomAttributes<InternalsVisibleToAttribute>()
+                |> Seq.map _.AssemblyName
+                |> Seq.sort
+                |> Seq.toList
+            with
+            | [] -> None
+            | names -> Some(product.GetName().Name |> nonNull, names))
+        |> Map.ofSeq
+
+    Expect.equal declared friends "Each product opens its internals to exactly these assemblies"
+
 [<Tests>]
 let tests =
     testList
@@ -436,6 +478,7 @@ let tests =
                 surroundingsRejected
             testCase "execution and the read model run no SQL" databaseAccess
             testCase "clients see the task registry rather than implementations" exposedTasks
+            testCase "product internals are open to declared friends only" friendship
             testCase "evaluated product edges, packages and frameworks" projectEdges
             testCase "Json, Wire and RecordFormat avoid JsonSerializer" serializer
             testCase "closed wire and record vocabularies use the typed codec adapter" (fun () ->
