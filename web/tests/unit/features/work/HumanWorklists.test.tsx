@@ -378,7 +378,6 @@ it("renders Core navigation totals instead of adding tab counts in the shell", a
           presentation={null}
           active="cases"
           views={["case.list"]}
-          tasks={[]}
           locked={false}
         />
       </WorkspaceViewsProvider>

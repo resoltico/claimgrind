@@ -9,7 +9,7 @@ import { apiEndpoints, type CaseLinkedReceipt, type ServiceResponse } from "../a
 import { hasDocumentSubject, type RequesterDocument } from "../protocol/types";
 import { InlineNoteDraftProvider, InlineNoteRecovery } from "../features/case/InlineNoteDraft";
 import { LinkNavigationContext } from "../routing/LinkNavigationContext";
-import type { Link, TaskId, Region, Screen } from "@contracts/client";
+import type { Link, Region, Screen } from "@contracts/client";
 
 import type { OwnerScope } from "../protocol/ownerScope";
 import { isDisclosureRefused } from "../api/outcomes";
@@ -574,13 +574,6 @@ const matchingLockOwner = (
     : null;
 };
 
-const requesterTasks = (requester: ActiveRequester | null): ReadonlyArray<TaskId> =>
-  requester === null
-    ? []
-    : [
-        ...requester.actions.map((action) => action.task),
-        ...requester.links.map((named) => named.link.endpoint),
-      ];
 const inactiveRequester = (requester: RequesterDocument | null) =>
   requester?.subject.state === "ACTIVE" ? null : requester;
 export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLElement | null }) => {
@@ -641,7 +634,6 @@ export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLEl
     admitted: actorContext !== null,
   });
   const businessDate = useBusinessDate(actorContext);
-  const tasks = requesterTasks(actorContext);
   const committed = (receipt: CaseLinkedReceipt, operationId: string) => {
     if (
       !feedback.accept(
@@ -682,7 +674,6 @@ export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLEl
                     presentation={presentation}
                     active={route.screen === "reminders" ? "reminders" : active}
                     views={views}
-                    tasks={tasks}
                     locked={locked}
                     onFind={find.onFind}
                     phoneActionRef={setPhoneAction}

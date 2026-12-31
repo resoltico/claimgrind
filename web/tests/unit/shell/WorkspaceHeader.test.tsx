@@ -12,11 +12,17 @@ import {
 
 import { RecoveryProvider } from "../../../src/recovery/RecoveryContext";
 import type { ComponentProps } from "react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { render, screen, testWorkspaceIdentity } from "../../support/presentation-test-support";
 import { actorRefInput, workBasis } from "../../support/inputs";
 
 import { Shell as Header } from "../../../src/shell/Shell";
+
+const compact = vi.hoisted(() => ({ value: false }));
+vi.mock("../../../src/hooks/useCompact", () => ({ useCompact: () => compact.value }));
+afterEach(() => {
+  compact.value = false;
+});
 
 const Shell = (props: Omit<ComponentProps<typeof Header>, "presentation">) => {
   const requester = useRequesterContext();
@@ -64,13 +70,7 @@ it("shows only supplied account identity and keeps navigation independent from r
     links: requesterLinks([], []),
   };
   const header = (
-    <Shell
-      route={{ screen: "cases", query: "" }}
-      active="cases"
-      views={[]}
-      tasks={[]}
-      locked={false}
-    />
+    <Shell route={{ screen: "cases", query: "" }} active="cases" views={[]} locked={false} />
   );
   const view = render(<RequesterContext value={requester}>{header}</RequesterContext>);
   expect(screen.getByRole("button", { name: /^Account(?: · |$)/u })).toHaveTextContent(
@@ -93,7 +93,6 @@ it("offers named global Find from other screens and respects the lock", async ()
       route={{ screen: "reminders", query: "" }}
       active="reminders"
       views={["case.list"]}
-      tasks={[]}
       locked={locked}
       onFind={launchFind}
     />
@@ -119,7 +118,6 @@ it("keeps compact sidebar links named when their visual tooltip captions are hid
       route={{ screen: "cases", query: "" }}
       active="cases"
       views={["case.list"]}
-      tasks={[]}
       locked={false}
     />,
   );
@@ -130,4 +128,25 @@ it("keeps compact sidebar links named when their visual tooltip captions are hid
   expect(link).toHaveAccessibleName("Cases 0");
   caption.style.visibility = "hidden";
   expect(link).toHaveAccessibleName("Cases 0");
+});
+
+it("offers people history by the view that Core names for it", () => {
+  const header = (views: ComponentProps<typeof Header>["views"]) => (
+    <Shell route={{ screen: "cases", query: "" }} active="cases" views={views} locked={false} />
+  );
+  const view = render(header(["people.list"]));
+  expect(document.querySelector('.workspace-sidebar a[href="/people-history"]')).toBeNull();
+  view.rerender(header(["people.history"]));
+  expect(document.querySelector('.workspace-sidebar a[href="/people-history"]')).not.toBeNull();
+  expect(document.querySelector('.workspace-sidebar a[href="/people"]')).toBeNull();
+});
+
+it.each([
+  [{ screen: "missing" }, "Page not found"],
+  [{ screen: "settings" }, "Settings"],
+  [{ screen: "reminders", query: "" }, "Reminders"],
+] as const)("names the screen %o in the phone bar", (route, name) => {
+  compact.value = true;
+  render(<Shell route={route} active="cases" views={["case.list"]} locked={false} />);
+  expect(document.querySelector(".phone-app-bar > span")).toHaveTextContent(name);
 });

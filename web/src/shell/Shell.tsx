@@ -1,15 +1,11 @@
 import { ProductBrand } from "./ProductBrand";
 import { Avatar } from "../ui/Avatar";
 import { actorName } from "../presentation/actorName";
-import {
-  type Screen,
-  type TaskId,
-  type Link,
-  type PresentedValue as Value,
-} from "@contracts/client";
+import { type Screen, type Link, type PresentedValue as Value } from "@contracts/client";
 import { apiEndpoints } from "../api/service";
 import { useRequesterContext } from "../hooks/useRequesterContext";
 import { coreLinkPath } from "../routing/coreLinks";
+import { offersScreen, screens } from "../routing/screens";
 import { pluralKey, renderCatalogKey } from "../presentation/messages";
 import { useRecovery } from "../recovery/RecoveryContext";
 import { PresentedValue } from "../components/PresentedValue";
@@ -30,22 +26,12 @@ import { workspaceFindId } from "./useWorkspaceFind";
 import {} from "./shell.css";
 
 const areas = [
-  { name: "cases", path: "/cases", label: "label.cases", icon: "cases" },
-  { name: "reminders", path: "/reminders", label: "label.reminders", icon: "reminders" },
-  { name: "people", path: "/people", label: "view.PEOPLE.label", icon: "people" },
-  {
-    name: "peopleHistory",
-    path: "/people-history",
-    label: "endpoint.people.history.label",
-    icon: "history",
-  },
-  {
-    name: "disclosureTrail",
-    path: "/disclosure-trail",
-    label: "endpoint.disclosure.trail.label",
-    icon: "audit",
-  },
-  { name: "settings", path: "/settings", label: "ui.settings", icon: "settings" },
+  { name: "cases", path: "/cases", icon: "cases" },
+  { name: "reminders", path: "/reminders", icon: "reminders" },
+  { name: "people", path: "/people", icon: "people" },
+  { name: "peopleHistory", path: "/people-history", icon: "history" },
+  { name: "disclosureTrail", path: "/disclosure-trail", icon: "audit" },
+  { name: "settings", path: "/settings", icon: "settings" },
 ] as const;
 type Area = (typeof areas)[number];
 const workspaceLinkId = (area: Area) => `workspace-link-${area.name}`;
@@ -88,7 +74,11 @@ const ShellLink = ({
     <a
       id={workspaceLinkId(area)}
       href={area.path}
-      title={coreCaption === undefined ? p.text(area.label) : renderCatalogKey(p, coreCaption)}
+      title={
+        coreCaption === undefined
+          ? p.text(screens[area.name].title)
+          : renderCatalogKey(p, coreCaption)
+      }
       aria-labelledby={count === undefined ? captionId : `${captionId} ${captionId}-count`}
       data-active-area={active === area.name || undefined}
       aria-current={current === area.name ? "page" : undefined}
@@ -112,7 +102,9 @@ const ShellLink = ({
     >
       <Icon name={area.icon} />
       <span id={captionId} className="shell-link-label">
-        {coreCaption === undefined ? p.text(area.label) : renderCatalogKey(p, coreCaption)}
+        {coreCaption === undefined
+          ? p.text(screens[area.name].title)
+          : renderCatalogKey(p, coreCaption)}
       </span>
       {count === undefined ? null : (
         <>
@@ -151,10 +143,6 @@ const aboutPath = "/settings?section=about";
 
 const currentArea = (route: Route): Route["screen"] | null =>
   "actorId" in route && route.actorId !== "" ? null : route.screen;
-
-const shellTitle = (active: string, route: Route) =>
-  areas.find((area) => area.name === active)?.label ??
-  (route.screen === "recovery" ? "ui.recovery" : "label.caseDetail");
 
 const accountCaption = (p: ReturnType<typeof usePresentation>, identity: Value | undefined) => {
   switch (identity?.kind) {
@@ -209,7 +197,6 @@ export const Shell = ({
   presentation,
   active,
   views,
-  tasks,
   locked,
   phoneActionRef,
   phoneTitle,
@@ -219,7 +206,6 @@ export const Shell = ({
   presentation: Screen | null;
   active: string;
   views: ReadonlyArray<Link["endpoint"]>;
-  tasks: ReadonlyArray<TaskId>;
   locked: boolean;
   phoneTitle?: string | undefined;
   onFind?: ((invoker?: string) => void) | undefined;
@@ -232,21 +218,12 @@ export const Shell = ({
   const { logout } = useSessionContext();
   const [moreOrigin, setMoreOrigin] = useState<Route | null>(null);
   const cases = views.includes(apiEndpoints.caseList);
-  const available: Record<Area["name"], boolean> = {
-    cases,
-    reminders: cases,
-    people: views.includes(apiEndpoints.peopleList),
-    peopleHistory: tasks.includes(apiEndpoints.peopleHistory),
-    disclosureTrail: views.includes(apiEndpoints.disclosureTrail),
-    settings: true,
-  };
-  const offered = areas.filter(({ name }) => available[name]);
+  const offered = areas.filter(({ name }) => offersScreen(name, views));
   const primary = offered.filter(({ name }) => name === "cases" || name === "reminders");
   const administrative = offered.filter(
     ({ name }) => name === "people" || name === "peopleHistory" || name === "disclosureTrail",
   );
   const current = currentArea(route);
-  const title = shellTitle(active, route);
   const identity = displayEntries(presentation, "IDENTITY").find(
     (entry) => entry.key === "self",
   )?.value;
@@ -384,7 +361,7 @@ export const Shell = ({
       {compact ? (
         <>
           <header className="phone-app-bar">
-            <span>{phoneTitle ?? p.text(title)}</span>
+            <span>{phoneTitle ?? p.text(screens[route.screen].title)}</span>
             {cases ? find(true) : null}
             <div className="phone-primary-action" ref={phoneActionRef} />
           </header>
