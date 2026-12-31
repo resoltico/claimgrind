@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from acceptance_shards import JOB_MINUTES, manifest
 
 
-ALWAYS_REQUIRED = {"configuration", "lint", "unit", "release_artifacts", "distribution"}
+ALWAYS_REQUIRED = {"configuration", "format_and_workflows", "unit", "release_artifacts", "distribution"}
 PRODUCT_CHECKS = {"integration", "server", "frontend", "acceptance_native", "acceptance"}
 CONDITIONAL_CHECKS = {"advisories", "compose_restart"}
 
@@ -69,7 +69,7 @@ def compose_input(path):
         ("deployment/", "db/", "src/", "web/", "contracts/", "eng/licenses/", "eng/ClaimGrind.ContractGenerator/")
     ) or path in {
         ".dockerignore", "eng/compose-restart-smoke.sh", "eng/check-server-image.sh",
-        "eng/capture-image-evidence.sh", "eng/source-archive.sh",
+        "eng/capture-image-evidence.sh", "eng/source-archive.sh", "eng/slow-clients.py", "LICENSE-COMMERCIAL.md",
         "eng/prepare-browser-catalogs.sh", "eng/ci_policy.py",
         ".github/workflows/ci.yml", ".github/workflows/compose.yml",
     }

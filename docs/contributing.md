@@ -297,7 +297,8 @@ Without it those cases are not registered; CI sets it on every native unit lane 
 Web license checks and packaged notices use the production packages selected by pinned npm.
 The notice generator checks license text before it writes the Web assets.
 
-Docs-only PRs run configuration, lint, unit and a release artifact build without publication.
+Docs-only PRs run configuration, native formatting, workflow checks, unit and a release artifact build
+without publication.
 All changed paths must be under `docs/` or be Markdown outside `src/`, `web/` and `tests/`.
 `LICENSE`, `PROJECT-NOTICE.md` and `LICENSE-COMMERCIAL.md` always require the full PR set.
 Main pushes, merge groups and manual dispatch run the full set.
