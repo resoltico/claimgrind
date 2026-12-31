@@ -208,8 +208,8 @@ const selectEnabled = async () => {
 it.each(["context", "listing"] as const)(
   "accepted account change permits a fresh authored request after %s-first disclosure refresh",
   async (first) => {
-    const contextRead = pending<Awaited<ReturnType<typeof service.context>>>();
-    const listingRead = pending<Awaited<ReturnType<typeof service.peopleList>>>();
+    const contextRead = pending<ApiResult<ServiceResponse<"context">>>();
+    const listingRead = pending<ApiResult<ServiceResponse<"people.list">>>();
     const execution = pending<Awaited<ReturnType<typeof service.execute>>>();
     mockEndpoint("context").mockResolvedValueOnce(context()).mockReturnValue(contextRead.promise);
     mockEndpoint("people.list")
@@ -337,7 +337,7 @@ it.each(["transport", "host", "core"] as const)(
   },
 );
 it("context reload preserves an uncertain prepared people request and exact retry identity", async () => {
-  const oldListing = pending<Awaited<ReturnType<typeof service.peopleList>>>();
+  const oldListing = pending<ApiResult<ServiceResponse<"people.list">>>();
   mockEndpoint("context")
     .mockResolvedValueOnce(context())
     .mockResolvedValueOnce(failedContext("transport"))

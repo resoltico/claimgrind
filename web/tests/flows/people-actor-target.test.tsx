@@ -12,7 +12,7 @@ import { render, screen, waitFor } from "../support/presentation-test-support";
 import { navigate } from "../../src/routing/navigation";
 import { PeoplePanel } from "../../src/features/people/PeoplePanel";
 import { Dashboard } from "../../src/shell/Dashboard";
-import { service } from "../../src/api/service";
+import { service, type ApiResult, type ServiceResponse } from "../../src/api/service";
 import { getEndpointMock } from "../support/endpoint-mocks";
 import {
   actorRoute,
@@ -185,8 +185,8 @@ it("changing acts retains the bound actor identity after discard consent", async
 });
 it("ignores a late actor disclosure when a different actor is selected", async () => {
   const preview = setupActorTargets();
-  let release!: (reply: Awaited<ReturnType<typeof service.peopleGrants>>) => void;
-  const pending = new Promise<Awaited<ReturnType<typeof service.peopleGrants>>>((resolve) => {
+  let release!: (reply: ApiResult<ServiceResponse<"people.grants">>) => void;
+  const pending = new Promise<ApiResult<ServiceResponse<"people.grants">>>((resolve) => {
     release = resolve;
   });
   getEndpointMock("people.grants")
@@ -219,8 +219,8 @@ it("waits for fresh actor disclosure after availability loss and never restores 
   await expectBoundActor();
   view.rerender(<PeoplePanel onLockChange={onLockChange} disclosureAvailable={false} />);
   expect(document.querySelector('[name="input:principal.subject"]')).toBeNull();
-  let release!: (reply: Awaited<ReturnType<typeof service.peopleGrants>>) => void;
-  const pending = new Promise<Awaited<ReturnType<typeof service.peopleGrants>>>((resolve) => {
+  let release!: (reply: ApiResult<ServiceResponse<"people.grants">>) => void;
+  const pending = new Promise<ApiResult<ServiceResponse<"people.grants">>>((resolve) => {
     release = resolve;
   });
   getEndpointMock("people.grants").mockReturnValueOnce(pending);

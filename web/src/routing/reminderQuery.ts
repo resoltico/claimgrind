@@ -1,3 +1,4 @@
+import { isCanonicalUuid } from "../protocol/uuid";
 import { reminderSelectionDefaults } from "@contracts/client";
 import type { CaseSelector, ReminderListRequest } from "@contracts/client";
 import type { Terms } from "@contracts/messages";
@@ -42,11 +43,7 @@ const caseSelection = (params: URLSearchParams): CaseSelector | undefined => {
   const caseId = params.get("caseId");
   const caseReference = params.get("caseReference");
   if (caseId !== null) {
-    if (
-      caseReference !== null ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(caseId) ||
-      caseId === "00000000-0000-0000-0000-000000000000"
-    ) {
+    if (caseReference !== null || !isCanonicalUuid(caseId)) {
       invalidSelection();
     }
     return { kind: "ID", caseId };

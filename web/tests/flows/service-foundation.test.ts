@@ -2,7 +2,7 @@ import { caseReference as fixtureReference } from "../support/service-foundation
 import { operationAffordance } from "../support/affordances.fixtures";
 
 import { beforeEach, describe, it, expect, vi } from "vitest";
-import { service } from "../../src/api/service";
+import { requestEndpoint } from "../../src/api/service";
 import { initialOperationValues, assembleOperation } from "../../src/operation/operationForm";
 import { operationEntry } from "../../src/protocol/operationCatalog";
 import { endpoints, consumerContractIdentity } from "@contracts/client";
@@ -52,7 +52,7 @@ describe("catalogue-bound requests", () => {
   beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
   it("sends the handshake and exact root endpoint path", async () => {
     vi.mocked(fetch).mockResolvedValue(wireResponse("case.list"));
-    await service.list(null, 50, "csrf");
+    await requestEndpoint("case.list", "csrf", { limit: 50 });
     expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe(
       endpoints.find((e) => e.id === "case.list")!.path,
     );
@@ -68,6 +68,8 @@ describe("catalogue-bound requests", () => {
         headers: { "content-type": "application/jsonp" },
       }),
     );
-    expect((await service.list(null, 50, "csrf")).kind).toBe("deliveryFailure");
+    expect((await requestEndpoint("case.list", "csrf", { limit: 50 })).kind).toBe(
+      "deliveryFailure",
+    );
   });
 });
