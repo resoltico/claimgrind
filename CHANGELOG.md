@@ -23,6 +23,7 @@
 - A page whose request was refused for an outdated security token goes on with the new one and keeps typed text ([details](docs/web-ui.md#when-a-session-ends)).
 - If ending your browser sessions is refused and the session cannot be checked, the page stays instead of giving way to an error.
 - Two lists on a page that show the same data no longer report a failed refresh because one cancelled the other's request.
+- When your access does not cover the access history or access requests, the page data now names the role you need, as it does for other lists.
 - Reminders, the case report and an action on a case keep their own heading when your access does not cover them, instead of "Cases".
 - A new evaluation stack accepts an authenticator code up to 30 seconds early or late, such as one that changed while you typed it ([details](docs/operating.md#second-factors)).
 - An attachment transfer sent right after the reply to an upload, or to a refused transfer, is no longer refused as busy.
