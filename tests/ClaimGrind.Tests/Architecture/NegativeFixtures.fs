@@ -48,6 +48,62 @@ type EmbeddedResourceCall =
         typeof<ClockCall>.Assembly.GetManifestResourceNames()
 
 
+type TimeOrderedIdentifierCall =
+    static member Read() = Guid.CreateVersion7()
+
+type LocalTimeCall =
+    static member Read() = DateTimeOffset.UnixEpoch.ToLocalTime()
+
+type TemporaryPathCall =
+    static member Read() = System.IO.Path.GetTempPath()
+
+type KeyGenerationCall =
+    static member Read() =
+        System.Security.Cryptography.ECDsa.Create(
+            System.Security.Cryptography.ECCurve.NamedCurves.nistP256
+        )
+
+type ConsoleCall =
+    static member Read() = Console.Out
+
+type ProcessCall =
+    static member Read() =
+        System.Diagnostics.Process.GetCurrentProcess()
+
+type DelayCall =
+    static member Read() = System.Threading.Tasks.Task.Delay 1
+
+type SleepCall =
+    static member Read() = System.Threading.Thread.Sleep 1
+
+type PeriodicTimerCall =
+    static member Read() =
+        new System.Threading.PeriodicTimer(TimeSpan.FromSeconds 1.)
+
+type ApplicationContextCall =
+    static member Read() = AppContext.BaseDirectory
+
+type ApplicationDomainCall =
+    static member Read() = AppDomain.CurrentDomain
+
+type OperatingSystemCall =
+    static member Read() = OperatingSystem.IsLinux()
+
+type ActivationCall =
+    static member Read() = Activator.CreateInstance typeof<obj>
+
+type AssemblyLoadingCall =
+    static member Read() =
+        System.Reflection.Assembly.Load "control"
+
+type FormattedPrintCall =
+    static member Read() = printfn "control"
+
+/// Verification imports a public key into an algorithm object that generated none.
+type KeyImport =
+    static member Read() =
+        System.Security.Cryptography.ECDsa.Create()
+
 type JsonSerializerCall =
     static member Write() =
         System.Text.Json.JsonSerializer.Serialize("control")

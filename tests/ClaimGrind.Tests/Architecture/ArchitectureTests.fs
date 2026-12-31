@@ -56,6 +56,9 @@ let private model =
                         typeof<System.Net.Dns>.Assembly
                         Assembly.Load "System.Net.Requests"
                         Assembly.Load "System.Net.WebClient"
+                        typeof<Console>.Assembly
+                        typeof<Process>.Assembly
+                        typeof<list<int>>.Assembly
                         typeof<System.Text.Json.JsonSerializer>.Assembly
                     |]
             )
@@ -96,7 +99,7 @@ let private rejectsDeferred rule members =
 
 let private explicitInputs = ArchitectureRule.NotReach ApiRules.surroundings
 
-/// One planted call for each part of the surroundings, by its name.
+/// Planted calls for each part of the surroundings, by its name.
 let private surroundingsControls =
     [
         "clock", typeof<ClockCall>
@@ -109,37 +112,65 @@ let private surroundingsControls =
         "time zones", typeof<TimeZoneCall>
         "current culture", typeof<CurrentCultureCall>
         "embedded resources", typeof<EmbeddedResourceCall>
+        "time-ordered identifiers", typeof<TimeOrderedIdentifierCall>
+        "local time", typeof<LocalTimeCall>
+        "temporary paths", typeof<TemporaryPathCall>
+        "key generation", typeof<KeyGenerationCall>
+        "console", typeof<ConsoleCall>
+        "console", typeof<FormattedPrintCall>
+        "processes", typeof<ProcessCall>
+        "delays", typeof<DelayCall>
+        "sleeping", typeof<SleepCall>
+        "periodic timers", typeof<PeriodicTimerCall>
+        "application context", typeof<ApplicationContextCall>
+        "application domain", typeof<ApplicationDomainCall>
+        "operating system", typeof<OperatingSystemCall>
+        "activation", typeof<ActivationCall>
+        "assembly loading", typeof<AssemblyLoadingCall>
     ]
 
 let private surroundingsRejected () =
     Expect.equal
         (ApiRules.surroundings |> List.map _.Name)
-        (surroundingsControls |> List.map fst)
+        (surroundingsControls |> List.map fst |> List.distinct)
         "Every part of the surroundings has a control"
 
-    for part, (_, fixture) in List.zip ApiRules.surroundings surroundingsControls do
+    for name, fixture in surroundingsControls do
+        let part = ApiRules.surroundings |> List.find (fun part -> part.Name = name)
         rejects (ArchitectureRule.NotReach [ part ]) fixture
 
-    let unmatched =
-        {
-            ApiRules.Name = "a type of an assembly that is not loaded"
-            Targets =
-                [
-                    Target.DeclaredBy @"^System\.IO\.File$"
-                    Target.DeclaredBy @"^System\.Net\.Mail\.SmtpClient$"
-                ]
-        }
+    ApiRules.check
+        model.Value
+        explicitInputs
+        "importing a key"
+        ((ApiRules.subjects typeof<KeyImport>.Assembly)
+            .And()
+            .HaveFullName(typeof<KeyImport>.FullName |> nonNull))
 
-    Expect.throwsT<InvalidOperationException>
-        (fun () ->
-            ApiRules.rule
-                model.Value
-                (ArchitectureRule.NotReach [ unmatched ])
-                (ApiRules.subjects typeof<ClockCall>.Assembly)
-            |> ignore)
-        "A target that matches nothing fails even beside one that matches"
+    let absent =
+        Target.DeclaredBy(RegularExpressions.Regex @"^System\.Net\.Mail\.SmtpClient$")
+
+    Expect.equal
+        (ApiRules.unmatched
+            model.Value
+            [
+                {
+                    ApiRules.Name = "a loaded type beside one of an assembly that is not loaded"
+                    Targets =
+                        [
+                            Target.DeclaredBy(RegularExpressions.Regex @"^System\.IO\.File$")
+                            absent
+                        ]
+                }
+            ])
+        [ string absent ]
+        "A target that matches nothing is found even beside one that matches"
 
 let private ambientEffects () =
+    Expect.isEmpty
+        (ApiRules.unmatched model.Value ApiRules.surroundings)
+        "Every forbidden target matches a loaded member by itself"
+
     for name in
         [
             "ClaimGrind.Json"

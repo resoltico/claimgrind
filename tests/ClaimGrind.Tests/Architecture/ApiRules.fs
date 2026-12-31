@@ -1,23 +1,33 @@
 module internal ClaimGrind.Tests.Architecture.ApiRules
 
-open System.Reflection
+open System.Text.RegularExpressions
 open ArchUnitNET.Domain
+open ArchUnitNET.Domain.Dependencies
 open ArchUnitNET.Fluent
+open ArchUnitNET.Fluent.Conditions
 open type ArchUnitNET.Fluent.ArchRuleDefinition
 
-/// Members that a rule forbids. Each target is looked up alone, so one that matches nothing fails
-/// instead of hiding behind its neighbours.
-[<RequireQualifiedAccess>]
+/// Members that a rule forbids.
+[<RequireQualifiedAccess; NoComparison>]
 type Target =
     /// Every member declared by a type whose full name matches.
-    | DeclaredBy of pattern: string
-    | Member of pattern: string
+    | DeclaredBy of Regex
+    | Member of Regex
+
+let private matches target (candidate: IMember) =
+    match target with
+    | Target.DeclaredBy pattern -> pattern.IsMatch candidate.DeclaringType.FullName
+    | Target.Member pattern -> pattern.IsMatch candidate.FullName
+
+let private declaredBy pattern = Target.DeclaredBy(Regex pattern)
+let private member' pattern = Target.Member(Regex pattern)
 
 /// One part of the surrounding world, such as the clock, with the ways to reach it.
+[<NoComparison>]
 type Surroundings = { Name: string; Targets: Target list }
 
 let private exactly (fullName: string) =
-    Target.DeclaredBy("^" + System.Text.RegularExpressions.Regex.Escape fullName + "$")
+    declaredBy ("^" + Regex.Escape fullName + "$")
 
 /// What code that computes from explicit inputs must be given rather than reach for.
 let surroundings =
@@ -26,8 +36,8 @@ let surroundings =
             Name = "clock"
             Targets =
                 [
-                    Target.Member @"\bSystem\.DateTime::get_(Now|UtcNow|Today)\("
-                    Target.Member @"\bSystem\.DateTimeOffset::get_(Now|UtcNow)\("
+                    member' @"\bSystem\.DateTime::get_(Now|UtcNow|Today)\("
+                    member' @"\bSystem\.DateTimeOffset::get_(Now|UtcNow)\("
                     exactly "System.TimeProvider"
                     exactly "System.Diagnostics.Stopwatch"
                 ]
@@ -45,8 +55,8 @@ let surroundings =
                     exactly "System.IO.FileStream"
                     exactly "System.IO.FileInfo"
                     exactly "System.IO.DirectoryInfo"
-                    Target.Member @"\bSystem\.IO\.StreamReader::\.ctor\(System\.String"
-                    Target.Member @"\bSystem\.IO\.StreamWriter::\.ctor\(System\.String"
+                    member' @"\bSystem\.IO\.StreamReader::\.ctor\(System\.String"
+                    member' @"\bSystem\.IO\.StreamWriter::\.ctor\(System\.String"
                 ]
         }
         {
@@ -55,7 +65,7 @@ let surroundings =
                 [
                     exactly "System.Random"
                     exactly "System.Security.Cryptography.RandomNumberGenerator"
-                    Target.Member @"\bSystem\.Guid::NewGuid\("
+                    member' @"\bSystem\.Guid::NewGuid\("
                 ]
         }
         {
@@ -63,14 +73,14 @@ let surroundings =
             Targets =
                 [
                     // HttpMethod carries the method token in the endpoint registry.
-                    Target.DeclaredBy @"^System\.Net\.Http\.(?!HttpMethod$)"
+                    declaredBy @"^System\.Net\.Http\.(?!HttpMethod$)"
                     exactly "System.Net.WebRequest"
                     exactly "System.Net.WebClient"
                 ]
         }
         {
             Name = "sockets"
-            Targets = [ Target.DeclaredBy @"^System\.Net\.Sockets\." ]
+            Targets = [ declaredBy @"^System\.Net\.Sockets\." ]
         }
         {
             Name = "name resolution"
@@ -84,38 +94,130 @@ let surroundings =
             Name = "current culture"
             Targets =
                 [
-                    Target.Member @"\bSystem\.Globalization\.CultureInfo::get_CurrentCulture\("
-                    Target.Member @"\bSystem\.Globalization\.CultureInfo::get_CurrentUICulture\("
+                    member' @"\bSystem\.Globalization\.CultureInfo::get_CurrentCulture\("
+                    member' @"\bSystem\.Globalization\.CultureInfo::get_CurrentUICulture\("
+                    member' @"\bSystem\.Threading\.Thread::get_CurrentCulture\("
+                    member' @"\bSystem\.Threading\.Thread::get_CurrentUICulture\("
+                    member' @"\bSystem\.Globalization\.NumberFormatInfo::get_CurrentInfo\("
+                    member' @"\bSystem\.Globalization\.DateTimeFormatInfo::get_CurrentInfo\("
+                    member' @"\bSystem\.Globalization\.RegionInfo::get_CurrentRegion\("
+                    member' @"\bSystem\.StringComparer::get_CurrentCulture\("
+                    member' @"\bSystem\.StringComparer::get_CurrentCultureIgnoreCase\("
                 ]
         }
         {
             Name = "embedded resources"
             Targets =
                 [
-                    Target.Member @"\bSystem\.Reflection\.Assembly::GetManifestResource"
-                    Target.Member @"\bSystem\.Reflection\.RuntimeAssembly::GetManifestResource"
+                    member' @"\bSystem\.Reflection\.Assembly::GetManifestResource"
+                    member' @"\bSystem\.Reflection\.RuntimeAssembly::GetManifestResource"
                     exactly "System.Resources.ResourceManager"
                     exactly "System.Resources.ResourceReader"
                     exactly "System.Resources.ResourceSet"
                 ]
         }
+        {
+            Name = "time-ordered identifiers"
+            Targets = [ member' @"\bSystem\.Guid::CreateVersion7\(" ]
+        }
+        {
+            Name = "local time"
+            Targets =
+                [
+                    member' @"\bSystem\.DateTime::ToLocalTime\("
+                    member' @"\bSystem\.DateTimeOffset::ToLocalTime\("
+                    member' @"\bSystem\.DateTimeOffset::get_LocalDateTime\("
+                ]
+        }
+        {
+            Name = "temporary paths"
+            Targets =
+                [
+                    member' @"\bSystem\.IO\.Path::GetTempPath\("
+                    member' @"\bSystem\.IO\.Path::GetTempFileName\("
+                    member' @"\bSystem\.IO\.Path::GetRandomFileName\("
+                ]
+        }
+        {
+            Name = "key generation"
+            Targets =
+                [
+                    // An algorithm object without a curve or size only receives an imported key.
+                    member'
+                        @"\bSystem\.Security\.Cryptography\.ECDsa::Create\(System\.Security\.Cryptography\.ECCurve\)"
+                    member'
+                        @"\bSystem\.Security\.Cryptography\.ECDiffieHellman::Create\(System\.Security\.Cryptography\.ECCurve\)"
+                    member' @"\bSystem\.Security\.Cryptography\.RSA::Create\(System\.Int32\)"
+                    member' @"\bSystem\.Security\.Cryptography\.\w+::GenerateKey\("
+                ]
+        }
+        {
+            Name = "console"
+            Targets =
+                [
+                    exactly "System.Console"
+                    member' @"\bMicrosoft\.FSharp\.Core\.Operators::Console(In|Out|Error)\("
+                    member'
+                        @"\bMicrosoft\.FSharp\.Core\.ExtraTopLevelOperators::PrintFormat(Line)?(ToError)?\("
+                    member'
+                        @"\bMicrosoft\.FSharp\.Core\.PrintfModule::PrintFormat(Line)?(ToError)?\("
+                ]
+        }
+        {
+            Name = "processes"
+            Targets = [ exactly "System.Diagnostics.Process" ]
+        }
+        {
+            Name = "delays"
+            Targets =
+                [
+                    // Cancellation timeouts stay allowed: DigestDispatch bounds a relay attempt with them.
+                    member' @"\bSystem\.Threading\.Tasks\.Task::Delay\("
+                ]
+        }
+        {
+            Name = "sleeping"
+            Targets = [ member' @"\bSystem\.Threading\.Thread::Sleep\(" ]
+        }
+        {
+            Name = "periodic timers"
+            Targets = [ exactly "System.Threading.PeriodicTimer" ]
+        }
+        {
+            Name = "application context"
+            Targets = [ exactly "System.AppContext" ]
+        }
+        {
+            Name = "application domain"
+            Targets = [ exactly "System.AppDomain" ]
+        }
+        {
+            Name = "operating system"
+            Targets = [ exactly "System.OperatingSystem" ]
+        }
+        {
+            Name = "activation"
+            Targets = [ exactly "System.Activator" ]
+        }
+        {
+            Name = "assembly loading"
+            Targets = [ member' @"\bSystem\.Reflection\.Assembly::(Unsafe)?Load" ]
+        }
     ]
 
-let private members architecture target =
-    let provider =
-        match target with
-        | Target.DeclaredBy pattern ->
-            MethodMembers().That().AreDeclaredIn(Types().That().HaveFullNameMatching pattern)
-        | Target.Member pattern -> MethodMembers().That().HaveFullNameMatching pattern
+/// Targets that no loaded member matches. Such a target forbids nothing, and its neighbours in the
+/// same group would hide that.
+let unmatched (architecture: Architecture) surroundings =
+    let targets = surroundings |> List.collect _.Targets
 
-    let found = provider.GetObjects architecture |> Seq.toArray
+    architecture.MethodMembers
+    |> Seq.fold
+        (fun remaining candidate ->
+            remaining |> List.filter (fun target -> not (matches target candidate)))
+        targets
+    |> List.map string
 
-    if found.Length = 0 then
-        invalidOp $"{target}: no loaded member matches"
-
-    found
-
-[<RequireQualifiedAccess>]
+[<RequireQualifiedAccess; NoComparison>]
 type ArchitectureRule =
     | NotReach of Surroundings list
     | Serializer
@@ -134,7 +236,7 @@ let nonEmptyTargets architecture name (provider: IObjectProvider<'T>) =
 
     provider
 
-let rule architecture name (subjects: IObjectProvider<IType>) =
+let rule (architecture: Architecture) name (subjects: IObjectProvider<IType>) =
     let clauses = Types().That().Are(subjects).Should()
 
     let targets label (provider: IObjectProvider<IType>) =
@@ -142,10 +244,39 @@ let rule architecture name (subjects: IObjectProvider<IType>) =
 
     match name with
     | ArchitectureRule.NotReach surroundings ->
-        surroundings
-        |> Seq.collect _.Targets
-        |> Seq.collect (members architecture)
-        |> clauses.NotCallAny
+        let targets = surroundings |> List.collect _.Targets
+
+        // Calls are compared by name: a call of a generic method names its instance, which the
+        // library's own condition never finds among the declared members. Few names are distinct,
+        // so each is judged once.
+        let judged = System.Collections.Generic.Dictionary<string, bool>()
+
+        let forbidden (call: MethodCallDependency) =
+            let name = call.TargetMember.FullName
+
+            match judged.TryGetValue name with
+            | true, verdict -> verdict
+            | _ ->
+                let verdict =
+                    targets |> List.exists (fun target -> matches target call.TargetMember)
+
+                judged[name] <- verdict
+                verdict
+
+        let forbiddenCall (candidate: IType) =
+            candidate.Dependencies
+            |> Seq.tryPick (function
+                | :? MethodCallDependency as call when forbidden call ->
+                    Some call.TargetMember.FullName
+                | _ -> None)
+
+        clauses.FollowCustomCondition(
+            System.Func<IType, ConditionResult>(fun candidate ->
+                match forbiddenCall candidate with
+                | Some call -> ConditionResult(candidate, false, "calls " + call)
+                | None -> ConditionResult(candidate, true)),
+            "receive its surroundings as values"
+        )
         :> IArchRule
     | ArchitectureRule.ClosedVocabularyCodecs ->
         let enumeration =
