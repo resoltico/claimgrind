@@ -16,15 +16,7 @@ module ReminderRecord =
         |> field "action" Reminder.action action
         |> field "due" Reminder.due date
         |> field "kind" Reminder.kind (VocabularyCodec.create ReminderKind.vocabulary)
-        |> field
-            "state"
-            Reminder.state
-            (enumeration
-                [
-                    ReminderState.Pending, "PENDING"
-                    ReminderState.Completed, "COMPLETED"
-                    ReminderState.Cancelled, "CANCELLED"
-                ])
+        |> field "state" Reminder.state (VocabularyCodec.create ReminderState.vocabulary)
         |> optionalField "doneOn" Reminder.doneOn date
         |> buildResult (fun path reason -> { Path = path; Reason = reason })
 

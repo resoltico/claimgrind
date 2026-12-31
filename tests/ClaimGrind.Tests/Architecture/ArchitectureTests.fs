@@ -428,8 +428,10 @@ let tests =
             testCase "JSON has no project dependencies" jsonDependencies
             testCase "evaluated product edges, packages and frameworks" projectEdges
             testCase "Json, Wire and RecordFormat avoid JsonSerializer" serializer
-            testCase "closed wire vocabularies use the typed codec adapter" (fun () ->
-                check ArchitectureRule.ClosedVocabularyCodecs (Assembly.Load "ClaimGrind.Wire")
+            testCase "closed wire and record vocabularies use the typed codec adapter" (fun () ->
+                for name in [ "ClaimGrind.Wire"; "ClaimGrind.RecordFormat" ] do
+                    check ArchitectureRule.ClosedVocabularyCodecs (Assembly.Load name)
+
                 rejects ArchitectureRule.ClosedVocabularyCodecs typeof<DirectEnumeration>
 
                 rejectsDeferred

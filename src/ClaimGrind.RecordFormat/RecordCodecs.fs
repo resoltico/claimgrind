@@ -15,8 +15,6 @@ module internal RecordCodecs =
         CaseFields.ofGroup group
         |> List.map (fun field -> field, (BusinessField.describe field).Kind)
 
-    let role = enumeration (Vocabulary.entries Role.vocabulary)
-
     let private scalar parse format =
         text
         |> interpret

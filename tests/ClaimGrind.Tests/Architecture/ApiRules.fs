@@ -291,19 +291,18 @@ let rule (architecture: Architecture) name (subjects: IObjectProvider<IType>) =
 
         clauses.FollowCustomCondition(
             System.Func<IType, bool>(fun candidate ->
-                candidate.FullName = "ClaimGrind.Wire.VocabularyCodec"
-                || (candidate.Dependencies
-                    |> Seq.forall (fun dependency ->
-                        match dependency with
-                        | :? ArchUnitNET.Domain.Dependencies.IMemberMemberDependency as call ->
-                            call.TargetMember.DeclaringType.FullName <> "ClaimGrind.Json.Codec"
-                            || not (
-                                call.TargetMember.FullName.Contains(
-                                    "::enumeration(",
-                                    System.StringComparison.Ordinal
-                                )
+                candidate.Dependencies
+                |> Seq.forall (fun dependency ->
+                    match dependency with
+                    | :? IMemberMemberDependency as call ->
+                        call.TargetMember.DeclaringType.FullName <> "ClaimGrind.Json.Codec"
+                        || not (
+                            call.TargetMember.FullName.Contains(
+                                "::enumeration(",
+                                System.StringComparison.Ordinal
                             )
-                        | _ -> true))),
+                        )
+                    | _ -> true)),
             "construct closed enums through VocabularyCodec",
             "Only VocabularyCodec may call the generic enumeration constructor"
         )
@@ -333,5 +332,10 @@ let check architecture name project selected =
     let policy = rule architecture name selected
 
     if not (policy.HasNoViolations architecture) then
-        let details = policy.Evaluate architecture |> Seq.map string |> String.concat "\n"
+        let details =
+            policy.Evaluate architecture
+            |> Seq.filter (fun result -> not result.Passed)
+            |> Seq.map string
+            |> String.concat "\n"
+
         invalidOp (project + " " + describe name + ": " + details)
