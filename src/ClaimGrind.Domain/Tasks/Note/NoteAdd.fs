@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Note.Add
+module internal ClaimGrind.Domain.Tasks.Note.Add
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Case.Reopen
+module internal ClaimGrind.Domain.Tasks.Case.Reopen
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes

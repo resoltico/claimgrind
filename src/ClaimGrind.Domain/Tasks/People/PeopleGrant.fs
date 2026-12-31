@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.People.Grant
+module internal ClaimGrind.Domain.Tasks.People.Grant
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes

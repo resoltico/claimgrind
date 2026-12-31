@@ -41,6 +41,32 @@ fi
 printf 'The server build rejected the unaudited case detail response.\n'
 
 cp "${work}/case-detail.fs" "${producer}"
+python3 - "${producer}" <<'PY'
+from pathlib import Path
+import sys
+
+source = Path(sys.argv[1])
+text = source.read_text()
+original = "return! DisclosureReads.complete services token result"
+assert text.count(original) == 1, "Case detail release point must be identified uniquely"
+forgery = """match result with
+                | Ok(outcome, _) -> return Released.Released outcome
+                | Error failure -> return DisclosureRelease.safeOutcome (QueryResults.failure failure)"""
+source.write_text(text.replace(original, forgery))
+PY
+if dotnet build "${project}" --no-restore >"${work}/constructor-negative.log" 2>&1; then
+  printf 'A release constructed outside its module compiled.\n' >&2
+  exit 1
+fi
+# An inaccessible constructor is reported by its type name alone, without type arguments.
+if ! grep -Eq "CaseDetailQueries\.fs.*FS1093.*'Released'" "${work}/constructor-negative.log"; then
+  cat "${work}/constructor-negative.log" >&2
+  printf 'Build failure did not identify the private release constructor.\n' >&2
+  exit 1
+fi
+printf 'The server build rejected a release constructed outside its module.\n'
+
+cp "${work}/case-detail.fs" "${producer}"
 digest=src/ClaimGrind.Application/DigestDispatch.fs
 cp "${digest}" "${work}/digest.fs"
 python3 - <<'PYTHON'

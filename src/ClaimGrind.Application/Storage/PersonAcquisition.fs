@@ -213,6 +213,19 @@ module internal PersonAcquisition =
             return fold.Person
         }
 
+    /// Whether accepted history records any person, which no projection rewrite can hide.
+    let anyoneRegistered (tx: ReadTx) =
+        task {
+            let! rows =
+                DatabaseSession.rows
+                    tx.Connection
+                    "SELECT EXISTS(SELECT FROM claimgrind.ledger_effects WHERE part_kind='PERSON')"
+                    [||]
+                    tx.CancellationToken
+
+            return DatabaseSession.value<bool> 0 rows.Head
+        }
+
     /// Enabled human installation Owners as accepted history defines them, independent of the
     /// access projections. Candidates are people any accepted change granted or revoked Owner.
     /// The stored grants only select candidates; each is folded from authenticated records, so a

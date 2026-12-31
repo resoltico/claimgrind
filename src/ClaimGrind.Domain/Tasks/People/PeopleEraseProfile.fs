@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.People.EraseProfile
+module internal ClaimGrind.Domain.Tasks.People.EraseProfile
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

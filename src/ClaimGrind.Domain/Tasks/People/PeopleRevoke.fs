@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.People.Revoke
+module internal ClaimGrind.Domain.Tasks.People.Revoke
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes

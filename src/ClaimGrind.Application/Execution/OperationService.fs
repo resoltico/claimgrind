@@ -540,7 +540,7 @@ module internal OperationService =
                     }
 
             let! released = DisclosureReads.complete services token result
-            return DisclosureReads.executeReceipt replayed released
+            return DisclosureRelease.executeReceipt replayed released
         }
 
     let private releaseRefusal (services: ServiceContext) observe token =
@@ -554,7 +554,7 @@ module internal OperationService =
                     }
 
             let! released = DisclosureReads.complete services token result
-            return DisclosureReads.executeRefusal released
+            return DisclosureRelease.executeRefusal released
         }
 
     let private observeConflict services binding refusal tx =
@@ -614,7 +614,7 @@ module internal OperationService =
                 task {
                     if ct.IsCancellationRequested then
                         return
-                            DisclosureReads.safeExecute (
+                            DisclosureRelease.safeExecute (
                                 ExecuteResult.Failed CoreFault.StoreUnavailable
                             )
                     else
@@ -656,16 +656,17 @@ module internal OperationService =
                         | Error refusal ->
                             match! RequestRefusals.write services ct refusal with
                             | Ok(Verdict.Refuse refusal) ->
-                                return DisclosureReads.safeExecute (ExecuteResult.Rejected refusal)
+                                return
+                                    DisclosureRelease.safeExecute (ExecuteResult.Rejected refusal)
                             | Ok(Verdict.Fail fault) ->
-                                return DisclosureReads.safeExecute (ExecuteResult.Failed fault)
+                                return DisclosureRelease.safeExecute (ExecuteResult.Failed fault)
                             | Ok _ ->
                                 return
-                                    DisclosureReads.safeExecute (
+                                    DisclosureRelease.safeExecute (
                                         ExecuteResult.Failed CoreFault.StoreIntegrityError
                                     )
                             | Error failure ->
-                                return DisclosureReads.safeExecute (mutationFailure failure)
+                                return DisclosureRelease.safeExecute (mutationFailure failure)
                         | Ok(selected, operation, input, verified) ->
                             match!
                                 settle
@@ -701,14 +702,15 @@ module internal OperationService =
                                             id)
                                         ct
                             | Ok(Verdict.Refuse refusal) ->
-                                return DisclosureReads.safeExecute (ExecuteResult.Rejected refusal)
+                                return
+                                    DisclosureRelease.safeExecute (ExecuteResult.Rejected refusal)
                             | Ok(Verdict.Fail fault) ->
-                                return DisclosureReads.safeExecute (ExecuteResult.Failed fault)
+                                return DisclosureRelease.safeExecute (ExecuteResult.Failed fault)
                             | Error failure ->
-                                return DisclosureReads.safeExecute (mutationFailure failure)
+                                return DisclosureRelease.safeExecute (mutationFailure failure)
                 }
 
-            return DisclosureReads.execute submission.OperationId outcome
+            return DisclosureRelease.execute submission.OperationId outcome
         }
 
     let executeSubmission services submission ct = execute services submission None ct
@@ -752,7 +754,9 @@ module internal OperationService =
                 task {
                     if ct.IsCancellationRequested then
                         return
-                            DisclosureReads.safeOutcome (Outcome.Failed CoreFault.StoreUnavailable)
+                            DisclosureRelease.safeOutcome (
+                                Outcome.Failed CoreFault.StoreUnavailable
+                            )
                     else
                         let prepared =
                             admitted submission
@@ -788,7 +792,7 @@ module internal OperationService =
                             return! DisclosureReads.complete services ct result
                 }
 
-            return DisclosureReads.preview submission.OperationId outcome
+            return DisclosureRelease.preview submission.OperationId outcome
         }
 
     let private initialOwnerInput (services: ServiceContext) (profile: ActorProfileInput) roles =

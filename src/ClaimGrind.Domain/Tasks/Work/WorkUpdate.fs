@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Work.Update
+module internal ClaimGrind.Domain.Tasks.Work.Update
 
 open System
 open ClaimGrind.Domain

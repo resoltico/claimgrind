@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.People.ChangeSignInIdentity
+module internal ClaimGrind.Domain.Tasks.People.ChangeSignInIdentity
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

@@ -237,9 +237,9 @@ module internal AttachmentReads =
                         })
 
             match prepared with
-            | Outcome.Failed fault -> return DisclosureReads.safeOutcome (Outcome.Failed fault)
+            | Outcome.Failed fault -> return DisclosureRelease.safeOutcome (Outcome.Failed fault)
             | Outcome.Rejected refusal ->
-                return DisclosureReads.safeOutcome (Outcome.Rejected refusal)
+                return DisclosureRelease.safeOutcome (Outcome.Rejected refusal)
             | Outcome.Succeeded(expected, content) ->
                 return!
                     withReadable

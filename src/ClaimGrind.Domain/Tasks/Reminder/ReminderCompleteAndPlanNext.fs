@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Reminder.CompleteAndPlanNext
+module internal ClaimGrind.Domain.Tasks.Reminder.CompleteAndPlanNext
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

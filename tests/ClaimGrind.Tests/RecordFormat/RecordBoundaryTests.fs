@@ -115,6 +115,20 @@ let tests =
                     finally
                         CultureInfo.CurrentCulture <- original
                         CultureInfo.CurrentUICulture <- originalUi)
+            testCase "reminder snapshots keep their bytes for every state" (fun () ->
+                for state, doneOn in
+                    [ "PENDING", ""; "COMPLETED", "\"doneOn\":\"2026-11-09\","; "CANCELLED", "" ] do
+                    let stored =
+                        $"""{{"reminder":{{"action":"Inspect evidence","caseId":"95000000-0000-4000-8000-000000000001",{doneOn}"due":"2026-11-10","kind":"FOLLOW_UP","reminderId":"95000000-0000-4000-8000-000000000003","revision":1,"state":"{state}"}}}}"""
+
+                    let reminder =
+                        ReminderRecord.decodeSnapshot (utf8 stored)
+                        |> Result.defaultWith (fun problem -> failwith $"{problem}")
+
+                    Expect.equal
+                        (ReminderRecord.encodeSnapshot reminder |> Encoding.UTF8.GetString)
+                        stored
+                        $"The stored spelling of a {state} reminder")
             testCase
                 "snapshots reject payload version tags and the previous financial collection shape"
                 (fun () ->

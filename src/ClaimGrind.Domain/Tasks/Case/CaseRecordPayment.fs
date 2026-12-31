@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Case.RecordPayment
+module internal ClaimGrind.Domain.Tasks.Case.RecordPayment
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.ResultFlow

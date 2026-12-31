@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Note.Remove
+module internal ClaimGrind.Domain.Tasks.Note.Remove
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.People.ProvisionOwner
+module internal ClaimGrind.Domain.Tasks.People.ProvisionOwner
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes

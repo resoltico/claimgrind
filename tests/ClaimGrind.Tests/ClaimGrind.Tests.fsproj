@@ -332,5 +332,6 @@
     <PackageReference Include="Microsoft.OpenApi" />
     <PackageReference Include="JsonSchema.Net" />
     <PackageReference Include="Markdig" />
+    <PackageReference Include="Npgsql" />
   </ItemGroup>
 </Project>
