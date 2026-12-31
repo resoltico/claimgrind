@@ -17,8 +17,8 @@ module internal PeopleQueries =
     open QueryResults
 
     let selectActors installation principal (request: ActorListRequest) actor =
-        if not (Access.can principal actor Capability.ReadAccess Scope.Installation) then
-            Error(unauthorizedFor actor Capability.ReadAccess)
+        if not (mayEnter principal actor QueryTaskId.PeopleList) then
+            Error(refusedEntry actor QueryTaskId.PeopleList)
         else
             currentActor principal actor
             |> Result.bind (fun _ ->
@@ -196,8 +196,8 @@ module internal PeopleQueries =
         (actor: AccessView)
         (target: Actor option)
         =
-        if not (Access.can principal actor Capability.ReadAccess Scope.Installation) then
-            Error(unauthorizedFor actor Capability.ReadAccess)
+        if not (mayEnter principal actor QueryTaskId.PeopleGrants) then
+            Error(refusedEntry actor QueryTaskId.PeopleGrants)
         else
             match currentActor principal actor, target with
             | Ok _, Some target when ActorId.value target.ActorId = request.ActorId ->
@@ -531,8 +531,8 @@ module internal PeopleQueries =
         (request: PeopleHistoryRequest)
         (target: ActorId option)
         =
-        if not (Access.can principal actor Capability.ReadAccess Scope.Installation) then
-            Error(unauthorizedFor actor Capability.ReadAccess)
+        if not (mayEnter principal actor QueryTaskId.PeopleHistory) then
+            Error(refusedEntry actor QueryTaskId.PeopleHistory)
         elif request.TargetActorId.IsSome && target.IsNone then
             Error(Refusal.Access AccessRefusal.ResourceUnavailable)
         else

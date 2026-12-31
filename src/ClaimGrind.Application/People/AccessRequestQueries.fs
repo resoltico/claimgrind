@@ -32,16 +32,15 @@ module internal AccessRequestQueries =
 
                                     if
                                         not (
-                                            Access.can
+                                            mayEnter
                                                 services.Principal
                                                 actor
-                                                Capability.ManageAccess
-                                                Scope.Installation
+                                                QueryTaskId.PeopleRequests
                                         )
                                     then
                                         return
                                             Outcome.Rejected(
-                                                unauthorizedFor actor Capability.ManageAccess
+                                                refusedEntry actor QueryTaskId.PeopleRequests
                                             )
                                     elif not (validLimit request.Limit) then
                                         return invalidLimit ()

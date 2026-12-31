@@ -379,30 +379,23 @@ module ContextScreen =
             match value.Requester with
             | RequesterState.Active actor ->
                 let cases = List.contains View.Cases actor.View
-                let people = List.contains View.People actor.View
-                let trail = List.contains Capability.ReadDisclosureTrail actor.Capability
+
+                let has capability =
+                    List.contains capability actor.Capability
+
+                let trail = has Capability.ReadDisclosureTrail
 
                 let caseOpenRefusal =
-                    Registry.openCase.EntryRefusal
-                        (fun capability -> List.contains capability actor.Capability)
-                        actor.Maintenance.Active
+                    Registry.openCase.EntryRefusal has actor.Maintenance.Active
                     |> Option.map TaskAffordances.availability
 
                 let viewRefusals =
-                    [
-                        if not cases then
-                            for endpoint in
-                                [
-                                    QueryTaskId.CaseList
-                                    QueryTaskId.CaseSummary
-                                    QueryTaskId.ReminderList
-                                ] do
-                                yield endpoint, Capability.ReadCase
-                        if not people then
-                            yield QueryTaskId.PeopleList, Capability.ReadAccess
-                        if not trail then
-                            yield QueryTaskId.DisclosureTrail, Capability.ReadDisclosureTrail
-                    ]
+                    // Rights to single cases open the lists too, which then show those cases.
+                    QueryTaskId.refused (fun capability ->
+                        if capability = Capability.ReadCase then
+                            cases
+                        else
+                            has capability)
                     |> List.map (fun (endpoint, capability) ->
                         endpoint,
                         TaskAffordances.availability (
@@ -450,7 +443,7 @@ module ContextScreen =
                                     "label.reminders"
                                     LinkRelation.View
                                     (Link.reminderList ReminderView.Pending)
-                        if List.contains Capability.ReadAccess actor.Capability then
+                        if has Capability.ReadAccess then
                             yield
                                 NamedLink.create
                                     "endpoint.people.history.label"
@@ -479,7 +472,7 @@ module ContextScreen =
                                             AfterCursor = None
                                             Limit = Paging.DefaultPageSize
                                         })
-                        if List.contains Capability.ManageAccess actor.Capability then
+                        if has Capability.ManageAccess then
                             yield
                                 NamedLink.create
                                     "endpoint.people.requests.label"

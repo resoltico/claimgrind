@@ -478,11 +478,10 @@ module internal DisclosureReads =
 
                                     match view.Actor with
                                     | Some actor when
-                                        Access.can
+                                        QueryResults.mayEnter
                                             services.Principal
                                             view
-                                            Capability.ReadDisclosureTrail
-                                            Scope.Installation
+                                            QueryTaskId.DisclosureTrail
                                         ->
                                         if not (QueryResults.validLimit authored.Limit) then
                                             return QueryResults.invalidLimit (), None
@@ -531,9 +530,9 @@ module internal DisclosureReads =
                                     | _ ->
                                         return
                                             Outcome.Rejected(
-                                                QueryResults.unauthorizedFor
+                                                QueryResults.refusedEntry
                                                     view
-                                                    Capability.ReadDisclosureTrail
+                                                    QueryTaskId.DisclosureTrail
                                             ),
                                             refused services.Principal view DisclosureKind.TrailRead
                                 }

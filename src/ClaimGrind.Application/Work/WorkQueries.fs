@@ -42,7 +42,7 @@ module internal WorkQueries =
                         ForbiddenRoles = Access.invalidRoles services.Principal
                         Filter = CaseListFilter.empty
                     }
-            | _ -> Error(QueryResults.unauthorizedFor actor Capability.ReadCase))
+            | _ -> Error(QueryResults.refusedEntry actor QueryTaskId.ReminderList))
 
     let reminder (services: ServiceContext) (request: ReminderGetRequest) token =
         task {
