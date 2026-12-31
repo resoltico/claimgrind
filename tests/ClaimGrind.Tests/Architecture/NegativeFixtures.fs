@@ -117,6 +117,30 @@ type JsonSerializerCall =
             return System.Text.Json.JsonSerializer.Serialize("control")
         }
 
+type DatabaseDriverCall =
+    static member Open(connection: Npgsql.NpgsqlConnection) = connection.Open()
+
+    static member DriverInClosure(connection: Npgsql.NpgsqlConnection) = fun () -> connection.Open()
+
+    static member DriverInTask(connection: Npgsql.NpgsqlConnection) =
+        task {
+            do! System.Threading.Tasks.Task.CompletedTask
+            connection.Open()
+        }
+
+type internal DatabaseSessionCall =
+    static member Read row =
+        ClaimGrind.Application.Storage.DatabaseSession.value<int> 0 row
+
+    static member SessionInClosure() =
+        fun row -> ClaimGrind.Application.Storage.DatabaseSession.value<int> 0 row
+
+    static member SessionInTask row =
+        task {
+            do! System.Threading.Tasks.Task.CompletedTask
+            return ClaimGrind.Application.Storage.DatabaseSession.value<int> 0 row
+        }
+
 type DirectEnumeration =
     static member Read() =
         ClaimGrind.Json.Codec.enumeration [ 0, "ZERO" ]

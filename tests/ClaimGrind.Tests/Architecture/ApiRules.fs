@@ -223,6 +223,7 @@ type ArchitectureRule =
     | Serializer
     | ClosedVocabularyCodecs
     | TaskModules
+    | DatabaseAccess
 
 let private describe =
     function
@@ -317,6 +318,17 @@ let rule (architecture: Architecture) name (subjects: IObjectProvider<IType>) =
             |> targets "task implementation modules"
         )
         :> IArchRule
+    | ArchitectureRule.DatabaseAccess ->
+        // The session carries SQL text, which would need no driver type of its own.
+        let driver =
+            Types().That().HaveFullNameMatching(@"^Npgsql\.")
+            |> targets "database driver types"
+
+        let session =
+            Types().That().HaveFullName("ClaimGrind.Application.Storage.DatabaseSession")
+            |> targets "database session"
+
+        clauses.NotDependOnAny(driver).AndShould().NotDependOnAny(session) :> IArchRule
     | ArchitectureRule.Serializer ->
         clauses.NotDependOnAny(
             Types().That().HaveFullName("System.Text.Json.JsonSerializer")

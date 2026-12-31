@@ -186,14 +186,7 @@ module internal ExecutionEnvironment =
                         |> Option.map (fun id -> target, id))
                     |> Map.ofList
 
-                // From accepted history, which no projection rewrite can empty.
-                let! registered =
-                    DatabaseSession.rows
-                        tx.Connection
-                        "SELECT EXISTS(SELECT FROM claimgrind.ledger_effects WHERE part_kind='PERSON')"
-                        [||]
-                        tx.CancellationToken
-
+                let! registered = PersonAcquisition.anyoneRegistered tx
                 let! owners = PersonAcquisition.enabledHumanOwners tx
 
                 let current = person |> Option.map _.Actor.Principal
@@ -212,7 +205,7 @@ module internal ExecutionEnvironment =
                         RequesterPrincipal = principal
                         Maintenance = maintenance
                         TargetCases = cases
-                        AnyoneRegistered = DatabaseSession.value<bool> 0 registered.Head
+                        AnyoneRegistered = registered
                         EnabledHumanOwners = owners
                         TargetPrincipal = current |> Option.orElse proposed
                         PrincipalOwner = owner

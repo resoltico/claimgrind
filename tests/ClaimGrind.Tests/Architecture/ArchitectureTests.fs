@@ -57,6 +57,7 @@ let private model =
                         Assembly.Load "System.Net.Requests"
                         Assembly.Load "System.Net.WebClient"
                         typeof<Console>.Assembly
+                        typeof<Npgsql.NpgsqlConnection>.Assembly
                         typeof<Process>.Assembly
                         typeof<list<int>>.Assembly
                         typeof<System.Text.Json.JsonSerializer>.Assembly
@@ -250,6 +251,18 @@ let private storageEffects () =
     Expect.equal parts.Length forbidden.Length "Every named part of the surroundings is found"
     checkArea (ArchitectureRule.NotReach parts) "Storage"
 
+/// Decisions and the read model take rows from Storage and Reads.
+let private databaseAccess () =
+    for area in [ "Execution"; "ReadModel" ] do
+        checkArea ArchitectureRule.DatabaseAccess area
+
+    rejects ArchitectureRule.DatabaseAccess typeof<DatabaseDriverCall>
+    rejects ArchitectureRule.DatabaseAccess typeof<DatabaseSessionCall>
+
+    rejectsDeferred
+        ArchitectureRule.DatabaseAccess
+        [ "DriverInClosure"; "DriverInTask"; "SessionInClosure"; "SessionInTask" ]
+
 let private importedReference projects =
     let directory = Directory.CreateTempSubdirectory("claimgrind-project-edge-")
 
@@ -424,6 +437,7 @@ let tests =
             testCase
                 "each forbidden part of the surroundings rejects its control"
                 surroundingsRejected
+            testCase "execution and the read model run no SQL" databaseAccess
             testCase "clients use the task registry rather than implementations" taskModules
             testCase "JSON has no project dependencies" jsonDependencies
             testCase "evaluated product edges, packages and frameworks" projectEdges
