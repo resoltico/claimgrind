@@ -322,6 +322,36 @@ let private cancelledBeforeEnrollment (database: PostgresFixture.Database) =
         Expect.isSome status.InitialOwner "The first commit is in the register"
     }
 
+/// This fixture runs without fsync.
+let private unwitnessable (database: PostgresFixture.Database) =
+    task {
+        do! reset database
+        use witness = PostgresFixture.createWitness ()
+        let! _, witnessAdmin = PostgresFixture.setupWitness witness token
+
+        use administration =
+            new Administration(
+                PostgresFixture.adminConnectionString database,
+                BuildIdentity.current.Version,
+                database.MasterKey,
+                PostgresFixture.ledgerKey
+            )
+
+        let! refusal =
+            task {
+                try
+                    do! administration.CheckWitness(witnessAdmin, token)
+                    return None
+                with error ->
+                    return Some(Administration.ClassifyFailure(false, CommitWatch(), error))
+            }
+
+        Expect.equal
+            refusal
+            (Some(AdministrationFailure.Fault OperatorFault.UnsupportedDatabase))
+            "The check that precedes initialization names the database"
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -335,4 +365,7 @@ let tests =
             testCaseAsync
                 "a cancellation before the witness is enrolled does not deny the initialization"
                 (withDatabase PostgresFixture.createDurable cancelledBeforeEnrollment)
+            testCaseAsync
+                "a register that cannot be witnessed is refused before it is initialized"
+                (run unwitnessable)
         ]

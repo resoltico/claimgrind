@@ -487,18 +487,26 @@ type Administration
             InstallationCheck.transport settings
             use witness = InstallationCheck.ownerSource connection
 
-            let! systemId =
+            let! systemId, durable =
                 DatabaseSession.read source token (fun connection ->
                     task {
                         let! rows =
                             DatabaseSession.rows
                                 connection
-                                "SELECT system_identifier FROM pg_catalog.pg_control_system()"
+                                "SELECT system_identifier, current_setting('fsync')='on' FROM pg_catalog.pg_control_system()"
                                 [||]
                                 token
 
-                        return DatabaseSession.value<int64> 0 (List.exactlyOne rows)
+                        let row = List.exactlyOne rows
+
+                        return
+                            DatabaseSession.value<int64> 0 row, DatabaseSession.value<bool> 1 row
                     })
+
+            // Enrollment refuses a register that does not flush its commits, but only after the
+            // installation exists.
+            if not durable then
+                raise (OperatorFaultException OperatorFault.UnsupportedDatabase)
 
             do!
                 DatabaseSession.read witness token (fun connection ->
