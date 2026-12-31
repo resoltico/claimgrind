@@ -1,5 +1,5 @@
 // One evaluation deployment from its configuration to its removal: the owner signs in for the first time and
-// records a case, the services restart, and the session and the provider's pages are still there.
+// records a case, the services restart, and the session, the case and the provider's pages are still there.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -158,6 +158,30 @@ const login = async (context, origin, provider) => {
     await page.close();
   }
 };
+/** The case holds what this script entered, as the owner reads it. */
+const verifyRecordedCase = async (submit, { operationId: caseId, inputs }, caseReference) => {
+  const reply = await payload(await submit("case.get", { target: { kind: "ID", caseId } }));
+  expect(reply.outcome.kind).toBe("SUCCEEDED");
+  const { data } = reply.outcome;
+  expect({
+    revision: data.revision,
+    reference: data.caseReference,
+    state: data.state.kind,
+  }).toEqual({ revision: 1, reference: caseReference, state: "ACTIVE" });
+  expect(data.state.fields.registration).toMatchObject({
+    incidentDate: inputs["field:incidentDate"],
+    receivedDate: inputs["field:receivedDate"],
+    incidentCountry: inputs["field:incidentCountry"],
+    claimedAmount: inputs["field:claimedAmount"],
+    claimedCurrency: inputs["field:claimedCurrency"],
+  });
+  expect(data.parties.map(({ content }) => ({ role: content.role, name: content.name }))).toEqual(
+    inputs["input:parties"].map((party) => ({
+      role: party["input:partyRole"],
+      name: party["input:partyName"],
+    })),
+  );
+};
 const qualify = async (origin, provider, ca) => {
   const fingerprint = consumerContractIdentity;
   if (!/^[0-9a-f]{64}$/u.test(fingerprint)) {
@@ -264,6 +288,8 @@ const qualify = async (origin, provider, ca) => {
     progress("restart-session");
     await owner(context, origin, fingerprint, csrf);
     await session(context, origin, fingerprint);
+    progress("restart-case");
+    await verifyRecordedCase(submit, input, acceptance.data.subject.caseReference);
     progress("logout");
     await payload(await post(context, origin, "session.logout", fingerprint, csrf));
     const ended = await payload(
