@@ -366,6 +366,8 @@ with `kind: "OPERATOR_FAULT"` and a `fault` code. Local configuration faults als
 setting and give guidance in `configuration`. The output contains no submitted values, paths,
 connection strings or provider messages. A malformed command returns structured usage with exit 64,
 which names the option or operand at fault; text that no command declares is not repeated either.
+A well-formed command whose owner, time zone, key or checkpoint value is refused answers with the fault
+of that value and exit 2.
 Options may stand in any order. An application Owner alone grants no case access.
 
 Administration registers SIGINT/SIGTERM handling before database I/O on Unix and console cancellation
@@ -395,6 +397,7 @@ an output reply. Stdout remains one JSON reply; storage diagnostics use stderr.
 | `UNSUPPORTED_DATABASE` | Use UTF8 encoding, the built-in C.UTF-8 locale, and a cluster with data checksums enabled. A register with a recovery witness also needs `fsync=on`. The owner command exits with code 2. Web startup reports `RUNTIME_UNSUPPORTED_DATABASE`. |
 | `UNSUPPORTED_SERVER`, `SCHEMA_MISMATCH`, `FORMAT_MISMATCH`, `INSTALLATION_INVALID` | Check the supported PostgreSQL version and the register's compatibility with the build. Format changes require a fresh installation. |
 | `WITNESS_MISMATCH` | Use the independent witness admitted for this register and compatible with the build. |
+| `ENCRYPTION_BUDGET_EXHAUSTED` | The active encryption generation has no room left. Pause the register and run `rotate-encryption-generation`. |
 | `CHECKPOINT_FILE_REFUSED`, `CHECKPOINT_INVALID` | Check the absolute private path, permissions and closed checkpoint JSON. |
 | `MAINTENANCE_REQUIRED` | Isolate traffic as required and enter register maintenance. |
 | `INTEGRITY_FAILURE`, `HEAD_MISMATCH` | Keep traffic isolated and investigate accepted history and independent checkpoints. |
@@ -1451,7 +1454,8 @@ lose readiness together while alive, check the shared register and witness befor
 After recovery, wait for fresh successful observations.
 
 Budget reservations for random-IV durable encryption commit before taking the ledger head lock.
-Reservations are never refunded. Rotate the encryption generation when the budget is exhausted.
+Reservations are never refunded. Rotate the encryption generation when the budget is exhausted: owner
+commands then answer `ENCRYPTION_BUDGET_EXHAUSTED`.
 Older generations decrypt retained data and same-format backups. Store backups and their necessary
 wrapping keys together under your recovery policy. Rewrapping the installation root and rotating
 the active encryption generation are separate owner operations. Rotating the active generation

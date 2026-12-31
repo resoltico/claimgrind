@@ -53,6 +53,11 @@ let tests =
                     (CommandName.all |> List.map (fun name -> name, CommandName.synopsis name))
                     expected
                     "Every command has its synopsis")
+            testCase "an unknown command is not repeated" (fun () ->
+                Expect.equal
+                    (issue [ secret ])
+                    (UsageError.UnknownCommand("", []))
+                    "The word may have been a secret in the wrong place")
             testCase "options may stand in any order and before an operand" (fun () ->
                 let forward =
                     [

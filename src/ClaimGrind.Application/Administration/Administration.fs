@@ -530,10 +530,15 @@ type Administration
                 WitnessEnrollment.enroll source target signer installation.InstallationId token
             // Enrollment is idempotent for the exact already admitted primary.
             let witness = new RecoveryWitness(target, installation.InstallationId, signer)
-            let! active = witness.IsActive(primary, token)
+            let! admission = witness.Admission(primary, token)
 
-            if not active then
+            match admission with
+            | WitnessAdmission.Active -> ()
+            | WitnessAdmission.Inactive ->
                 raise (OperatorFaultException OperatorFault.ConnectionFileInvalid)
+            | WitnessAdmission.Unavailable
+            | WitnessAdmission.RegisterUnavailable ->
+                raise (NpgsqlException "The witness did not confirm the enrollment.")
         }
 
     member _.Initialize(timeZone, owner, cancellationToken) =

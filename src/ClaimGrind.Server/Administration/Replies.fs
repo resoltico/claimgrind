@@ -537,6 +537,7 @@ module Replies =
         | OperatorFault.DataKeyFileRequired
         | OperatorFault.DataKeyFileInvalid
         | OperatorFault.DataKeyInvalid
+        | OperatorFault.EncryptionBudgetExhausted
         | OperatorFault.LedgerKeyFileRequired
         | OperatorFault.LedgerKeyFileInvalid
         | OperatorFault.LedgerKeyMismatch

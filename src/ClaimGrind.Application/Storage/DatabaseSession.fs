@@ -359,7 +359,15 @@ module internal DatabaseSession =
         committing token (fun () -> confirm transaction token)
 
     /// Commits a reservation that a failed command merely wastes, so that the command still counts
-    /// as having changed nothing.
+    /// as having changed nothing. An unconfirmed one is an outage like any other: it cannot
+    /// authorize encryption, and at worst it wasted the reservation.
     let commitReservation (transaction: NpgsqlTransaction) (token: CancellationToken) =
-        token.ThrowIfCancellationRequested()
-        confirm transaction token
+        task {
+            token.ThrowIfCancellationRequested()
+
+            try
+                do! confirm transaction token
+            with :? AdministrationOutcomeUnknownException ->
+                token.ThrowIfCancellationRequested()
+                return raise (NpgsqlException "The commit of a reservation was not confirmed.")
+        }

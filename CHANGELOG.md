@@ -16,7 +16,9 @@
 
 ### Fixed
 
-- An administration command that is cancelled or fails after its first commit answers `OUTCOME_UNKNOWN`, not `CANCELLED`, as if nothing had changed.
+- An administration command that is cancelled, loses its connection or fails unexpectedly after its first commit answers `OUTCOME_UNKNOWN`.
+- An owner command that is cancelled or loses its connection while it reserves encryptions no longer answers `DATA_KEY_INVALID`.
+- Owner commands answer `ENCRYPTION_BUDGET_EXHAUSTED`, not `DATA_KEY_INVALID`, when the encryption generation is full ([details](docs/operating.md#replies-and-faults-of-the-host-commands)).
 - `initialize` with a witness refuses a database that runs without `fsync` before it initializes anything, not afterwards.
 - A witness anchor correction with a reason that `verify` cannot report is refused; it could make every later `verify` fail.
 - A divergence that a rebuild, restore admission or attachment repair finds no longer claims a verification time of 0 ms.

@@ -252,6 +252,71 @@ let private selectsWhoeverHasTheIdentity (database: PostgresFixture.Database) =
         ()
     }
 
+/// The reservation is wasted at worst, so an interrupted one has changed nothing.
+let private interruptedReservation (database: PostgresFixture.Database) =
+    task {
+        let! owner = bootstrap database.Fixture
+        ignore owner
+        use administration = administration database
+        use! holder = database.SuperuserSource.OpenConnectionAsync()
+        use! holding = holder.BeginTransactionAsync()
+
+        let! _ =
+            DatabaseSession.execute
+                holder
+                "SELECT FROM claimgrind.encryption_generations FOR UPDATE"
+                [||]
+                token
+
+        let! outcome =
+            BetweenCommits.cancel database.SuperuserSource "%reserve_encryptions%" (fun token ->
+                administration.EndAccess(
+                    AccessSelector.SignInIdentity database.Fixture.Owner,
+                    token
+                ))
+
+        do! holding.RollbackAsync()
+
+        Expect.equal
+            outcome
+            (Some(AdministrationFailure.Fault OperatorFault.Cancelled))
+            "A cancelled reservation does not accuse the data key"
+    }
+
+let private exhaustedBudget (database: PostgresFixture.Database) =
+    task {
+        let! owner = bootstrap database.Fixture
+        ignore owner
+        use administration = administration database
+        use! superuser = database.SuperuserSource.OpenConnectionAsync()
+
+        let! _ =
+            DatabaseSession.execute
+                superuser
+                "UPDATE claimgrind.encryption_generations SET reserved=16777216 WHERE active"
+                [||]
+                token
+
+        let! fault =
+            task {
+                try
+                    let! _ =
+                        administration.EndAccess(
+                            AccessSelector.SignInIdentity database.Fixture.Owner,
+                            token
+                        )
+
+                    return None
+                with :? OperatorFaultException as error ->
+                    return Some error.Fault
+            }
+
+        Expect.equal
+            fault
+            (Some OperatorFault.EncryptionBudgetExhausted)
+            "The owner learns that the generation must be rotated"
+    }
+
 [<Tests>]
 let tests =
     testList
@@ -263,4 +328,8 @@ let tests =
             testCaseAsync
                 "an identity selects the person who has it now"
                 (run selectsWhoeverHasTheIdentity)
+            testCaseAsync
+                "a cancellation while encryptions are reserved is a cancellation"
+                (run interruptedReservation)
+            testCaseAsync "a full encryption generation is named" (run exhaustedBudget)
         ]

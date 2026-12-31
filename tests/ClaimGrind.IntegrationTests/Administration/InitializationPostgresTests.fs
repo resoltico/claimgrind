@@ -322,6 +322,65 @@ let private cancelledBeforeEnrollment (database: PostgresFixture.Database) =
         Expect.isSome status.InitialOwner "The first commit is in the register"
     }
 
+/// The witness takes the enrollment and then stops answering.
+let private witnessLostAfterEnrollment (database: PostgresFixture.Database) =
+    task {
+        do! reset database
+        use witness = PostgresFixture.createWitness ()
+        let! _, witnessAdmin = PostgresFixture.setupWitness witness token
+        use superuser = NpgsqlDataSource.Create(witness.Container.GetConnectionString())
+        use! connection = superuser.OpenConnectionAsync()
+
+        let! rows =
+            DatabaseSession.rows
+                connection
+                "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='claimgrind_witness' AND p.proname='is_active'"
+                [||]
+                token
+
+        let definition = DatabaseSession.value<string> 0 (List.exactlyOne rows)
+        let body = definition.IndexOf("AS $function$", StringComparison.Ordinal)
+        Expect.isGreaterThan body 0 "The definition has a body"
+
+        let stalled =
+            Text.RegularExpressions.Regex.Replace(
+                definition.Substring(0, body),
+                @"LANGUAGE \w+",
+                "LANGUAGE plpgsql"
+            )
+            + "AS $function$ BEGIN PERFORM pg_sleep(30); RETURN true; END $function$"
+
+        let! _ = DatabaseSession.execute connection stalled [||] token
+
+        use administration =
+            new Administration(
+                PostgresFixture.adminConnectionString database,
+                BuildIdentity.current.Version,
+                database.MasterKey,
+                PostgresFixture.ledgerKey
+            )
+
+        let commits = CommitWatch()
+
+        let! outcome =
+            commits.Observe(fun () ->
+                task {
+                    try
+                        let! installation =
+                            administration.Initialize("Etc/UTC", owner database, token)
+
+                        do! administration.EnrollWitness(witnessAdmin, installation, token)
+                        return None
+                    with error ->
+                        return Some(Administration.ClassifyFailure(false, commits, error))
+                })
+
+        Expect.equal
+            outcome
+            (Some AdministrationFailure.OutcomeUnknown)
+            "A silent witness is no invalid connection file"
+    }
+
 /// This fixture runs without fsync.
 let private unwitnessable (database: PostgresFixture.Database) =
     task {
@@ -365,6 +424,9 @@ let tests =
             testCaseAsync
                 "a cancellation before the witness is enrolled does not deny the initialization"
                 (withDatabase PostgresFixture.createDurable cancelledBeforeEnrollment)
+            testCaseAsync
+                "a witness that falls silent after enrollment leaves the outcome unknown"
+                (withDatabase PostgresFixture.createDurable witnessLostAfterEnrollment)
             testCaseAsync
                 "a register that cannot be witnessed is refused before it is initialized"
                 (run unwitnessable)
