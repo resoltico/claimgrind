@@ -16,13 +16,8 @@ import {
 } from "../api/service";
 
 import { useEndpointCache } from "./EndpointProvider";
-import {
-  isReadBusy,
-  endpointCacheKey,
-  refreshResult,
-  typedResult,
-  type EndpointCache,
-} from "./endpointCache";
+import { isReadBusy } from "./refreshSchedule";
+import { endpointCacheKey, refreshResult, typedResult, type EndpointCache } from "./endpointCache";
 import { useCredential, useSessionContext } from "../session/SessionContext";
 import type { OpenNotice } from "../protocol/notices";
 import type { ClockReading, PrivateAnswer, RefreshResult } from "./displayLease";
@@ -510,9 +505,9 @@ export const useEndpointPage = <K extends ReaderEndpoint, T, P extends Page<T>>(
     continuationKey,
     approval,
   });
-  useLayoutEffect(() => cache.registerView(view), [cache, view]);
+  useLayoutEffect(() => cache.views.register(view), [cache, view]);
   useLayoutEffect(() => {
-    cache.viewsChanged();
+    cache.views.changed();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Tells of each other answer that the view shows.
   }, [cache, shown]);
   const presented = useMemo(() => presentShown(shown), [shown]);
@@ -532,7 +527,7 @@ export const useEndpointPage = <K extends ReaderEndpoint, T, P extends Page<T>>(
     },
     refresh: () => {
       const sent = view.answer()?.sent;
-      void cache.revalidate().then((result) => {
+      void cache.refreshes.revalidate().then((result) => {
         // Another view may have failed while this list was renewed.
         setRefreshFailed(result.kind === "FAILED" && view.answer()?.sent === sent);
       });

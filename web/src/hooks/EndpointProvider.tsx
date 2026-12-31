@@ -67,7 +67,7 @@ export const EndpointProvider = ({
     // Runs before each paint, so also before the first one after the computer slept.
     function checkLease() {
       stopWatching();
-      const expired = cache.expiredAnswers();
+      const expired = cache.views.expired();
       if (expired.length > 0) {
         flushSync(() => {
           for (const expire of expired) {
@@ -76,7 +76,7 @@ export const EndpointProvider = ({
         });
       }
       if (cache.admitsDisplay(cache.display())) {
-        cache.refreshWhenDue();
+        cache.refreshes.startWhenDue();
         watchLease();
       } else {
         observe();
@@ -89,7 +89,7 @@ export const EndpointProvider = ({
     /** A window that stayed visible keeps its lease and asks for fresh access. */
     const returned = () => {
       if (!left.current && cache.admitsDisplay(cache.display())) {
-        void cache.refreshOnReturn();
+        void cache.refreshes.startOnReturn();
       } else {
         observe();
       }
@@ -210,7 +210,7 @@ export const useHeldFacts = (
     if (cache === null || sent === null) {
       return;
     }
-    return cache.registerView({
+    return cache.views.register({
       key: Symbol("held facts"),
       leads: false,
       answer: () => ({ sent, facts: true }),

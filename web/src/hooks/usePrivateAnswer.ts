@@ -101,7 +101,7 @@ export const useKeptAnswer = <T>() => {
     if (shown === null) {
       return;
     }
-    return cache.registerView({
+    return cache.views.register({
       key: Symbol("kept answer"),
       leads: false,
       answer: () => ({ sent: shown.sent, facts: true }),

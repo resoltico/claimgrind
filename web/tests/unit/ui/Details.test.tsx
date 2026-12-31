@@ -27,7 +27,7 @@ const Pending = () => {
   const cache = useEndpointCache()!;
   useLayoutEffect(
     () =>
-      cache.registerView({
+      cache.views.register({
         key: "pending",
         leads: false,
         answer: () => null,
@@ -78,9 +78,9 @@ it("waits for its source while a view has no answer, and closes when the answer 
     useLayoutEffect(() => {
       answered = () => {
         answer = { sent: { monotonic: performance.now(), wall: Date.now() }, facts: false };
-        cache.viewsChanged();
+        cache.views.changed();
       };
-      return cache.registerView({
+      return cache.views.register({
         key: "view",
         leads: false,
         answer: () => answer,

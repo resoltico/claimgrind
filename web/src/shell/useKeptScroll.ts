@@ -111,7 +111,7 @@ export const useKeptScroll = (owner: string | null) => {
     const subscriptions = [
       cache.subscribeMask(keep),
       cache.subscribeRefusal(forget),
-      cache.subscribeViews(answered),
+      cache.views.subscribe(answered),
     ];
     return () => {
       forget();

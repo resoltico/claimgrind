@@ -95,7 +95,7 @@ const Neighbour = ({ refresh }: { refresh: () => Promise<RefreshResult> }) => {
       answer: () => ({ sent, facts: true }),
       refresh,
     };
-    return cache?.registerView(neighbour);
+    return cache?.views.register(neighbour);
   }, [cache, refresh]);
   return null;
 };
@@ -446,7 +446,7 @@ it("lets a failed page be tried again although an earlier refresh waited for the
   });
   await asked(2);
   act(() => {
-    void endpoints!.revalidate();
+    void endpoints!.refreshes.revalidate();
   });
   await settle();
   act(() => {
@@ -479,7 +479,7 @@ it("shows the page asked for during a refresh, whichever answer comes last", asy
   await asked(1);
   await answer(0, response(reply("one", "FULL", "b")));
   act(() => {
-    void endpoints!.revalidate();
+    void endpoints!.refreshes.revalidate();
   });
   await asked(2);
   act(() => {
@@ -503,8 +503,8 @@ it("lets a page be asked for while two refreshes wait for the one before", async
   });
   await asked(2);
   act(() => {
-    void endpoints!.revalidate();
-    void endpoints!.revalidate();
+    void endpoints!.refreshes.revalidate();
+    void endpoints!.refreshes.revalidate();
   });
   await settle();
   act(() => {

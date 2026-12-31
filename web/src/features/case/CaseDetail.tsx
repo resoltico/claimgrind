@@ -564,7 +564,7 @@ const CaseDisclosure = ({
         onUnavailable={reportUnavailable}
         onObserved={() => {
           // The editor read a newer case itself. The page behind it asks for its own answer.
-          void cache?.revalidate();
+          void cache?.refreshes.revalidate();
         }}
         currentForEntry={currentForEntry(current, lookup)}
         availability={operationIsAvailable(disclosureAvailable, current, lookup)}

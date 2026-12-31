@@ -256,7 +256,7 @@ const publishRecord = (
   const paintable = replied === null || cache === null || cache.admitsAnswer(replied);
   if (effect.receipt === "WITHHELD" || !paintable) {
     if (options.onRecordedWithoutReceipt === undefined) {
-      void cache?.revalidate();
+      void cache?.refreshes.revalidate();
     } else {
       options.onRecordedWithoutReceipt(effect.operationId);
     }
