@@ -36,12 +36,7 @@ module internal SessionRows =
             return DatabaseSession.value<int64> 0 (List.exactlyOne rows)
         }
 
-    let flowLifetime = TimeSpan.FromMinutes 15.
-
     let maximumPayload = 1048576
-
-    /// More live sessions than this for one person end those with the oldest activity.
-    let personLimit = 20
 
     // Status counts use the same database-instant deadline predicate as end_expired_sessions.
     let expiredPredicate =
@@ -109,7 +104,12 @@ module internal SessionRows =
                        AND absolute_expiry > $2
                        AND last_activity + idle_seconds * interval '1 second' > $2
                    ORDER BY last_activity DESC,created_at DESC,key_digest OFFSET $3) surplus"""
-            [| box principalKey; box instant; box (personLimit - 1); box credential |]
+            [|
+                box principalKey
+                box instant
+                box (SessionLimits.perPerson - 1)
+                box credential
+            |]
             token
 
     let pruneFlows connection (instant: DateTimeOffset) token =
@@ -178,7 +178,7 @@ module internal SessionRows =
                            expires_at=greatest(browser_session_cuts.expires_at,EXCLUDED.expires_at)"""
                     [|
                         box position
-                        box (instant + flowLifetime)
+                        box (instant + SessionLimits.flowLifetime)
                         box (principals |> Array.map Option.toObj)
                         DatabaseSession.parameter provider
                     |]
@@ -343,7 +343,10 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                 [||]
                                 token
 
-                        if DatabaseSession.value<int64> 0 (List.exactlyOne counts) >= 10000L then
+                        if
+                            DatabaseSession.value<int64> 0 (List.exactlyOne counts)
+                            >= SessionLimits.flowCapacity
+                        then
                             raise (IO.IOException "The browser sign-in flow store is full.")
 
                         let id = Guid.NewGuid()
@@ -355,7 +358,7 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                 [|
                                     box id
                                     box position
-                                    box (instant + SessionRows.flowLifetime)
+                                    box (instant + SessionLimits.flowLifetime)
                                 |]
                                 token
 
@@ -488,7 +491,10 @@ type internal SessionStore(source: NpgsqlDataSource, installation: Installation)
                                 [| box instant |]
                                 token
 
-                        if DatabaseSession.value<int64> 0 counts.Head >= 10000L then
+                        if
+                            DatabaseSession.value<int64> 0 counts.Head
+                            >= SessionLimits.sessionCapacity
+                        then
                             raise (IO.IOException "The OIDC session store is full.")
 
                         let key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes 32)
