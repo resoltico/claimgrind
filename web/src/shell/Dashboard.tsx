@@ -56,6 +56,7 @@ import { usePresentation } from "../presentation/context";
 import { NoticeView, Message } from "../presentation/Message";
 import { useFocusActivation, useRoute } from "../routing/useRoute";
 import { type Route, casePath } from "../routing/routes";
+import { offersScreen, screens } from "../routing/screens";
 
 import { navigate, takeRouteFocus, setRouteFocusOwner } from "../routing/navigation";
 const feedbackDenied = (
@@ -65,39 +66,6 @@ const feedbackDenied = (
   routeAvailable: boolean,
 ) => owner === null || refused || (requester !== null && !routeAvailable);
 
-const category = (
-  route: Route,
-): "cases" | "people" | "recovery" | "peopleHistory" | "disclosureTrail" | "settings" => {
-  switch (route.screen) {
-    case "people":
-    case "recovery":
-    case "peopleHistory":
-    case "disclosureTrail":
-    case "settings":
-      return route.screen;
-    default:
-      return "cases";
-  }
-};
-const availableRoute = (
-  route: Route,
-  views: ReadonlyArray<Link["endpoint"]>,
-  tasks: ReadonlyArray<TaskId>,
-) => {
-  switch (category(route)) {
-    case "settings":
-    case "recovery":
-      return true;
-    case "people":
-      return views.includes(apiEndpoints.peopleList);
-    case "peopleHistory":
-      return tasks.includes(apiEndpoints.peopleHistory);
-    case "disclosureTrail":
-      return views.includes(apiEndpoints.disclosureTrail);
-    case "cases":
-      return views.includes(apiEndpoints.caseList);
-  }
-};
 /** Only default entry chooses an area. Explicit deep links retain their URL and refusal state. */
 const useInitialAllowedRoute = (
   route: Route,
@@ -373,7 +341,7 @@ const useWorkspaceAccess = (route: Route) => {
     actorContext?.links
       .filter((named) => named.rel === "VIEW")
       .map((named) => named.link.endpoint) ?? [];
-  const active = category(route);
+  const active = screens[route.screen].area;
   const noViews = !context.loading && actorContext !== null && views.length === 0;
   useInitialAllowedRoute(route, views, actorContext !== null);
   return {
@@ -388,17 +356,9 @@ const useWorkspaceAccess = (route: Route) => {
     noViews,
   };
 };
-const refusalEndpoint: Partial<Record<Route["screen"], Link["endpoint"]>> = {
-  disclosureTrail: apiEndpoints.disclosureTrail,
-  people: apiEndpoints.peopleList,
-  cases: apiEndpoints.caseList,
-  caseReport: apiEndpoints.caseSummary,
-  reminders: apiEndpoints.reminderList,
-};
-
 const RouteRefusal = ({ route }: { route: Route }) => {
   const requester = useRequesterContext();
-  const endpoint = refusalEndpoint[route.screen];
+  const { endpoint } = screens[route.screen];
   const refusal = requester?.subject.viewRefusals?.find((view) => view.endpoint === endpoint);
   if (route.screen === "newCase") {
     return <CaseCreationRefusal />;
@@ -417,19 +377,7 @@ const RouteRefusal = ({ route }: { route: Route }) => {
 
 const WorkspaceUnavailable = ({ route }: { route: Route }) => {
   const p = usePresentation();
-  let title = p.text("label.cases");
-  if (route.screen === "recovery") {
-    title = p.text("ui.operationLookup");
-  }
-  if (route.screen === "case") {
-    title = p.text("label.caseDetail");
-  } else if (route.screen === "peopleHistory") {
-    title = p.text("endpoint.people.history.label");
-  } else if (route.screen === "disclosureTrail") {
-    title = p.text("endpoint.disclosure.trail.label");
-  } else if (route.screen === "people") {
-    title = p.text("view.PEOPLE.label");
-  }
+  const title = p.text(screens[route.screen].title);
   useDocumentTitle(title);
   return (
     <Page id="workspace-unavailable-title" title={title}>
@@ -480,7 +428,6 @@ type WorkspaceRouteProps = Omit<
 > & {
   views: ReadonlyArray<Link["endpoint"]>;
   noViews: boolean;
-  tasks: ReadonlyArray<TaskId>;
   known: boolean;
   checking: boolean;
   /** No answer says what the person may do now: access is checked, or the server is not reached. */
@@ -489,17 +436,16 @@ type WorkspaceRouteProps = Omit<
 const WorkspaceArea = ({
   views,
   noViews,
-  tasks,
   known,
   checking,
   unanswered,
   ...routing
 }: WorkspaceRouteProps) => {
-  const active = category(routing.route);
+  const active = screens[routing.route.screen].area;
   const recovery = routing.route.screen === "recovery";
   const advertised =
     routing.route.screen === "missing" ||
-    ((!recovery || known) && availableRoute(routing.route, views, tasks));
+    ((!recovery || known) && offersScreen(routing.route.screen, views));
   return (
     <WorkspaceContents
       key={active}
@@ -676,12 +622,7 @@ export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLEl
   const lockOwner = matchingLockOwner(owner, session, requester);
   const feedback = useAcceptedOperation(
     requester,
-    feedbackDenied(
-      lockOwner,
-      requester,
-      requesterRefused,
-      availableRoute(route, views, requesterTasks(actorContext)),
-    ),
+    feedbackDenied(lockOwner, requester, requesterRefused, offersScreen(route.screen, views)),
   );
   const caseNavigation = useCaseNavigation(feedback.owner);
   const { locked, change: setLocked } = useWorkspaceMutationLock(lockOwner);
@@ -770,7 +711,6 @@ export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLEl
                                 onFind={find.onFind}
                                 views={views}
                                 noViews={noViews}
-                                tasks={tasks}
                                 known={actorContext !== null}
                                 checking={context.loading}
                                 unanswered={unanswered}
