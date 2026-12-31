@@ -73,7 +73,11 @@ The [evaluated edge policy](../tests/ClaimGrind.Tests/Architecture/ProjectRefere
 references. Domain is independent of transport and JSON. Application does not depend on Wire
 or Presentation. Its internal Storage namespace owns connections, concrete transactions and ledger
 writes; Reads owns SQL, and Administration supplies the operator facade. Npgsql is compile-private.
-The published CLI excludes Application and RecordFormat. Product friendship is limited to tests.
+The published CLI excludes Application and RecordFormat. Product internals are visible only to test projects, their shared support library and, for Server, the
+development-only relay fuzzer; an
+[architecture test](../tests/ClaimGrind.Tests/Architecture/ArchitectureTests.fs) lists every friend.
+It also lists the packages and frameworks that each product project may declare. Execution and ReadModel
+run no SQL.
 Application.Contracts declares reply, host and transport consequences. CLI maps the core disposition to
 process exit codes, and Web consumes the generated consequences. Presentation declares recommended-action
 properties and next-step messages for both clients.
@@ -105,7 +109,7 @@ selected authored values with a real reviewed basis. Presentation attaches wordi
 Generated types and task metadata live in `contracts/client.ts`; collection row keys stay outside submissions.
 
 RecordFormat owns durable record grammars, including stored input maps and the installation format. Wire owns closed submission maps and transport choices. Domain vocabularies supply business tokens. [Compiled negative controls](../tests/ClaimGrind.Tests/Architecture/NegativeFixtures.fs)
-exercise the architecture boundaries, including synchronous and asynchronous calls.
+exercise the architecture boundaries, including direct calls, closures and task bodies.
 
 `Codec.validate` admits strict structural JSON without invoking semantic constructors. `Read` and
 `Codec.decode` also interpret typed values; `interpret`, `refine` and `buildResult` can apply additional
