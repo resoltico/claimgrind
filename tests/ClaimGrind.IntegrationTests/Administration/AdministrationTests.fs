@@ -827,17 +827,17 @@ let private inputAndDeliveryGuards () =
             "Output loss preserves mutation uncertainty"
 
     Expect.equal
-        (AdministrationFailures.classify false (AdministrationOutcomeUnknownException()))
+        (AdministrationFailures.classify false false (AdministrationOutcomeUnknownException()))
         AdministrationFailure.OutcomeUnknown
         "Commit knowledge is typed"
 
     Expect.equal
-        (AdministrationFailures.classify false (TimeoutException()))
+        (AdministrationFailures.classify false false (TimeoutException()))
         (AdministrationFailure.Fault OperatorFault.Unavailable)
         "No dispatched commit is inferred"
 
     Expect.equal
-        (AdministrationFailures.classify false (InvalidOperationException()))
+        (AdministrationFailures.classify false false (InvalidOperationException()))
         (AdministrationFailure.Fault OperatorFault.InternalFailure)
         "An untyped implementation failure is not misreported as a known precondition"
 

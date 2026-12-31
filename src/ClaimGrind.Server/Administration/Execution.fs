@@ -8,6 +8,7 @@ open ClaimGrind.Application.Contracts
 open System.Threading
 open ClaimGrind.Application
 open ClaimGrind.Application.Administration
+open ClaimGrind.Application.Storage
 
 module Execution =
     let private perform (administration: Administration) token command =
@@ -145,7 +146,7 @@ module Execution =
         | AdministrationFailure.OutcomeUnknown -> Replies.unknown None
         | AdministrationFailure.Fault fault -> Replies.operatorFault fault
 
-    let private execute token command =
+    let private execute (commits: CommitWatch) token command =
         task {
             let inputs =
                 let appends =
@@ -188,6 +189,7 @@ module Execution =
                         reply (
                             ClaimGrind.Application.Administration.Administration.ClassifyFailure(
                                 token.IsCancellationRequested,
+                                commits,
                                 error
                             )
                         )
@@ -229,5 +231,11 @@ module Execution =
     /// still running then is abandoned: the process answers and exits, which closes its
     /// connections, so the server rolls back whatever was not committed.
     let run (token: CancellationToken) stopped command =
-        answerWithin TimeProvider.System stopped (execute token command) (fun () ->
-            reply (ClaimGrind.Application.Administration.Administration.Abandoned()))
+        let commits = CommitWatch()
+
+        answerWithin
+            TimeProvider.System
+            stopped
+            (commits.Observe(fun () -> execute commits token command))
+            (fun () ->
+                reply (ClaimGrind.Application.Administration.Administration.Abandoned commits))

@@ -456,6 +456,16 @@ let private ownerSql (witnessDatabase: Testcontainers.PostgreSql.PostgreSqlConta
         token
     )
 
+let private witnessSuperuserSql
+    (witnessDatabase: Testcontainers.PostgreSql.PostgreSqlContainer)
+    statement
+    =
+    task {
+        use source = NpgsqlDataSource.Create(witnessDatabase.GetConnectionString())
+        use! connection = source.OpenConnectionAsync token
+        return! DatabaseSession.execute connection statement [||] token
+    }
+
 let private recordGap witnessDatabase (installation: Guid) (transition: Guid) reason =
     ownerSql
         witnessDatabase
@@ -2141,6 +2151,43 @@ let private qualifyWitnessedRestore
         let! beforeActivation = witness.IsActive(localPrepared, token)
         Expect.isFalse beforeActivation "Binding a prepared target cannot enable service"
 
+        // The target is bound in one commit and activated in the next.
+        use witnessInspector =
+            NpgsqlDataSource.Create(witnessDatabase.GetConnectionString())
+
+        let! _ =
+            witnessSuperuserSql
+                witnessDatabase
+                """CREATE FUNCTION public.hold_activation() RETURNS trigger LANGUAGE plpgsql AS $$
+                    BEGIN PERFORM pg_sleep(30); RETURN NEW; END; $$;
+                   CREATE TRIGGER hold_activation BEFORE INSERT ON claimgrind_witness.activations
+                    FOR EACH ROW EXECUTE FUNCTION public.hold_activation();"""
+
+        let! interrupted =
+            BetweenCommits.cancel witnessInspector "%claimgrind_witness.activate(%" (fun token ->
+                RestoreAdmission.admitWitnessed
+                    late
+                    database.MasterKey
+                    trusted
+                    handle
+                    witnessOwner
+                    transition
+                    lateHistory
+                    token)
+
+        let! _ =
+            witnessSuperuserSql
+                witnessDatabase
+                "DROP TRIGGER hold_activation ON claimgrind_witness.activations; DROP FUNCTION public.hold_activation();"
+
+        Expect.equal
+            interrupted
+            (Some AdministrationFailure.OutcomeUnknown)
+            "The target was bound, so the cancelled admission is not reported as without effect"
+
+        let! afterInterruption = witness.IsActive(localPrepared, token)
+        Expect.isFalse afterInterruption "The interrupted activation did not land"
+
         do! loseCommit "external activation" witnessConnection 2 (admit late)
         let! afterActivation = witness.IsActive(localPrepared, token)
 
@@ -2220,6 +2267,28 @@ let private qualifyWitnessedRestore
             RestoreAdmission.resume primary database.MasterKey independent handle token
 
         do! loseCommit "reopen suppression floor" witnessConnection 1 (resume late)
+
+        // The floor is widened on the witness, then maintenance ends in the register.
+        use lateInspector =
+            NpgsqlDataSource.Create(
+                endpoint database 5434 (database.Container.GetConnectionString())
+            )
+
+        use holder = lateOwner.CreateConnection()
+        do! holder.OpenAsync()
+        use! holding = holder.BeginTransactionAsync()
+        let! _ = Transactions.head holder token
+
+        let! interrupted =
+            BetweenCommits.cancel lateInspector "%claimgrind.lock_ledger_head()%" (fun token ->
+                RestoreAdmission.resume late database.MasterKey witnessOwner handle token)
+
+        do! holding.RollbackAsync()
+
+        Expect.equal
+            interrupted
+            (Some AdministrationFailure.OutcomeUnknown)
+            "The floor was widened, so the cancelled resume is not reported as without effect"
 
         let! stillPaused =
             DatabaseSession.read late token (fun connection ->

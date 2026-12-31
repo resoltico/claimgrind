@@ -64,6 +64,7 @@
     <Compile Include="Fixtures/CommitProxy.fs" />
     <Compile Include="Fixtures/WitnessLink.fs" />
     <Compile Include="Administration/AdministrationProcess.fs" />
+    <Compile Include="Administration/BetweenCommits.fs" />
     <Compile Include="Attachments/AttachmentPhysicalRecoveryTests.fs" />
     <Compile Include="Attachments/AttachmentVerificationTests.fs" />
     <Compile Include="Cases/PartiesPostgresTests.fs" />

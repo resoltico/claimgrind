@@ -24,7 +24,7 @@ module internal EncryptionBudget =
                                         [| box generation; box count |]
                                         token
 
-                                do! DatabaseSession.commit tx token
+                                do! DatabaseSession.commitReservation tx token
                                 return Ok(DatabaseSession.value<bool> 0 (List.exactlyOne rows))
                             })
             with error ->

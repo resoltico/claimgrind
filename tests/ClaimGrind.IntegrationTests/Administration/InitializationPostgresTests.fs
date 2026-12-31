@@ -2,6 +2,7 @@ module ClaimGrind.IntegrationTests.InitializationPostgresTests
 
 open System
 open Expecto
+open Npgsql
 open ClaimGrind.Domain
 open ClaimGrind.Application
 open ClaimGrind.Application.Administration
@@ -269,13 +270,56 @@ let private schemaOnlyRefused (database: PostgresFixture.Database) =
 
                     return None
                 with error ->
-                    return Some(Administration.ClassifyFailure(false, error))
+                    return Some(Administration.ClassifyFailure(false, CommitWatch(), error))
             }
 
         Expect.equal
             refusal
             (Some(AdministrationFailure.Fault OperatorFault.InstallationInvalid))
             "Skip cannot adopt a schema-only fixture"
+    }
+
+/// The register is initialized in one commit and the witness enrolled in a second.
+let private cancelledBeforeEnrollment (database: PostgresFixture.Database) =
+    task {
+        do! reset database
+        use witness = PostgresFixture.createWitness ()
+        let! _, witnessAdmin = PostgresFixture.setupWitness witness token
+        use inspector = NpgsqlDataSource.Create(witness.Container.GetConnectionString())
+        use! holder = inspector.OpenConnectionAsync()
+        use! holding = holder.BeginTransactionAsync()
+
+        let! _ =
+            DatabaseSession.execute
+                holder
+                "LOCK TABLE claimgrind_witness.installations IN ACCESS EXCLUSIVE MODE"
+                [||]
+                token
+
+        use administration =
+            new Administration(
+                PostgresFixture.adminConnectionString database,
+                BuildIdentity.current.Version,
+                database.MasterKey,
+                PostgresFixture.ledgerKey
+            )
+
+        let! outcome =
+            BetweenCommits.cancel inspector "%claimgrind_witness%" (fun token ->
+                task {
+                    let! installation = administration.Initialize("Etc/UTC", owner database, token)
+                    do! administration.EnrollWitness(witnessAdmin, installation, token)
+                })
+
+        do! holding.RollbackAsync()
+
+        Expect.equal
+            outcome
+            (Some AdministrationFailure.OutcomeUnknown)
+            "The register was initialized, so the cancellation is not reported as without effect"
+
+        let! status = administration.Status token
+        Expect.isSome status.InitialOwner "The first commit is in the register"
     }
 
 [<Tests>]
@@ -288,4 +332,7 @@ let tests =
                 (run initialization)
             testCaseAsync "late owner grant failure leaves no partial schema" (run rollback)
             testCaseAsync "schema alone cannot be served or skipped" (run schemaOnlyRefused)
+            testCaseAsync
+                "a cancellation before the witness is enrolled does not deny the initialization"
+                (withDatabase PostgresFixture.createDurable cancelledBeforeEnrollment)
         ]

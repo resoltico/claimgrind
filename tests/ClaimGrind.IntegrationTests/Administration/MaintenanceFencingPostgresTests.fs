@@ -141,7 +141,7 @@ let private lostAcknowledgement transition drop landed (database: PostgresFixtur
 
             // Ctrl-C during the commit never turns a commit that may have landed into a cancellation.
             Expect.equal
-                (AdministrationFailures.classify true lost)
+                (AdministrationFailures.classify true false lost)
                 AdministrationFailure.OutcomeUnknown
                 "A lost commit stays unknown after the operator asked to cancel"
 
