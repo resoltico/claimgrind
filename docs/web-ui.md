@@ -98,7 +98,7 @@ Payment selection shows the transfer date, amount, direction, reference and ID b
 Each payment choice pairs the action and payment ID in its accessible name. The accessible
 description adds the transfer facts. The review displays the former entry, the entry to record, and any net
 balance changes.
-The [deployment qualification](../web/e2e/deployment-qualification.mjs) checks the framed mark in
+The deployment qualification [checks the framed mark](../web/e2e/rendered-mark.mjs) in
 Web and Keycloak using the served SVG and rendered pixels.
 
 ## Pages of a list
