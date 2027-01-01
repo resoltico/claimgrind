@@ -1,7 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import process from "node:process";
-import { URL, URLSearchParams } from "node:url";
+import { URL } from "node:url";
 import { chromium } from "@playwright/test";
 import {
   browserReturn,
@@ -9,6 +9,7 @@ import {
   callbackAddress,
   isAuthorizationResponse,
 } from "./cli-browser-return.mjs";
+import { missingBrowser } from "./missing-browser.mjs";
 
 const progressFile = process.env.CLAIMGRIND_CLI_TEST_PROGRESS_FILE;
 const retainCompletion = (completion) => {
@@ -29,15 +30,11 @@ const refuseLaunch = () => {
 let completion = "not-started";
 
 let authorization;
-let redirect;
 try {
   authorization = new URL(process.argv[2] ?? "");
-  const supplied = authorization.searchParams.get("redirect_uri");
-  redirect = supplied === null ? undefined : new URL(supplied);
 } catch {
   refuseLaunch();
 }
-const pushed = authorization.searchParams.has("request_uri");
 const mode = process.env.CLAIMGRIND_CLI_TEST_AUTH_MODE;
 const credentialsFile = process.env.CLAIMGRIND_CLI_TEST_CREDENTIALS_FILE;
 const issuerText = process.env.CLAIMGRIND_CLI_TEST_ISSUER;
@@ -66,14 +63,16 @@ if (
   authorization.origin !== issuer.origin ||
   authorization.pathname !== `${issuer.pathname}/protocol/openid-connect/auth` ||
   !clientIds.includes(authorization.searchParams.get("client_id")) ||
-  (!pushed &&
-    (redirect === undefined ||
-      !callbackAddress(redirect) ||
-      !authorization.searchParams.has("code_challenge") ||
-      authorization.searchParams.get("code_challenge_method") !== "S256")) ||
   !credentialsFile ||
   (mode !== "valid" && mode !== "wrong-state")
 ) {
+  refuseLaunch();
+}
+
+// Keycloak takes pushed requests, so the address that passes through the browser names nothing else
+// of the sign-in: no callback, state, nonce or challenge.
+if ([...authorization.searchParams.keys()].sort().join() !== "client_id,request_uri") {
+  progress("authorization-not-pushed");
   refuseLaunch();
 }
 
@@ -109,14 +108,6 @@ const deliverCallback = (address) =>
     request.on("error", reject);
   });
 
-const requestWrongState = () => {
-  if (redirect === undefined) {
-    return Promise.reject(new Error("Callback address unavailable."));
-  }
-  redirect.search = new URLSearchParams({ code: "synthetic", state: "wrong-state" }).toString();
-  return deliverCallback(redirect);
-};
-
 const login = async (page) => {
   progress("authorization-navigation-started");
   await page.goto(authorization.toString(), { waitUntil: "domcontentloaded" });
@@ -151,12 +142,9 @@ const rejectCallbackState = async (context) => {
     if (location !== undefined) {
       const callback = new URL(location, route.request().url());
       if (callbackAddress(callback)) {
-        if (
-          !isAuthorizationResponse(response.url(), response.status(), callback, issuer, redirect)
-        ) {
+        if (!isAuthorizationResponse(response.url(), response.status(), callback, issuer)) {
           throw new Error("Synthetic provider did not issue an authorization code response.");
         }
-        redirect = new URL(callback.origin);
         callback.searchParams.set("state", "wrong-state");
         await deliverCallback(callback);
         delivered = true;
@@ -192,11 +180,19 @@ const retainReturn = async (observation, page, error, connected) => {
 const run = async () => {
   // Only the disposable synthetic browser ignores its fixture certificate. CLI HTTPS validates
   // its explicit CA. Inspect the provider redirect because routes do not intercept redirect hops.
-  const observation = browserReturn(issuer, redirect);
+  const observation = browserReturn(issuer);
   let browser;
   let page;
   try {
-    browser = await chromium.launch({ headless: true });
+    progress("browser-launch-started");
+    try {
+      browser = await chromium.launch({ headless: true });
+    } catch (error) {
+      if (missingBrowser(error)) {
+        progress("browser-missing");
+      }
+      throw error;
+    }
     progress("browser-launched");
     const context = await browser.newContext({ ignoreHTTPSErrors: true });
     progress("context-created");
@@ -217,10 +213,6 @@ const run = async () => {
     }
     await context.close();
   } catch (error) {
-    const remembered = observation.callbackOrigin();
-    if (redirect === undefined && remembered !== undefined) {
-      redirect = new URL(remembered);
-    }
     await retainReturn(observation, page, error, browser?.isConnected());
     throw error;
   } finally {
@@ -236,11 +228,6 @@ try {
 } catch {
   if (progressFile) {
     writeFileSync(progressFile, `driver-refused-after-${currentStage}\n`, { mode: 0o600 });
-  }
-  try {
-    await requestWrongState();
-  } catch {
-    // The CLI may already have closed its listener; keep the original safe stage category.
   }
   // Never write the authorization URL, callback code, credential, or provider content to logs.
   process.exitCode = 1;

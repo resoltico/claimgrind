@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Reminder.Create
+module internal ClaimGrind.Domain.Tasks.Reminder.Create
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

@@ -283,19 +283,30 @@ let private publishedFaults () =
 
             Expect.equal
                 (issue.GetProperty("command").GetString())
-                "frob"
-                "Only the command token is needed"
+                ""
+                "The unknown word is not repeated"
 
             Expect.isFalse
                 (unknown.GetRawText().Contains "private-secret-sentinel")
                 "Unknown trailing data stays private"
 
-            do!
-                fault
+            let! undeclared =
+                AdministrationProcess.invoke
+                    binary
                     connection
+                    database.DataKeyFile
                     [ "initialize"; "Etc/UTC"; "--private-secret-sentinel" ]
-                    "INVOCATION_INVALID"
-                    ExitCode.Rejected
+                    (ExitCode.value ExitCode.Usage)
+                |> Async.AwaitTask
+
+            Expect.equal
+                (undeclared.GetProperty("kind").GetString())
+                "USAGE_ERROR"
+                "An option that is not declared is usage"
+
+            Expect.isFalse
+                (undeclared.GetRawText().Contains "private-secret-sentinel")
+                "Text in the place of an option stays private"
 
             let sql statement parameters =
                 async {

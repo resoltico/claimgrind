@@ -73,7 +73,11 @@ The [evaluated edge policy](../tests/ClaimGrind.Tests/Architecture/ProjectRefere
 references. Domain is independent of transport and JSON. Application does not depend on Wire
 or Presentation. Its internal Storage namespace owns connections, concrete transactions and ledger
 writes; Reads owns SQL, and Administration supplies the operator facade. Npgsql is compile-private.
-The published CLI excludes Application and RecordFormat. Product friendship is limited to tests.
+The published CLI excludes Application and RecordFormat. Product internals are visible only to test projects, their shared support library and, for Server, the
+development-only relay fuzzer; an
+[architecture test](../tests/ClaimGrind.Tests/Architecture/ArchitectureTests.fs) lists every friend.
+It also lists the packages and frameworks that each product project may declare. Execution and ReadModel
+run no SQL.
 Application.Contracts declares reply, host and transport consequences. CLI maps the core disposition to
 process exit codes, and Web consumes the generated consequences. Presentation declares recommended-action
 properties and next-step messages for both clients.
@@ -105,7 +109,7 @@ selected authored values with a real reviewed basis. Presentation attaches wordi
 Generated types and task metadata live in `contracts/client.ts`; collection row keys stay outside submissions.
 
 RecordFormat owns durable record grammars, including stored input maps and the installation format. Wire owns closed submission maps and transport choices. Domain vocabularies supply business tokens. [Compiled negative controls](../tests/ClaimGrind.Tests/Architecture/NegativeFixtures.fs)
-exercise the architecture boundaries, including synchronous and asynchronous calls.
+exercise the architecture boundaries, including direct calls, closures and task bodies.
 
 `Codec.validate` admits strict structural JSON without invoking semantic constructors. `Read` and
 `Codec.decode` also interpret typed values; `interpret`, `refine` and `buildResult` can apply additional
@@ -297,7 +301,8 @@ Without it those cases are not registered; CI sets it on every native unit lane 
 Web license checks and packaged notices use the production packages selected by pinned npm.
 The notice generator checks license text before it writes the Web assets.
 
-Docs-only PRs run configuration, lint, unit and a release artifact build without publication.
+Docs-only PRs run configuration, native formatting, workflow checks, unit and a release artifact build
+without publication.
 All changed paths must be under `docs/` or be Markdown outside `src/`, `web/` and `tests/`.
 `LICENSE`, `PROJECT-NOTICE.md` and `LICENSE-COMMERCIAL.md` always require the full PR set.
 Main pushes, merge groups and manual dispatch run the full set.
@@ -336,12 +341,14 @@ every seeded policy number exactly once. Use
 without timing it. Dispose of the evaluation installation after collecting the results.
 
 The [engineering guide](../eng/README.md) describes the verification tools and hosted checks.
-Run the focused independent consumer with `bash eng/verify.sh automation-contract` from a clean
-checkout. It requires Docker, the pinned .NET, Node and npm toolchains, and Python 3.14.11.
+The acceptance stages, `automation-contract` and a scale run with a browser start the browsers pinned
+by Playwright. `bash eng/verify.sh browsers` installs them, with their Linux dependencies. A stage that
+needs one that does not start stops before it builds anything.
+Run the focused independent consumer with `bash eng/verify.sh browsers automation-contract` from a
+clean checkout. It requires Docker, the pinned .NET, Node and npm toolchains, and Python 3.14.11.
 Set `CLAIMGRIND_AUTOMATION_BOOTSTRAP_PYTHON` if that interpreter is installed under a different name.
 The stage installs [pinned Python dependencies](../tests/ClaimGrind.AcceptanceTests/AutomationContract/requirements.txt)
-in a temporary environment and provisions the Chromium pinned by Playwright, including Linux browser
-dependencies through the existing browser setup. It builds the Release applications and production Web
+in a temporary environment. It builds the Release applications and production Web
 bundle, then runs one published fixture with strict discovery. It sends the synthetic descriptor over stdin. The consumer
 uses direct HTTPS, published JSON schemas and CLI subprocesses, including PTYs. Its handwritten
 assertions are independent of the product codecs.
@@ -510,13 +517,20 @@ clone except to an advisory's temporary private fork; install it once per clone 
 no branch protection, so run the local stages before pushing to it. Write commit messages and the changelog entry as for any change, with the
 advisory identifiers; they become public with the fix.
 
+Before release day, open the pull request in the fork as the record of the fix, pass the local
+stages, and merge everything that is public already.
+
 On release day, in one sitting:
 
-1. Merge the fork's pull request from the advisory, as an administrator past the Gate it cannot have.
-   If GitHub refuses, disable the ruleset for `main` for this one merge and enable it again at once.
-   Publishing the advisory deletes the fork, so merge first.
+1. Publish the fix from another clone, one without the embargo marker, that receives the private
+   commits only now. Push the branch to this repository, open a public pull request and merge it at
+   once, as an administrator past the Gate that has not run yet. The fix is public from this push on.
+   Leave the ruleset for `main` enabled: GitHub refuses to merge from the advisory while it is, and
+   this order does not need that merge.
 2. Wait for the main-push CI run of that commit, then release it as described above.
-3. Set the advisory's patched version to the release and publish the advisory.
+3. Close the fork's pull request, because an open one keeps the advisory from being published. GitHub
+   allows no comment there. Then set the advisory's patched version to the release and publish the
+   advisory, which deletes the fork.
 4. Remove the embargo marker.
 
 If main CI fails after the merge, the fix is already public: fix forward in public at once and

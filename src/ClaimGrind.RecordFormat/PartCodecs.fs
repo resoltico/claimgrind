@@ -103,7 +103,7 @@ module PartCodecs =
         |> buildResult (fun path _ ->
             {
                 Path = path
-                Reason = "Invalid retained principal."
+                Reason = ProblemReason.Rejected "Invalid retained principal."
             })
 
     let private scope =
@@ -395,7 +395,7 @@ module PartCodecs =
         |> buildResult (fun path _ ->
             {
                 Path = path
-                Reason = "Invalid accepted case value."
+                Reason = ProblemReason.Rejected "Invalid accepted case value."
             })
 
     let private paymentPrivate id (retained: PaymentValue) =
@@ -423,7 +423,7 @@ module PartCodecs =
         |> field "due" (plan >> _.Due) date
         |> field "kind" (plan >> _.Kind) (VocabularyCodec.create ReminderKind.vocabulary)
         |> optionalField "doneOn" (reminder _.DoneOn) date
-        |> buildResult (fun path reason -> { Path = path; Reason = reason })
+        |> buildResult Problem.rejected
 
     let partyContent =
         (record PartyContent.create: Fields<PartyContent, _>)
@@ -433,7 +433,8 @@ module PartCodecs =
         |> buildResult (fun path _ ->
             {
                 Path = path
-                Reason = "At least one party name or detail must be present."
+                Reason =
+                    ProblemReason.Rejected "At least one party name or detail must be present."
             })
         |> named "PartyContent"
 
@@ -478,7 +479,7 @@ module PartCodecs =
         |> buildResult (fun path _ ->
             {
                 Path = path
-                Reason = "Invalid attachment descriptor."
+                Reason = ProblemReason.Rejected "Invalid attachment descriptor."
             })
 
     let privateValueCodec partId value =

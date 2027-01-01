@@ -57,7 +57,7 @@ const Awaited = ({ isFilled, onGone }: { isFilled: () => boolean; onGone: () => 
   const p = usePresentation();
   const cache = useEndpointCache();
   const answered = () => cache?.isAnswered() ?? true;
-  const seen = useSyncExternalStore(cache?.subscribeViews ?? nothingToHear, answered);
+  const seen = useSyncExternalStore(cache?.views.subscribe ?? nothingToHear, answered);
   // Sources fill the dialog, and views register, before this runs.
   useEffect(() => {
     if (seen && !isFilled() && (cache?.isAnswered() ?? true)) {

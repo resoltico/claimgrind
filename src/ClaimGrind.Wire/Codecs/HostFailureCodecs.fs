@@ -116,7 +116,8 @@ module HostFailureCodecs =
                         Error
                             {
                                 Path = path
-                                Reason = "Invalid host failure code and phase."
+                                Reason =
+                                    ProblemReason.Rejected "Invalid host failure code and phase."
                             }))
         |> Codec.named "HostFailure"
 
@@ -137,33 +138,3 @@ module HostFailureCodecs =
 
     let decode bytes =
         Codec.decode Limits.MaximumResponseBytes reply bytes
-
-/// Status is delivery metadata. The admitted endpoint body still determines settlement.
-module ApplicationReplyHttp =
-    let temporaryStatus = 503
-    let temporaryFault = CoreFault.token CoreFault.StoreUnavailable
-    let failed = ReplyKind.token ReplyKind.Failed
-
-    /// A recorded change the recovery witness has not anchored is not final: the client sends the
-    /// same request again after Retry-After seconds.
-    let unwitnessedStatus = 202
-    let unwitnessed = ReplyKind.token ReplyKind.CommittedUnanchored
-    let unwitnessedRetryAfterSeconds = 1
-
-    let statusFor (value: JsonValue) =
-        let outcome = JsonValue.tryMember "outcome" value |> Option.defaultValue value
-        let kind = JsonValue.tryMember "kind" outcome
-
-        let temporary =
-            kind = Some(JsonValue.String failed)
-            && (JsonValue.tryMember "fault" outcome |> Option.bind (JsonValue.tryMember "code")) =
-                Some(JsonValue.String temporaryFault)
-
-        if kind = Some(JsonValue.String unwitnessed) then
-            unwitnessedStatus
-        elif temporary then
-            temporaryStatus
-        else
-            200
-
-    let matchesStatus status value = statusFor value = status

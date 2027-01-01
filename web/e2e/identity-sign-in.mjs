@@ -21,7 +21,7 @@ const replace = (file, contents) => {
   renameSync(temporary, file);
 };
 
-// RFC 6238 with Keycloak's default policy: HMAC-SHA1, 6 digits, 30 second steps.
+// RFC 6238 as the realm declares it: HMAC-SHA1, 6 digits, 30 second steps.
 export const totp = (secret, step) => {
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(step));
@@ -45,10 +45,27 @@ const freshCode = async (configuration, secret) => {
   return totp(secret, current);
 };
 
+/** Where the form `id` of a page of the provider sends its fields. */
+export const formAction = (page, id) => {
+  const action = new RegExp(`<form[^>]*id="${id}"[^>]*action="([^"]+)"`, "u").exec(page)?.[1];
+  if (action === undefined) {
+    throw new Error(`The provider showed no form ${id}.`);
+  }
+  return action.replaceAll("&amp;", "&");
+};
+
 const visible = async (locator) => (await locator.count()) > 0 && locator.first().isVisible();
 
 const submit = (page, button) =>
   Promise.all([page.waitForEvent("load"), page.locator(button).click()]);
+
+// Nobody should have to scroll sideways, on a phone either.
+const requireFit = async (page, name) => {
+  const beyond = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (beyond > 0) {
+    throw new Error(`The provider's page for ${name} is ${beyond} pixels too wide.`);
+  }
+};
 
 // Answers the provider's pages until `done(url)`. `steps` are the pages this sign-in may show, each
 // with what a person does there; the names of those that were shown are returned.
@@ -73,6 +90,7 @@ const answerPages = async (page, steps, done) => {
       throw new Error(`The provider did not accept ${current.name}.`);
     } else {
       shown.push(current.name);
+      await requireFit(page, current.name);
       await current.answer();
     }
   }

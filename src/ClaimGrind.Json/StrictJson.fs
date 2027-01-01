@@ -7,7 +7,34 @@ open System.Text.Json
 open System.Text.RegularExpressions
 
 /// Fixed reasons and paths contain no submitted values or exception messages.
-type Problem = { Path: string; Reason: string }
+[<RequireQualifiedAccess>]
+type ProblemReason =
+    | MemberMissing of name: string
+    | MemberUnknown
+    /// The member is absent or appears more than once.
+    | MemberNotSingle
+    | Rejected of explanation: string
+
+module ProblemReason =
+    let text =
+        function
+        | ProblemReason.MemberMissing name -> "missing member " + name
+        | ProblemReason.MemberUnknown -> "unexpected object member"
+        | ProblemReason.MemberNotSingle -> "missing or duplicate member"
+        | ProblemReason.Rejected explanation -> explanation
+
+type Problem =
+    {
+        Path: string
+        Reason: ProblemReason
+    }
+
+    /// A value the grammar at this path rejects, explained in fixed words.
+    static member rejected path explanation =
+        {
+            Path = path
+            Reason = ProblemReason.Rejected explanation
+        }
 
 [<RequireQualifiedAccess>]
 type JsonFailureReason =
@@ -108,7 +135,7 @@ module StrictJson =
         let fail kind reason =
             Error
                 {
-                    Problem = { Path = "$"; Reason = reason }
+                    Problem = Problem.rejected "$" reason
                     Kind = kind
                 }
 

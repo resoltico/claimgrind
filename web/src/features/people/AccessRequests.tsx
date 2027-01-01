@@ -3,6 +3,7 @@ import { PresentedValue } from "../../components/PresentedValue";
 import { renderCatalogKey } from "../../presentation/messages";
 import { assembleDismissal } from "../../api/commandControl";
 import {
+  limits,
   taskDefinitions,
   type Affordance,
   type HumanDocument,
@@ -50,7 +51,7 @@ type Props = {
 };
 const input = (cursor: string | null) => ({
   traversal: "KEEP_POSITION" as const,
-  limit: 50,
+  limit: limits.maximumPageSize,
   ...(cursor === null ? {} : { cursor }),
 });
 const select = (reply: ServiceResponse<typeof apiEndpoints.peopleRequests>) => {
@@ -381,6 +382,6 @@ const AvailableRequests = ({
 export const AccessRequests = ({ available, ...props }: Props) => {
   const { state } = useSessionContext();
   return available && state.kind === "authenticated" ? (
-    <AvailableRequests key={`${state.epoch}:${state.token}`} {...props} />
+    <AvailableRequests key={state.epoch} {...props} />
   ) : null;
 };

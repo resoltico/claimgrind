@@ -19,6 +19,7 @@ let private stages =
             "restart-issuer"
             "restart-login"
             "restart-session"
+            "restart-case"
             "logout"
             "qualified"
         ]

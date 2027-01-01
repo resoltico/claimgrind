@@ -130,7 +130,7 @@ let internal ioFailure (database: PostgresFixture.Database) =
                    | :? Npgsql.PostgresException as pg -> ":" + pg.SqlState
                    | _ -> "")
 
-            failure <- Some(AdministrationFailures.classify false error)
+            failure <- Some(AdministrationFailures.classify false false error)
 
         Expect.equal
             failure

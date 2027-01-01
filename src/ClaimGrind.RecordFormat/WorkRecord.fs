@@ -32,7 +32,7 @@ module WorkRecord =
         |> Result.mapError (fun problem ->
             {
                 DecodeProblem.Field = problem.Path
-                Message = problem.Reason
+                Message = ProblemReason.text problem.Reason
             })
         |> Result.bind (fun value ->
             if value.Revision = Revision.zero && value.Work <> CaseWork.empty then

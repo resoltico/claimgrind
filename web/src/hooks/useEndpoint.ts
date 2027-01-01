@@ -73,7 +73,7 @@ export const useEndpoint = <K extends ReaderEndpoint>(
       return;
     }
     cache.dropExpired(key);
-    return cache.registerView({
+    return cache.views.register({
       key,
       leads: endpoint === apiEndpoints.context,
       answer: () => cache.answer(key),

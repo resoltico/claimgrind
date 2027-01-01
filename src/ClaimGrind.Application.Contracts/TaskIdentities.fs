@@ -30,6 +30,17 @@ type ReadSubject =
     | Register
     | Readers
 
+/// What a person needs before a read is answered at all.
+[<RequireQualifiedAccess>]
+type ReadEntry =
+    /// The read covers the register, and needs this capability.
+    | Register of Capability
+    /// The read is about one case. Which rights count depends on the case, and one that the person
+    /// may not see is answered like one that does not exist.
+    | SelectedCase
+    /// The read is about the requester: who they are, or a change they may look up.
+    | Requester
+
 module QueryTaskId =
     let vocabulary =
         Vocabulary.ofEntries
@@ -80,6 +91,38 @@ module QueryTaskId =
         | QueryTaskId.PeopleRequests
         | QueryTaskId.Context -> ReadSubject.Register
         | QueryTaskId.DisclosureTrail -> ReadSubject.Readers
+
+    let entry =
+        function
+        | QueryTaskId.CaseList
+        | QueryTaskId.CaseSummary
+        | QueryTaskId.ReminderList
+        | QueryTaskId.WorkViews -> ReadEntry.Register Capability.ReadCase
+        | QueryTaskId.PeopleList
+        | QueryTaskId.PeopleGrants
+        | QueryTaskId.PeopleHistory -> ReadEntry.Register Capability.ReadAccess
+        | QueryTaskId.PeopleRequests -> ReadEntry.Register Capability.ManageAccess
+        | QueryTaskId.DisclosureTrail -> ReadEntry.Register Capability.ReadDisclosureTrail
+        | QueryTaskId.CaseGet
+        | QueryTaskId.CaseAssignees
+        | QueryTaskId.CaseParties
+        | QueryTaskId.CaseTimeline
+        | QueryTaskId.CaseNotes
+        | QueryTaskId.CaseAttachments
+        | QueryTaskId.CasePayments
+        | QueryTaskId.ReminderGet -> ReadEntry.SelectedCase
+        | QueryTaskId.OperationGet
+        | QueryTaskId.Context -> ReadEntry.Requester
+
+    /// The reads of the register that a person is refused, with the capability each one lacks.
+    let refused admits =
+        all
+        |> List.choose (fun task ->
+            match entry task with
+            | ReadEntry.Register capability when not (admits capability) -> Some(task, capability)
+            | ReadEntry.Register _
+            | ReadEntry.SelectedCase
+            | ReadEntry.Requester -> None)
 
     /// Whether a person must approve the read by signing in again.
     let requiresApproval task = subject task = ReadSubject.Readers

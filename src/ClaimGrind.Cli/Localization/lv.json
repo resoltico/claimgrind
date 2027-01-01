@@ -405,7 +405,7 @@
     "machineMade": true
   },
   "cli.help.shell": {
-    "text": "Palaidiet komandas interaktīvi; izejiet ar `exit` vai EOF.\nPieteikšanās pilnvaras un komandu vēsture paliek atmiņā līdz iziešanai.\nCtrl-C atceļ pašreizējo komandu.\nPēdiņu un atkopšanas noteikumus skatiet {documentation}.",
+    "text": "Palaidiet komandas interaktīvi; izejiet ar `exit` vai EOF.\nPierakstīšanās pilnvaras un komandu vēsture paliek atmiņā līdz iziešanai.\nCtrl-C atceļ pašreizējo komandu.\nPēdiņu un atkopšanas noteikumus skatiet {documentation}.",
     "source": "0dfa76578807",
     "machineMade": true
   },

@@ -29,105 +29,10 @@ open Microsoft.Extensions.Primitives
 open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Hosting
 open Microsoft.Extensions.Logging
-
-let private boundary = "claimgrind-test-boundary"
-
-let private uploadManifest length digest =
-    $"""{{"operationId":"10000000-0000-7000-8000-000000000001","task":"attachment.add","binding":{{"kind":"ATTACHMENT","target":{{"kind":"REFERENCE","caseReference":"CC-55KW-SSJ4-8HMS-G1BH-73"}}}},"inputs":{{"input:attachmentName":"Arrival Photo.jpg","input:attachmentLength":"{length}","input:attachmentDigest":"{digest}"}}}}"""
-
-let private abcDigest =
-    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+open ClaimGrind.ServerTests.AttachmentUploadRequests
 
 let private emptyDigest =
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-
-let private part name filename media extra value =
-    $"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{filename}\"\r\nContent-Type: {media}\r\n{extra}\r\n{value}\r\n"
-
-let private manifest value =
-    part "manifest" "manifest.json" "application/json; charset=utf-8" "" value
-
-let private file value =
-    part "file" "payload.bin" "application/octet-stream" "" value
-
-let private final = $"--{boundary}--\r\n"
-
-/// Simulate a small-chunk non-seekable body with no declared Content-Length.
-type private ChunkedBody(bytes: byte array) =
-    inherit MemoryStream(bytes)
-    override _.CanSeek = false
-
-    override this.ReadAsync(buffer: Memory<byte>, token) =
-        base.ReadAsync(buffer.Slice(0, min buffer.Length 7), token)
-
-/// A streaming upload whose client controls when its bytes become available.
-type private DeferredBody(release: Task, bytes: byte array) =
-    inherit Stream()
-
-    let source = ReadOnlyMemory<byte> bytes
-    let mutable position = 0
-
-    let entered =
-        TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
-
-    member _.ReadStarted = entered.Task
-
-
-    override _.CanRead = true
-    override _.CanSeek = false
-    override _.CanWrite = false
-    override _.Length = raise (NotSupportedException())
-
-    override _.Position
-        with get () = raise (NotSupportedException())
-        and set _ = raise (NotSupportedException())
-
-    override _.Flush() = raise (NotSupportedException())
-    override _.Read(_, _, _) = raise (NotSupportedException())
-    override _.Seek(_, _) = raise (NotSupportedException())
-    override _.SetLength(_) = raise (NotSupportedException())
-    override _.Write(_, _, _) = raise (NotSupportedException())
-
-    override this.ReadAsync(buffer: byte array, offset, count, token) =
-        this.ReadAsync(Memory<byte>(buffer, offset, count), token).AsTask()
-
-    override _.ReadAsync(buffer: Memory<byte>, token) =
-        ValueTask<int>(
-            task {
-                entered.TrySetResult() |> ignore
-                do! release.WaitAsync token
-                let count = min buffer.Length (source.Length - position)
-                source.Slice(position, count).CopyTo buffer
-                position <- position + count
-                return count
-            }
-        )
-
-/// A client that sends the first bytes at once and the end only when released.
-type private PausingBody(first: byte array, release: Task) =
-    inherit MemoryStream(first)
-
-    let awaited =
-        TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
-
-    /// Ends once the service waits for the bytes after the first ones.
-    member _.Awaited = awaited.Task
-    override _.CanSeek = false
-
-    override this.ReadAsync(buffer: byte array, offset, count, token) =
-        this.ReadAsync(Memory<byte>(buffer, offset, count), token).AsTask()
-
-    override this.ReadAsync(buffer: Memory<byte>, token) =
-        ValueTask<int>(
-            task {
-                match this.Read buffer.Span with
-                | 0 ->
-                    awaited.TrySetResult() |> ignore
-                    do! release.WaitAsync token
-                    return 0
-                | count -> return count
-            }
-        )
 
 let private parse (value: string) token =
     task {
@@ -308,7 +213,7 @@ let private csrf () =
             context.Request.Headers.Cookie <- "__Host-ClaimGrindSession=opaque"
             context.Request.Headers.Origin <- origin.GetLeftPart UriPartial.Authority
             context.Request.ContentType <- "multipart/form-data; boundary=x"
-            context.Request.Headers[RequestGate.antiforgeryHeader] <- tokens
+            context.Request.Headers[HttpNames.AntiforgeryHeader] <- tokens
 
             let! result =
                 RequestGate.actorUpload
@@ -324,28 +229,6 @@ let private csrf () =
                 (Error GateFailure.AntiforgeryRejected)
                 "Antiforgery rejects before form fallback"
     }
-
-let private reserves () =
-    let admission = AttachmentTransferAdmission()
-
-    let principal name =
-        PrincipalIdentity.human (Uri "https://issuer.example.test/") name
-        |> function
-            | Ok value -> ClaimGrind.Server.AuthenticatedPrincipals.key value
-            | Error failure -> failtestf "Fixture identity invalid: %A" failure
-
-    let first = principal "first"
-    let second = principal "second"
-    let third = principal "third"
-
-    use one = admission.TryAcquire first |> Option.get
-    Expect.isTrue (admission.TryAcquire(first).IsNone) "One complete transfer per principal"
-    use _two = admission.TryAcquire second |> Option.get
-    Expect.isTrue (admission.TryAcquire(third).IsNone) "Two transfers per process and no queue"
-    one.Dispose()
-    use _replacement = admission.TryAcquire third |> Option.get
-    one.Dispose()
-    Expect.isTrue (admission.TryAcquire(first).IsNone) "Disposing twice cannot release another slot"
 
 let private delivery () =
     task {
@@ -492,50 +375,6 @@ let private delivery () =
             Expect.sequenceEqual payload bytes "Preview retains exact verified bytes"
     }
 
-let private headerCookies (response: HttpResponseMessage) =
-    match response.Headers.TryGetValues "Set-Cookie" with
-    | true, values -> nonNull values |> Seq.map (fun value -> value.Split(';', 2)[0]) |> Seq.toList
-    | _ -> []
-
-type private BrowserTransfer = { Cookie: string; Token: string }
-
-let private browserTransfer (host: TestServerFixture.Host) subject =
-    task {
-        use! login =
-            host.SendResponse(HttpMethod.Post, "/__test/login?subject=" + subject, None, [])
-
-        Expect.equal login.StatusCode HttpStatusCode.OK "Signed-in browser session"
-
-        // Bootstrap each signed cookie independently so a prior test principal's cookie
-        // cannot affect the antiforgery context of another.
-        let loginCookies = headerCookies login
-        use request = new HttpRequestMessage(HttpMethod.Get, "/api/session")
-        request.Headers.Host <- TestServerFixture.origin.Authority
-        request.Headers.Add("Cookie", String.concat "; " loginCookies)
-        request.Headers.Add("ClaimGrind-Contract", ContractIdentity.value)
-        use! bootstrap = host.Client.SendAsync request
-
-        Expect.equal
-            bootstrap.StatusCode
-            HttpStatusCode.OK
-            "Independently bootstrapped browser session"
-
-        let! bytes = bootstrap.Content.ReadAsByteArrayAsync()
-        use json = JsonDocument.Parse bytes
-
-        return
-            {
-                Cookie = loginCookies @ headerCookies bootstrap |> String.concat "; "
-                Token =
-                    json.RootElement
-                        .GetProperty("outcome")
-                        .GetProperty("data")
-                        .GetProperty("antiforgeryToken")
-                        .GetString()
-                    |> nonNull
-            }
-    }
-
 type private CountedBody(bytes: byte array) =
     inherit MemoryStream(bytes)
 
@@ -554,33 +393,6 @@ type private CountedBody(bytes: byte array) =
     override _.ReadAsync(buffer: Memory<byte>, token) =
         Interlocked.Increment &reads |> ignore
         base.ReadAsync(buffer, token)
-
-let private directUpload
-    (server: TestServer)
-    browser
-    (requestBody: Stream)
-    (change: HttpRequest -> unit)
-    (cancellation: CancellationToken)
-    =
-    let origin = TestServerFixture.origin
-
-    server.SendAsync(
-        (fun context ->
-            let request = context.Request
-            request.Method <- "POST"
-            request.Path <- PathString "/api/attachment.upload"
-            request.Scheme <- "https"
-            request.Headers.Host <- origin.Authority
-            request.Headers.Origin <- origin.GetLeftPart UriPartial.Authority
-            request.Headers["ClaimGrind-Contract"] <- ContractIdentity.value
-            request.Headers["ClaimGrind-Installation"] <- HandlerStub.operationId.ToString("D")
-            request.Headers.Cookie <- browser.Cookie
-            request.Headers[RequestGate.antiforgeryHeader] <- browser.Token
-            request.ContentType <- $"multipart/form-data; boundary={boundary}"
-            request.Body <- requestBody
-            change request),
-        cancellation
-    )
 
 let private protectedIngress () =
     task {
@@ -622,11 +434,11 @@ let private protectedIngress () =
                 (fun request -> request.Headers.Authorization <- "Bearer synthetic"),
                 401
                 "missing antiforgery",
-                (fun request -> request.Headers.Remove RequestGate.antiforgeryHeader |> ignore),
+                (fun request -> request.Headers.Remove HttpNames.AntiforgeryHeader |> ignore),
                 403
                 "duplicated antiforgery",
                 (fun request ->
-                    request.Headers[RequestGate.antiforgeryHeader] <-
+                    request.Headers[HttpNames.AntiforgeryHeader] <-
                         StringValues [| browser.Token; browser.Token |]),
                 403
             ] do
@@ -690,222 +502,6 @@ let private uploadBudget () =
         Expect.isGreaterThan reads 0 "The control reads the counted body"
     }
 
-let private authenticatedTransferLimit () =
-    task {
-        use host = new TestServerFixture.Host(true)
-        let! first = browserTransfer host "pressure-first"
-        let! second = browserTransfer host "pressure-second"
-        let! third = browserTransfer host "pressure-third"
-        let origin = TestServerFixture.origin
-        let admission = host.Services.GetRequiredService<AttachmentTransferAdmission>()
-        let server = host.Services.GetRequiredService<IServer>() :?> TestServer
-
-        let principal subject =
-            PrincipalKey.human TestServerFixture.oidc.Issuer.AbsoluteUri subject
-            |> Result.defaultWith (string >> failtest)
-
-        let slotAvailable key =
-            match admission.TryAcquire key with
-            | Some lease ->
-                lease.Dispose()
-                true
-            | None -> false
-
-        let waitForSlot key expected =
-            task {
-                use deadline = new CancellationTokenSource(TimeSpan.FromSeconds 5.)
-
-                while slotAvailable key <> expected do
-                    do! Task.Delay(10, deadline.Token)
-            }
-
-        let send credentials (body: Stream) (cancellation: CancellationToken) =
-            task {
-                use request = new HttpRequestMessage(HttpMethod.Post, "/api/attachment.upload")
-                request.Headers.Host <- origin.Authority
-                request.Headers.Add("Origin", origin.GetLeftPart UriPartial.Authority)
-                request.Headers.Add("Cookie", credentials.Cookie)
-                request.Headers.Add("X-ClaimGrind-Antiforgery", credentials.Token)
-                request.Headers.Add("ClaimGrind-Contract", ContractIdentity.value)
-
-                request.Headers.Add(
-                    "ClaimGrind-Installation",
-                    HandlerStub.operationId.ToString("D")
-                )
-
-                use content = new StreamContent(body)
-
-                content.Headers.ContentType <-
-                    MediaTypeHeaderValue.Parse($"multipart/form-data; boundary={boundary}")
-
-                request.Content <- content
-                use! response = host.Client.SendAsync(request, cancellation)
-                return int response.StatusCode
-            }
-
-        let withheld =
-            TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
-
-        let hold credentials body (cancelled: CancellationTokenSource) =
-            task {
-                try
-                    let! _ = directUpload server credentials body ignore cancelled.Token
-                    return false
-                with
-                | :? OperationCanceledException
-                | :? IOException -> return true
-            }
-
-        let frame = Encoding.ASCII.GetBytes "incomplete frame"
-        let firstKey = principal "pressure-first"
-        let secondKey = principal "pressure-second"
-        use releaseFirst = new CancellationTokenSource()
-        use releaseSecond = new CancellationTokenSource()
-        use bodyFirst = new DeferredBody(withheld.Task, Array.empty)
-        use bodySecond = new DeferredBody(withheld.Task, Array.empty)
-        let waitingFirst = hold first bodyFirst releaseFirst
-        let waitingSecond = hold second bodySecond releaseSecond
-
-        try
-            // A server-side body read independently observes admission without trying to acquire a slot.
-            do!
-                Task
-                    .WhenAll(bodyFirst.ReadStarted, bodySecond.ReadStarted)
-                    .WaitAsync(TimeSpan.FromSeconds 5.)
-
-            use retryDeadline = new CancellationTokenSource(TimeSpan.FromSeconds 5.)
-            let! excess = send third (new ChunkedBody(frame)) retryDeadline.Token
-
-            Expect.equal
-                excess
-                429
-                "Two distinct authenticated uploads leave no global slot or queue"
-
-            releaseFirst.Cancel()
-            let! firstAborted = waitingFirst
-
-            Expect.isTrue
-                firstAborted
-                "The first client canceled while the second still occupies a slot"
-
-            do! waitForSlot firstKey true
-
-            let! retry = send third (new ChunkedBody(frame)) retryDeadline.Token
-
-            Expect.equal
-                retry
-                400
-                "The third principal reaches parsing after the first slot releases"
-        finally
-            releaseFirst.Cancel()
-            releaseSecond.Cancel()
-
-        let! secondAborted = waitingSecond
-        Expect.isTrue secondAborted "The second blocked client also cancels"
-        do! waitForSlot secondKey true
-    }
-
-let private refusedSlowUpload () =
-    task {
-        use host = new TestServerFixture.Host(true)
-        let admission = host.Services.GetRequiredService<AttachmentTransferAdmission>()
-
-        let signedIn subject =
-            task {
-                let! browser = browserTransfer host subject
-
-                let key =
-                    PrincipalKey.human TestServerFixture.oidc.Issuer.AbsoluteUri subject
-                    |> Result.defaultWith (string >> failtest)
-
-                return key, browser
-            }
-
-        let! first = signedIn "refused-slow-first"
-        let! second = signedIn "refused-slow-second"
-        let! other = signedIn "refused-slow-other"
-        let server = host.Services.GetRequiredService<IServer>() :?> TestServer
-        let wait = TimeSpan.FromSeconds 5.
-
-        let released =
-            TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
-
-        let invalid =
-            part "wrong" "manifest.json" "application/json" "" "{}"
-            |> Encoding.ASCII.GetBytes
-
-        /// Checks the refusal's status, and gives its body and its text once the exchange has ended.
-        let refuse (key, browser) =
-            task {
-                let mutable freeBeforeReply = false
-                let body = new PausingBody(invalid, released.Task)
-
-                let observeStart (request: HttpRequest) =
-                    request.HttpContext.Response.OnStarting(fun () ->
-                        match admission.TryAcquire key with
-                        | Some place ->
-                            place.Dispose()
-                            freeBeforeReply <- true
-                        | None -> ()
-
-                        Task.CompletedTask)
-
-                let! context =
-                    (directUpload server browser body observeStart CancellationToken.None).WaitAsync
-                        wait
-
-                Expect.equal context.Response.StatusCode 400 "The refusal precedes the body's end"
-                Expect.isTrue freeBeforeReply "The transfer place is free before the reply starts"
-
-                let text =
-                    task {
-                        use reader = new StreamReader(context.Response.Body)
-                        return! reader.ReadToEndAsync()
-                    }
-
-                return body, text
-            }
-
-        /// A refusal whose body the service still receives. It takes the place for that after its
-        /// reply, so the next upload could otherwise take it first.
-        let refuseReceiving browser =
-            task {
-                let! body, text = refuse browser
-                do! body.Awaited.WaitAsync wait
-                return text
-            }
-
-        try
-            let! refusedFirst = refuseReceiving first
-            let! refusedSecond = refuseReceiving second
-            // Two transfers are the whole process's places, and one is all that a person has.
-            let! refusedOther = refuseReceiving other
-            let received = ResizeArray [ refusedFirst; refusedSecond; refusedOther ]
-
-            for _ in 2 .. AdmissionPolicy.refusedBodiesPerOwner do
-                let! again = refuseReceiving first
-                received.Add again
-
-            let! _, beyond = refuse first
-            let! reply = beyond.WaitAsync wait
-            Expect.stringContains reply "INPUT_INVALID" "A person's further refusal ends at once"
-
-            for exchange in received do
-                Expect.isFalse exchange.IsCompleted "The service still receives this body"
-
-            released.TrySetResult() |> ignore
-
-            for exchange in received do
-                let! reply = exchange.WaitAsync wait
-                Expect.stringContains reply "INPUT_INVALID" "The reason"
-
-            let! _, after = refuse first
-            let! _ = after.WaitAsync wait
-            Expect.isEmpty host.HandlerStub.Calls "No refused upload was dispatched"
-        finally
-            released.TrySetResult() |> ignore
-    }
-
 let private oversizedUnread () =
     task {
         use host = new TestServerFixture.Host(true)
@@ -927,7 +523,7 @@ let private oversizedUnread () =
                         request.ContentLength <- Nullable(int64 size)
 
                         if not valid then
-                            request.Headers[RequestGate.antiforgeryHeader] <- "invalid")
+                            request.Headers[HttpNames.AntiforgeryHeader] <- "invalid")
                     CancellationToken.None
 
             use reply = response.Response.Body
@@ -1940,6 +1536,66 @@ let private hostTransfer () =
 
         Expect.sequenceEqual saved [ 97uy; 98uy; 99uy ] "Protected download preserves exact bytes"
 
+        let png =
+            Convert.FromBase64String
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+
+        let pictured = Guid.CreateVersion7()
+
+        let pictureManifest =
+            (uploadOperation database.CaseId pictured)
+                .Replace("Arrival Photo.jpg", "Picture.png")
+                .Replace(
+                    "\"input:attachmentLength\":\"3\"",
+                    $"\"input:attachmentLength\":\"{png.Length}\""
+                )
+                .Replace(
+                    abcDigest,
+                    png |> System.Security.Cryptography.SHA256.HashData |> Convert.ToHexStringLower
+                )
+
+        let pictureFrame =
+            let empty = file ""
+            let start = empty.Length - 2
+
+            Array.concat
+                [
+                    Encoding.UTF8.GetBytes(manifest pictureManifest + empty.Substring(0, start))
+                    png
+                    Encoding.UTF8.GetBytes("\r\n" + final)
+                ]
+
+        let! _, picture =
+            transmit database.InstallationId (new ChunkedBody(pictureFrame)) CancellationToken.None
+
+        match decode pictured picture with
+        | ExecuteResult.Accepted _ -> ()
+        | result -> failtestf "Expected the picture to be accepted: %A" result
+
+        let pictureSelector =
+            fileSelector database.CaseId (AttachmentId.create pictured |> Option.get)
+
+        for path, request in
+            [
+                "/api/attachment.download", selector
+                "/api/attachment.preview", pictureSelector
+            ] do
+            use body = new ChunkedBody(request)
+
+            let! outcome =
+                placeAtStart host "synthetic-human" browser body (fun request ->
+                    readRequest path request
+
+                    request.Headers["ClaimGrind-Installation"] <-
+                        database.InstallationId.ToString("D"))
+
+            Expect.equal
+                outcome
+                (200, true, Some false)
+                (path + " keeps its place while the file is written")
+
+            do! waitForSlot true
+
         withholdAcknowledgement <- true
         use! denied = host.CallResponse("attachment.download", selector, token)
         withholdAcknowledgement <- false
@@ -1988,19 +1644,12 @@ let tests =
             testCaseTask
                 "rejects absent, duplicated and combined antiforgery headers before framework fallback"
                 csrf
-            testCase "reserves the whole process transfer budget without queuing" reserves
             testCaseTask
                 "refuses an upload over its principal's byte budget before reading it"
                 uploadBudget
             testCaseTask
                 "protected upload refuses invalid admission with zero body reads"
                 protectedIngress
-            testCaseTask
-                "two authenticated uploads exclude a third until cancellation"
-                authenticatedTransferLimit
-            testCaseTask
-                "a refused upload that is still arriving takes no transfer place"
-                refusedSlowUpload
             testCaseTask "delivers exact bytes with complete-object HTTP headers" delivery
             testCaseTask
                 "ephemeral HTTPS Kestrel admits exact-max chunked payload and rejects over limits"

@@ -24,7 +24,7 @@ module internal CaseSetQueries =
         currentActor principal installation.View
         |> Result.bind (fun actor ->
             match Access.visibility principal installation with
-            | None -> Error(unauthorizedFor actor Capability.ReadCase)
+            | None -> Error(refusedEntry actor QueryTaskId.CaseList)
             | Some visibility ->
                 CaseListFilter.admit request.Filter
                 |> Result.mapError (function

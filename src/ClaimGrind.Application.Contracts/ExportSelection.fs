@@ -11,7 +11,7 @@ type ExportSelection =
     | PeopleHistory of PeopleHistoryRequest
 
 module ExportSelection =
-    let private exportQuery =
+    let exportQuery =
         function
         | ExportSelection.Cases _ -> DisclosureExportQuery.Cases
         | ExportSelection.CaseSummary _ -> DisclosureExportQuery.CaseSummary

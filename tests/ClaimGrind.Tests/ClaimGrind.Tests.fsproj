@@ -33,6 +33,8 @@
     <Compile Include="Contract/CommandLineModelTests.fs" />
     <Compile Include="Contract/DatabaseTimingTests.fs" />
     <Compile Include="Database/OwnerInputTests.fs" />
+    <Compile Include="Database/CommandFormTests.fs" />
+    <Compile Include="Database/SchemaTextTests.fs" />
     <Compile Include="Contract/VocabularyTests.fs" />
     <Compile Include="Contract/WireCodecTests.fs" />
     <Compile Include="Contract/FlatGroupCodecTests.fs" />
@@ -44,6 +46,7 @@
     <Compile Include="Contract/IdentifierInputCodecTests.fs" />
     <Compile Include="Contract/CaseSnapshotCodecTests.fs" />
     <Compile Include="Contract/WireResponseTests.fs" />
+    <Compile Include="Contract/ReplyStatusTests.fs" />
     <Compile Include="Contract/WireBoundaryProperties.fs" />
     <Compile Include="Application/ReadFixtures.fs" />
     <Compile Include="Support/FoldRecords.fs" />
@@ -174,6 +177,7 @@
     <Compile Include="Contract/CaseChildControlTests.fs" />
     <Compile Include="Contract/RequesterControlDocumentTests.fs" />
     <Compile Include="Contract/ExpiryDiagnosticTests.fs" />
+    <Compile Include="Contract/RefusalArgumentTests.fs" />
     <Compile Include="Contract/HumanOperationDocumentTests.fs" />
     <Compile Include="Contract/HumanOperationTransportTests.fs" />
     <Compile Include="Web/RepresentationIngressTests.fs" />
@@ -328,5 +332,6 @@
     <PackageReference Include="Microsoft.OpenApi" />
     <PackageReference Include="JsonSchema.Net" />
     <PackageReference Include="Markdig" />
+    <PackageReference Include="Npgsql" />
   </ItemGroup>
 </Project>

@@ -8,6 +8,7 @@
     <Compile Include="LegalNotice.fs" />
     <Compile Include="BuildIdentity.fsi" />
     <Compile Include="BuildIdentity.fs" />
+    <Compile Include="Api/HttpNames.fs" />
     <Compile Include="Api/Representation.fs" />
     <Compile Include="Api/SessionActivity.fs" />
     <Compile Include="Catalog/EndpointInputs.fs" />
@@ -70,6 +71,7 @@
     <Compile Include="Api/Endpoints.fs" />
     <Compile Include="Codecs/HostFailures.fs" />
     <Compile Include="Codecs/HostFailureCodecs.fs" />
+    <Compile Include="Codecs/ApplicationReplyHttp.fs" />
     <Compile Include="Export/ExportTransport.fs" />
     <Compile Include="Api/AttachmentTransport.fs" />
     <Compile Include="Api/OpenApi.fs" />

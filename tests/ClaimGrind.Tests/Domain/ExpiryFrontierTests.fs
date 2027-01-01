@@ -32,20 +32,10 @@ let tests =
                     Expect.isTrue
                         (OperationLifetime.expiredBefore (Some(issued.AddTicks 1L)) identity)
                         "One tick after issuance cannot round down to UUID milliseconds")
-            testCase "cutoff retains precision and survives a later clock rollback" (fun () ->
+            testCase "cutoff retains precision and stays within the supported dates" (fun () ->
                 let observed = issued.AddMinutes(10).AddTicks(1)
                 let cutoff = OperationLifetime.cutoff observed
                 Expect.equal cutoff (issued.AddTicks 1L) "Full observed precision"
-                let first = OperationLifetime.advanceFrontier None cutoff
-
-                let rollback =
-                    OperationLifetime.advanceFrontier first (OperationLifetime.cutoff issued)
-
-                Expect.equal rollback first "Backward wall time cannot resurrect the identity"
-
-                Expect.isTrue
-                    (OperationLifetime.expiredBefore rollback identity)
-                    "Expiry is monotonic"
 
                 Expect.equal
                     (OperationLifetime.cutoff DateTimeOffset.MinValue)

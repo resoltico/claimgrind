@@ -22,7 +22,7 @@ module internal CalendarDateCodecs =
                         Error
                             {
                                 Path = path
-                                Reason = "Expected a Gregorian date."
+                                Reason = ProblemReason.Rejected "Expected a Gregorian date."
                             }))
 
     let value =

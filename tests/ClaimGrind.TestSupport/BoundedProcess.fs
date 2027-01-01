@@ -16,6 +16,8 @@ type BoundedProcessResult =
 
 type ProcessFailureKind =
     | Deadline
+    /// What the process waited for can no longer come.
+    | Abandoned
     | Output
     | Delivery
 
@@ -129,12 +131,23 @@ module BoundedProcess =
         let readers = [| output :> Task; errors :> Task; writing :> Task |]
         readers, Task.WhenAll(Array.append readers [| exited |]), output, errors
 
-    let run (start: ProcessStartInfo) input maximum timeoutMilliseconds =
+    /// Runs a process that waits for something outside it. Cancelling `abandoned` says that this can no
+    /// longer come, and ends the process early.
+    let runUnlessAbandoned
+        (abandoned: CancellationToken)
+        (start: ProcessStartInfo)
+        input
+        maximum
+        timeoutMilliseconds
+        =
         if maximum < 1 || maximum >= Int32.MaxValue || timeoutMilliseconds < 1 then
             invalidArg (nameof maximum) "Test process bounds must be positive."
 
         use expiry = new CancellationTokenSource(timeoutMilliseconds)
-        use deadline = CancellationTokenSource.CreateLinkedTokenSource(expiry.Token)
+
+        use ended = CancellationTokenSource.CreateLinkedTokenSource(expiry.Token, abandoned)
+
+        use deadline = CancellationTokenSource.CreateLinkedTokenSource(ended.Token)
         use child = new Process(StartInfo = start)
         let stdout = Capture maximum
         let stderr = Capture maximum
@@ -149,7 +162,7 @@ module BoundedProcess =
 
             let active, completed, output, errors = execute child input stdout stderr deadline
             readers <- active
-            completed.WaitAsync(expiry.Token).GetAwaiter().GetResult()
+            completed.WaitAsync(ended.Token).GetAwaiter().GetResult()
 
             if not (stop child started readers) then
                 invalidOp "Test process cleanup was incomplete."
@@ -160,13 +173,20 @@ module BoundedProcess =
                 StandardError = errors.Result
             }
         with _ ->
-            let kind = failureKind maximum expiry.IsCancellationRequested stdout stderr
+            let kind =
+                match failureKind maximum expiry.IsCancellationRequested stdout stderr with
+                | Delivery when abandoned.IsCancellationRequested -> Abandoned
+                | kind -> kind
+
             deadline.Cancel()
 
             raise (
                 captureFailure kind stdout.Snapshot stderr.Snapshot (fun () ->
                     stop child started readers)
             )
+
+    let run start input maximum timeoutMilliseconds =
+        runUnlessAbandoned CancellationToken.None start input maximum timeoutMilliseconds
 
 [<NoEquality; NoComparison>]
 type ServiceLogSnapshot =

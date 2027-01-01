@@ -110,7 +110,7 @@ let private privateMemberNames () =
             "Byte errors never echo unknown member names"
 
         Expect.isFalse
-            (problem.Reason.Contains("synthetic-private-member"))
+            ((ProblemReason.text problem.Reason).Contains "synthetic-private-member")
             "Fixed reason contains no submitted text"
 
 let private roundTrip () =

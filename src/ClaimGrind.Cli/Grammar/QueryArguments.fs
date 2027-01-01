@@ -275,6 +275,9 @@ module internal QueryArguments =
                         )
                     )
                 | Some(input, value) -> problems.Add(UsageError.InvalidValue(flag input, value))
-                | None -> problems.Add(UsageError.InvalidValue("command", problem.Reason))
+                | None ->
+                    problems.Add(
+                        UsageError.InvalidValue("command", ProblemReason.text problem.Reason)
+                    )
 
                 None

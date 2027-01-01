@@ -32,7 +32,7 @@ module AffordanceCodecs =
                         |> Result.mapError (fun _ ->
                             {
                                 Path = path
-                                Reason = "Invalid reviewed binding."
+                                Reason = ProblemReason.Rejected "Invalid reviewed binding."
                             }))
                     OperationSubmission.rawBinding
                 |> map ActionControl.Operation (function
@@ -149,7 +149,9 @@ module AffordanceCodecs =
                     Error
                         {
                             Path = path
-                            Reason = "Undeclared input controls or mismatched reviewed binding."
+                            Reason =
+                                ProblemReason.Rejected
+                                    "Undeclared input controls or mismatched reviewed binding."
                         })
             id
         |> named "Affordance"

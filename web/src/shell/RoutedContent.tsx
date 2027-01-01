@@ -41,7 +41,8 @@ import { usePresentation } from "../presentation/context";
 import { NoticeView } from "../presentation/Message";
 import { productMetadata } from "../protocol/productMetadata";
 import { isCaseAct, type ActKind } from "../operation/metadata";
-import { usableSelectionId, type Route } from "../routing/routes";
+import { isCanonicalUuid } from "../protocol/uuid";
+import type { Route } from "../routing/routes";
 import type { PeoplePanel as PeoplePanelType } from "../features/people/PeoplePanel";
 import type { CaseDetail as CaseDetailType } from "../features/case/CaseDetail";
 import { ReminderQueue } from "../features/work/ReminderQueue";
@@ -129,7 +130,7 @@ const matchesSelection = (
   const fields: Readonly<Record<string, unknown>> = binding;
   const id = fields[identity.memberName];
   return (
-    usableSelectionId(id) &&
+    isCanonicalUuid(id) &&
     (chooser ? selection === undefined : selection?.kind === "selected" && selection.id === id)
   );
 };
@@ -798,7 +799,7 @@ export const RoutedContent = ({
         />
       );
     case "people":
-      if (route.actorId !== "" && !usableSelectionId(route.actorId)) {
+      if (route.actorId !== "" && !isCanonicalUuid(route.actorId)) {
         return <AccountSelectionRecovery />;
       }
       return (

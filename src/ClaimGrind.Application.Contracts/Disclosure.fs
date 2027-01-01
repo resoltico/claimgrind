@@ -72,6 +72,10 @@ module DisclosureExportQuery =
 
     let token = Vocabulary.token vocabulary
 
+    /// The export of a query's results, for the queries that have one.
+    let ofTask query =
+        Vocabulary.all vocabulary |> List.tryFind (task >> (=) query)
+
 type DisclosureExportSelection =
     {
         Filtered: bool

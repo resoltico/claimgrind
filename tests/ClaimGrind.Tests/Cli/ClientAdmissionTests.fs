@@ -92,7 +92,7 @@ let private authoritativeIdentityAdmission () =
                      if OperationSubmission.syntax submission |> Option.isNone then
                          Ok()
                      else
-                         Error "invalid principal")
+                         Error(ProblemReason.Rejected "invalid principal"))
                  |> Result.isOk)
                 (expected.GetBoolean())
                 ("Unchanged authoritative identity admission: " + text "id" sample)

@@ -189,7 +189,7 @@ module OperationRoot =
             OperationRootProblem.PublicMetadata
                 {
                     Field = problem.Path
-                    Message = problem.Reason
+                    Message = ProblemReason.text problem.Reason
                 })
 
     let restore
@@ -214,7 +214,7 @@ module OperationRoot =
                 OperationRootProblem.PublicMetadata
                     {
                         Field = problem.Path
-                        Message = problem.Reason
+                        Message = ProblemReason.text problem.Reason
                     })
             |> Result.bind (fun task ->
                 read OperationPublicCodecs.structure structureBytes

@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Case.ReviseDecision
+module internal ClaimGrind.Domain.Tasks.Case.ReviseDecision
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.ResultFlow

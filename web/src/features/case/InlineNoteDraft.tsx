@@ -26,23 +26,21 @@ import { useEndpointCache } from "../../hooks/EndpointProvider";
 import { parseRoute } from "../../routing/routes";
 import { Dialog } from "../../ui/Dialog";
 import { usePresentation } from "../../presentation/context";
-type Owner = OwnerScope & { credential: string };
 export type NoteIntent = Readonly<{
-  owner: Owner;
+  owner: OwnerScope;
   caseId: string;
   generation: number;
   id: string;
   text: string;
 }>;
 type Draft = {
-  owner: Owner;
+  owner: OwnerScope;
   caseId: string;
   text: string;
   generation: number;
   intent: string | null;
   operationId: string | null;
 };
-const same = (a: Owner, b: Owner) => sameOwnerScope(a, b) && a.credential === b.credential;
 type State = {
   draft: Draft | null;
   observe: (id: string) => void;
@@ -54,28 +52,29 @@ type State = {
   reconciled: (operationId: string, caseId: string) => void;
 };
 const Context = createContext<State | null>(null);
-const belongs = (draft: Draft | null, owner: Owner | null): draft is Draft =>
-  draft !== null && owner !== null && same(draft.owner, owner);
+const belongs = (draft: Draft | null, owner: OwnerScope | null): draft is Draft =>
+  draft !== null && owner !== null && sameOwnerScope(draft.owner, owner);
 const matchingIntent = (draft: Draft, intent: NoteIntent) =>
-  same(draft.owner, intent.owner) &&
+  sameOwnerScope(draft.owner, intent.owner) &&
   draft.caseId === intent.caseId &&
   draft.generation === intent.generation &&
   draft.intent === intent.id;
 const sameCase = (a: Draft | null, b: Draft | null) =>
-  a !== null && b !== null && same(a.owner, b.owner) && a.caseId === b.caseId;
-const authenticatedOwner = (owner: Owner, session: ReturnType<typeof useSessionContext>["state"]) =>
-  session.kind === "authenticated" &&
-  owner.credential === session.token &&
-  owner.sessionEpoch === session.epoch;
+  a !== null && b !== null && sameOwnerScope(a.owner, b.owner) && a.caseId === b.caseId;
+const authenticatedOwner = (
+  owner: OwnerScope,
+  session: ReturnType<typeof useSessionContext>["state"],
+) => session.kind === "authenticated" && owner.sessionEpoch === session.epoch;
 const noteKey = (caseId: string) => `inline-note:${caseId}`;
-const useOwnedNoteDraft = (owner: Owner | null): { state: State; retained: Draft | null } => {
+const useOwnedNoteDraft = (owner: OwnerScope | null): { state: State; retained: Draft | null } => {
   const { state: session } = useSessionContext();
   const sessionDraft = useContext(SessionDraftContext);
   const [stored, setStored] = useState<Draft | null>(null);
   const generation = useRef(0);
   const valid =
     stored === null ||
-    (authenticatedOwner(stored.owner, session) && (owner === null || same(stored.owner, owner)));
+    (authenticatedOwner(stored.owner, session) &&
+      (owner === null || sameOwnerScope(stored.owner, owner)));
   const draft = valid ? stored : null;
   if (!valid) {
     setStored(null);
@@ -316,7 +315,7 @@ export const InlineNoteDraftProvider = ({
   owner,
   children,
 }: {
-  owner: Owner | null;
+  owner: OwnerScope | null;
   children: ReactNode;
 }) => {
   const { state, retained } = useOwnedNoteDraft(owner);

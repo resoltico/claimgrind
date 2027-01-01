@@ -11,7 +11,7 @@ module ValueScalars =
         Error
             {
                 Path = path
-                Reason = "Invalid retained scalar."
+                Reason = ProblemReason.Rejected "Invalid retained scalar."
             }
 
     let identifier create value =
@@ -37,7 +37,7 @@ module ValueScalars =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "Invalid retained scalar."
+                        Reason = ProblemReason.Rejected "Invalid retained scalar."
                     }))
             format
 

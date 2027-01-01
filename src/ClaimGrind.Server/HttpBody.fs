@@ -114,8 +114,7 @@ module HttpBody =
 
     /// Ends a refused HTTP/2 request only after its body or a short wait, once the reply is written.
     /// Kestrel resets a stream whose body is unread, and WebKit can then lose the reply although it has
-    /// arrived whole (https://bugs.webkit.org/show_bug.cgi?id=177978). Remove this once WebKit, without
-    /// it, shows the reply of 40 refused 3 MB uploads in a row; Playwright 1.66.1's lost 33 of 40.
+    /// arrived whole. When this can be removed: https://github.com/resoltico/claimgrind/issues/24
     ///
     /// The wait alone bounds an admitted body, because a bound in bytes would bring the reset back on a
     /// fast connection; the route's own limit ends a longer one. Kestrel itself receives what is left of

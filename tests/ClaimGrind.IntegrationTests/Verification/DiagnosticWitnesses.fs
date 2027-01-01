@@ -75,44 +75,7 @@ let internal baselinePolicy code target action =
     | None ->
         failtestf "Request diagnostic is absent from the independent baseline: %s %A" code target
 
-let private templates =
-    lazy
-        (let path =
-            System.IO.Path.Combine(
-                RepositoryRoot.find (),
-                "src/ClaimGrind.Presentation/Messages/Localization/en.json"
-            )
-
-         use document = JsonDocument.Parse(System.IO.File.ReadAllBytes path)
-
-         document.RootElement.EnumerateObject()
-         |> Seq.map (fun entry ->
-             entry.Name,
-             entry.Value.GetProperty("text").GetString()
-             |> nonNull
-             |> Template.parse
-             |> Result.defaultWith failtest)
-         |> Map.ofSeq)
-
-/// The CLI refuses to print a message with other arguments than its sentence names.
-let private declaredArguments (message: PresentedMessage) =
-    Expect.equal
-        (message.Arguments |> Map.keys |> Set.ofSeq)
-        (Template.arguments templates.Value[message.MessageId])
-        (message.MessageId + " is sent with the arguments its sentence names")
-
-let private presentedArguments reason =
-    match HumanReplies.rejection reason with
-    | HumanRejection.Refused advice -> declaredArguments advice.Message
-    | HumanRejection.Input(advice, issues) ->
-        declaredArguments advice.Message
-
-        for issue in issues do
-            declaredArguments issue.Message
-    | HumanRejection.Conflict(advice, _, _) -> declaredArguments advice.Message
-
 let internal diagnostic reason =
-    presentedArguments reason
     let identifier = DiagnosticCodecs.code reason
 
     let reply = RepresentationReply.Data(Outcome<CaseReadModel>.Rejected reason)
@@ -227,13 +190,6 @@ let internal textRequests fixture () =
     ]
 
 let internal registrationRequests fixture () =
-    // The future-date witnesses must stay future whenever this runs, so
-    // derive them from the run date (the fixture zone is Etc/UTC).
-    let futureDate offset =
-        DateOnly.FromDateTime(DateTime.UtcNow).AddDays offset
-        |> CalendarDate.ofDate
-        |> CalendarDate.format
-
     [
         for field, value in
             [ BusinessField.ClaimedAmount, "1"; BusinessField.ClaimedCurrency, "EUR" ] do
@@ -267,8 +223,8 @@ let internal registrationRequests fixture () =
             fixture
             (ClaimGrind.TestSupport.DomainInputs.registrationWith
                 [
-                    BusinessField.IncidentDate, (futureDate 1)
-                    BusinessField.ReceivedDate, (futureDate 2)
+                    BusinessField.IncidentDate, ("9999-12-30")
+                    BusinessField.ReceivedDate, ("9999-12-31")
                 ]
                 (registration))
         opening

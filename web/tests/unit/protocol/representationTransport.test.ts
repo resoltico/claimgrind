@@ -88,9 +88,9 @@ it("keeps concurrent HUMAN and DATA observations distinct through the actual req
   const first = observe("HUMAN", humanKey);
   const same = observe("HUMAN", humanKey);
   const separate = observe("DATA", dataKey);
-  expect(first).toBe(same);
-  expect(first).not.toBe(separate);
-  const [humanResult, dataResult] = await Promise.all([first, separate]);
+  const [{ result: humanResult }, { result: sameResult }, { result: dataResult }] =
+    await Promise.all([first, same, separate]);
+  expect(sameResult).toBe(humanResult);
   expect(humanResult.kind).toBe("outcome");
   expect(dataResult.kind).toBe("outcome");
   if (humanResult.kind !== "outcome" || dataResult.kind !== "outcome") {

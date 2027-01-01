@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { chromium } from "@playwright/test";
+import { missingBrowser } from "./missing-browser.mjs";
 import { isActiveOwnerContext } from "./published-session-context.mjs";
 
 const [root, origin, owned, phase, name] = process.argv.slice(2);
@@ -64,6 +65,9 @@ const failureIoKind = (error) =>
 const failureKind = (error, network) => {
   if (failedCheck !== "UNEXPECTED") {
     return "CHECK";
+  }
+  if (missingBrowser(error)) {
+    return "BROWSER_MISSING";
   }
   if (error?.name === "TimeoutError") {
     return "TIMEOUT";

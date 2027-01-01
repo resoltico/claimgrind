@@ -158,7 +158,14 @@ let qualify (fixture: PublishedFixture.Fixture) source (readHead: unit -> int64)
 
     let terminal =
         CliDriverCompletion.run 90000 Console.Error progress 0 (fun () ->
-            let result = ClaimGrind.TestSupport.BoundedProcess.run start None 1048576 90000
+            let result =
+                CliSignInProgress.watched progress (fun lost ->
+                    ClaimGrind.TestSupport.BoundedProcess.runUnlessAbandoned
+                        lost
+                        start
+                        None
+                        1048576
+                        90000)
 
             {
                 ProcessRunner.Result.ExitCode = result.ExitCode

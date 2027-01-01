@@ -1,7 +1,7 @@
 import { ReadableStream } from "node:stream/web";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { withinResponseDeadline } from "../../src/api/responseDeadline";
-import { service, type ApiResult } from "../../src/api/service";
+import { requestEndpoint, type ApiResult } from "../../src/api/service";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -97,7 +97,7 @@ it("cancels unread protocol-refused bodies without awaiting a hostile cancellati
       headers: { "Content-Type": "text/plain" },
     }),
   );
-  expect((await service.context("csrf")).kind).toBe("deliveryFailure");
+  expect((await requestEndpoint("context", "csrf", {})).kind).toBe("deliveryFailure");
   expect(refused).toHaveBeenCalledOnce();
   expect(vi.getTimerCount()).toBe(0);
 });

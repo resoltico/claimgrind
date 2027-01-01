@@ -6,6 +6,7 @@ open System
 open System.IO
 open System.Reflection
 open System.Diagnostics
+open System.Runtime.CompilerServices
 open System.Runtime.InteropServices
 open System.Text
 open System.Text.Json
@@ -50,7 +51,16 @@ let private model =
                     [|
                         typeof<ClockCall>.Assembly
                         typeof<Guid>.Assembly
+                        typeof<System.Security.Cryptography.RandomNumberGenerator>.Assembly
                         typeof<System.Net.Http.HttpClient>.Assembly
+                        typeof<System.Net.Sockets.Socket>.Assembly
+                        typeof<System.Net.Dns>.Assembly
+                        Assembly.Load "System.Net.Requests"
+                        Assembly.Load "System.Net.WebClient"
+                        typeof<Console>.Assembly
+                        typeof<Npgsql.NpgsqlConnection>.Assembly
+                        typeof<Process>.Assembly
+                        typeof<list<int>>.Assembly
                         typeof<System.Text.Json.JsonSerializer>.Assembly
                     |]
             )
@@ -63,24 +73,147 @@ let private check rule (assembly: Assembly) =
         (assembly.GetName().Name |> nonNull)
         (ApiRules.subjects assembly)
 
-let private rejects rule (fixture: System.Type) =
+/// Selects from the same subjects as a product's, so a control disappears with what it stands for.
+let private rejectsMatching rule name pattern =
     let subjects =
-        ApiRules.subjects fixture.Assembly
-        |> fun selected -> selected.And().HaveFullName(fixture.FullName |> nonNull)
+        (ApiRules.subjects typeof<ClockCall>.Assembly).And().HaveFullNameMatching pattern
 
     Expect.isFalse
         (subjects.GetObjects model.Value |> Seq.isEmpty)
-        "The compiled negative fixture must be present"
+        $"The subjects include the compiled control {name}"
 
     Expect.isFalse
         ((ApiRules.rule model.Value rule subjects).HasNoViolations model.Value)
-        "The rule detects a compiled violation, rather than only throwing"
+        $"The rule detects {name}, rather than only throwing"
 
     Expect.throwsT<InvalidOperationException>
-        (fun () -> ApiRules.check model.Value rule fixture.Name subjects)
-        "The compiled prohibited dependency must be detected"
+        (fun () -> ApiRules.check model.Value rule name subjects)
+        $"The prohibited dependency of {name} must be reported"
+
+let private rejects rule (fixture: System.Type) =
+    let name = fixture.FullName |> nonNull
+    rejectsMatching rule name ("^" + RegularExpressions.Regex.Escape name + "$")
+
+/// F# compiles a closure or task body to a type named after its member.
+let private rejectsDeferred rule members =
+    for name in members do
+        rejectsMatching rule name (@"\+" + name + "@")
+
+let private explicitInputs = ArchitectureRule.NotReach ApiRules.surroundings
+
+/// Planted calls for each part of the surroundings, by its name.
+let private surroundingsControls =
+    [
+        "clock", typeof<ClockCall>
+        "environment", typeof<EnvironmentCall>
+        "filesystem", typeof<FilesystemCall>
+        "randomness", typeof<RandomnessCall>
+        "HTTP", typeof<HttpCall>
+        "sockets", typeof<SocketCall>
+        "name resolution", typeof<NameResolutionCall>
+        "time zones", typeof<TimeZoneCall>
+        "current culture", typeof<CurrentCultureCall>
+        "embedded resources", typeof<EmbeddedResourceCall>
+        "time-ordered identifiers", typeof<TimeOrderedIdentifierCall>
+        "local time", typeof<LocalTimeCall>
+        "temporary paths", typeof<TemporaryPathCall>
+        "key generation", typeof<KeyGenerationCall>
+        "console", typeof<ConsoleCall>
+        "console", typeof<FormattedPrintCall>
+        "processes", typeof<ProcessCall>
+        "delays", typeof<DelayCall>
+        "sleeping", typeof<SleepCall>
+        "periodic timers", typeof<PeriodicTimerCall>
+        "application context", typeof<ApplicationContextCall>
+        "application domain", typeof<ApplicationDomainCall>
+        "operating system", typeof<OperatingSystemCall>
+        "activation", typeof<ActivationCall>
+        "assembly loading", typeof<AssemblyLoadingCall>
+    ]
+
+let private surroundingsRejected () =
+    Expect.equal
+        (ApiRules.surroundings |> List.map _.Name)
+        (surroundingsControls |> List.map fst |> List.distinct)
+        "Every part of the surroundings has a control"
+
+    for name, fixture in surroundingsControls do
+        let part = ApiRules.surroundings |> List.find (fun part -> part.Name = name)
+        rejects (ArchitectureRule.NotReach [ part ]) fixture
+
+    ApiRules.check
+        model.Value
+        explicitInputs
+        "importing a key"
+        ((ApiRules.subjects typeof<KeyImport>.Assembly)
+            .And()
+            .HaveFullName(typeof<KeyImport>.FullName |> nonNull))
+
+    let absent =
+        Target.DeclaredBy(RegularExpressions.Regex @"^System\.Net\.Mail\.SmtpClient$")
+
+    Expect.equal
+        (ApiRules.unmatched
+            model.Value
+            [
+                {
+                    ApiRules.Name = "a loaded type beside one of an assembly that is not loaded"
+                    Targets =
+                        [
+                            Target.DeclaredBy(RegularExpressions.Regex @"^System\.IO\.File$")
+                            absent
+                        ]
+                }
+            ])
+        [ string absent ]
+        "A target that matches nothing is found even beside one that matches"
+
+/// The types of one Application namespace and its children, for a pattern on full names.
+let private applicationArea name =
+    let area = "ClaimGrind.Application." + name
+
+    // F# startup types retain the source filename, rather than its declaring namespace.
+    let files =
+        Directory.EnumerateFiles(
+            Path.Combine(root, "src", "ClaimGrind.Application"),
+            "*.fs",
+            SearchOption.AllDirectories
+        )
+        |> Seq.filter (fun path ->
+            RegularExpressions.Regex.IsMatch(
+                File.ReadAllText path,
+                @"\Anamespace " + RegularExpressions.Regex.Escape area + @"(\.|\s)"
+            ))
+        |> Seq.map (Path.GetFileNameWithoutExtension >> RegularExpressions.Regex.Escape)
+        |> String.concat "|"
+
+    Expect.isNotEmpty files $"The source files of {area} must be discovered"
+
+    "^"
+    + RegularExpressions.Regex.Escape area
+    + @"(?:\.|$)|^<StartupCode\$ClaimGrind-Application>\.\$(?:"
+    + files
+    + @")(?:\+|$)"
+
+/// Applies a rule to one Application namespace, deferred bodies included.
+let private checkArea rule name =
+    let selected =
+        (ApiRules.subjects (Assembly.Load "ClaimGrind.Application"))
+            .And()
+            .HaveFullNameMatching(applicationArea name)
+
+    Expect.exists
+        (selected.GetObjects model.Value)
+        (fun subject -> subject.FullName.StartsWith("<StartupCode$", StringComparison.Ordinal))
+        $"The subjects of {name} include its deferred bodies"
+
+    ApiRules.check model.Value rule name selected
 
 let private ambientEffects () =
+    Expect.isEmpty
+        (ApiRules.unmatched model.Value ApiRules.surroundings)
+        "Every forbidden target matches a loaded member by itself"
+
     for name in
         [
             "ClaimGrind.Json"
@@ -89,40 +222,47 @@ let private ambientEffects () =
             "ClaimGrind.Application.Contracts"
             "ClaimGrind.RecordFormat"
             "ClaimGrind.ValueFormat"
+            "ClaimGrind.Presentation"
+            "ClaimGrind.CommandLine"
             "ClaimGrind.Application"
         ] do
         let assembly = Assembly.Load name
 
         if name = "ClaimGrind.Application" then
-            // F# startup types retain the source filename, rather than its declaring namespace.
-            let directory = Path.Combine(root, "src", "ClaimGrind.Application")
+            let selected =
+                (ApiRules.subjects assembly)
+                    .And()
+                    .DoNotHaveFullNameMatching(applicationArea "Storage")
 
-            let storageFiles =
-                Directory.EnumerateFiles(directory, "*.fs", SearchOption.AllDirectories)
-                |> Seq.filter (fun path ->
-                    (File.ReadAllText path)
-                        .StartsWith(
-                            "namespace ClaimGrind.Application.Storage",
-                            StringComparison.Ordinal
-                        ))
-                |> Seq.map (
-                    Path.GetFileNameWithoutExtension >> System.Text.RegularExpressions.Regex.Escape
-                )
-                |> String.concat "|"
-
-            Expect.isNotEmpty storageFiles "Storage ownership must be discovered"
-
-            let excluded =
-                @"^ClaimGrind\.Application\.Storage(?:\.|$)|^<StartupCode\$ClaimGrind-Application>\.\$(?:"
-                + storageFiles
-                + @")(?:\+|$)"
-
-            let selected = (ApiRules.subjects assembly).And().DoNotHaveFullNameMatching excluded
-            ApiRules.check model.Value ArchitectureRule.Pure name selected
+            ApiRules.check model.Value explicitInputs name selected
         else
-            check ArchitectureRule.Pure assembly
+            check explicitInputs assembly
 
-    rejects ArchitectureRule.Pure typeof<ClockCall>
+    rejectsDeferred explicitInputs [ "ClockInClosure"; "ClockInTask" ]
+
+/// Storage talks to PostgreSQL and takes time and randomness for its records, but nothing else.
+let private storageEffects () =
+    let forbidden =
+        [ "environment"; "filesystem"; "HTTP"; "sockets"; "name resolution"; "console" ]
+
+    let parts =
+        ApiRules.surroundings
+        |> List.filter (fun part -> List.contains part.Name forbidden)
+
+    Expect.equal parts.Length forbidden.Length "Every named part of the surroundings is found"
+    checkArea (ArchitectureRule.NotReach parts) "Storage"
+
+/// Decisions and the read model take rows from Storage and Reads.
+let private databaseAccess () =
+    for area in [ "Execution"; "ReadModel" ] do
+        checkArea ArchitectureRule.DatabaseAccess area
+
+    rejects ArchitectureRule.DatabaseAccess typeof<DatabaseDriverCall>
+    rejects ArchitectureRule.DatabaseAccess typeof<DatabaseSessionCall>
+
+    rejectsDeferred
+        ArchitectureRule.DatabaseAccess
+        [ "DriverInClosure"; "DriverInTask"; "SessionInClosure"; "SessionInTask" ]
 
 let private importedReference projects =
     let directory = Directory.CreateTempSubdirectory("claimgrind-project-edge-")
@@ -135,26 +275,48 @@ let private importedReference projects =
 
         File.WriteAllText(
             properties,
-            $"""<Project><ItemGroup Condition="'$(Configuration)' == 'Release'"><ProjectReference Include="{escaped}" /></ItemGroup></Project>"""
+            $"""<Project><ItemGroup Condition="'$(Configuration)' == 'Release'"><ProjectReference Include="{escaped}" /><PackageReference Include="Npgsql" /><FrameworkReference Include="Microsoft.AspNetCore.App" /><Reference Include="Unlisted" /></ItemGroup></Project>"""
         )
 
         let path = Path.Combine(directory.FullName, "client.fsproj")
         File.WriteAllText(path, "<Project><Import Project=\"edge.props\" /></Project>")
 
-        Expect.isEmpty
-            (ProjectReferences.read ("Debug", None) path)
-            "This imported edge is absent in Debug"
+        let debug = ProjectReferences.read ("Debug", None) path
+        Expect.isEmpty debug.Projects "This imported edge is absent in Debug"
+
+        Expect.isTrue
+            (ProjectReferences.componentsPermitted "ClaimGrind.Wire" debug)
+            "The imported components are absent in Debug"
 
         let references = ProjectReferences.read ("Release", None) path
 
         Expect.equal
-            references
+            references.Projects
             (Set.singleton library)
             "The Release-only imported project edge is evaluated"
 
         Expect.isFalse
-            (ProjectReferences.permitted projects "ClaimGrind.Wire" references)
+            (ProjectReferences.permitted projects "ClaimGrind.Wire" references.Projects)
             "Wire cannot declare the Application edge"
+
+        for kind, only in
+            [
+                "package",
+                { debug with
+                    Packages = references.Packages
+                }
+                "framework",
+                { debug with
+                    Frameworks = references.Frameworks
+                }
+                "assembly",
+                { debug with
+                    Assemblies = references.Assemblies
+                }
+            ] do
+            Expect.isFalse
+                (ProjectReferences.componentsPermitted "ClaimGrind.Wire" only)
+                $"Wire cannot declare the Release-only imported {kind}"
 
         let lookalike = Path.Combine(directory.FullName, "ClaimGrind.Domain.fsproj")
 
@@ -163,10 +325,6 @@ let private importedReference projects =
             "A different project with an allowed filename is refused"
     finally
         directory.Delete true
-
-let private jsonDependencies () =
-    let path = Path.Combine(root, "src", "ClaimGrind.Json", "ClaimGrind.Json.fsproj")
-    Expect.isEmpty (ProjectReferences.read ("Debug", None) path) "JSON has no product dependencies"
 
 let private projectEdges () =
     let projects =
@@ -181,6 +339,11 @@ let private projectEdges () =
         (ProjectReferences.allowed |> Map.keys |> Set.ofSeq)
         "Every product project has an edge policy"
 
+    Expect.equal
+        (projects |> Map.keys |> Set.ofSeq)
+        (ProjectReferences.allowedComponents |> Map.keys |> Set.ofSeq)
+        "Every product project has a package and framework policy"
+
     let configurations =
         ProjectReferences.shippingConfigurations projects["ClaimGrind.Cli"]
 
@@ -191,12 +354,15 @@ let private projectEdges () =
 
     for configuration in configurations do
         for KeyValue(name, path) in projects do
+            let references = ProjectReferences.read configuration path
+
             Expect.isTrue
-                (ProjectReferences.permitted
-                    projects
-                    name
-                    (ProjectReferences.read configuration path))
+                (ProjectReferences.permitted projects name references.Projects)
                 $"{name} evaluated project references for {configuration}"
+
+            Expect.isTrue
+                (ProjectReferences.componentsPermitted name references)
+                $"{name} evaluated packages and frameworks for {configuration}: {references}"
 
     Expect.isTrue
         (ProjectReferences.permitted
@@ -234,23 +400,69 @@ let private serializer () =
         check ArchitectureRule.Serializer (Assembly.Load name)
 
     rejects ArchitectureRule.Serializer typeof<JsonSerializerCall>
+    rejectsDeferred ArchitectureRule.Serializer [ "SerializerInClosure"; "SerializerInTask" ]
 
-let private taskModules () =
-    for assembly in products.Value do
-        let selected =
-            (ApiRules.subjects assembly)
-                .And()
-                .DoNotHaveFullNameMatching(
-                    @"^ClaimGrind\.Domain\.Tasks(?:\.|$)|^<StartupCode\$ClaimGrind-Domain>\.\$"
-                )
+/// The compiler keeps clients on the registry as long as each task's own module is internal.
+let private exposedTasks () =
+    let exposed =
+        (Assembly.Load "ClaimGrind.Domain").GetExportedTypes()
+        |> Seq.filter (fun candidate ->
+            not candidate.IsNested
+            && (candidate.Namespace |> Option.ofObj |> Option.defaultValue "")
+                .StartsWith("ClaimGrind.Domain.Tasks", StringComparison.Ordinal))
+        |> Seq.map _.FullName
+        |> Seq.sort
+        |> Seq.toList
 
-        ApiRules.check
-            model.Value
-            ArchitectureRule.TaskModules
-            (assembly.GetName().Name |> nonNull)
-            selected
+    Expect.equal
+        exposed
+        [
+            "ClaimGrind.Domain.Tasks.Registry"
+            "ClaimGrind.Domain.Tasks.Task"
+            "ClaimGrind.Domain.Tasks.TaskModule"
+        ]
+        "Clients see the task registry and no task's implementation"
 
-    rejects ArchitectureRule.TaskModules typeof<TaskModuleFromClient>
+/// Every assembly that may see a product's internals: test projects, their shared support, and the
+/// relay fuzzer, which drives the server's own relay code and ships with nothing.
+let private friends =
+    [
+        "ClaimGrind.Application",
+        [
+            "ClaimGrind.IntegrationTests"
+            "ClaimGrind.ServerTests"
+            "ClaimGrind.TestSupport"
+            "ClaimGrind.Tests"
+        ]
+        "ClaimGrind.Domain", [ "ClaimGrind.Tests" ]
+        "ClaimGrind.HostSecurity", [ "ClaimGrind.Tests" ]
+        "claimgrind", [ "ClaimGrind.Tests" ]
+        "claimgrind-server",
+        [
+            "ClaimGrind.IntegrationTests"
+            "ClaimGrind.RelayFuzz"
+            "ClaimGrind.ServerTests"
+            "ClaimGrind.TestSupport"
+            "ClaimGrind.Tests"
+        ]
+    ]
+    |> Map.ofList
+
+let private friendship () =
+    let declared =
+        products.Value
+        |> Seq.choose (fun product ->
+            match
+                product.GetCustomAttributes<InternalsVisibleToAttribute>()
+                |> Seq.map _.AssemblyName
+                |> Seq.sort
+                |> Seq.toList
+            with
+            | [] -> None
+            | names -> Some(product.GetName().Name |> nonNull, names))
+        |> Map.ofSeq
+
+    Expect.equal declared friends "Each product opens its internals to exactly these assemblies"
 
 [<Tests>]
 let tests =
@@ -260,11 +472,22 @@ let tests =
             testCase
                 "pure projects reject ambient effects including timezone and resources"
                 ambientEffects
-            testCase "clients use the task registry rather than implementations" taskModules
-            testCase "JSON has no project dependencies" jsonDependencies
-            testCase "evaluated product edges" projectEdges
+            testCase "storage reaches no files, network, environment or console" storageEffects
+            testCase
+                "each forbidden part of the surroundings rejects its control"
+                surroundingsRejected
+            testCase "execution and the read model run no SQL" databaseAccess
+            testCase "clients see the task registry rather than implementations" exposedTasks
+            testCase "product internals are open to declared friends only" friendship
+            testCase "evaluated product edges, packages and frameworks" projectEdges
             testCase "Json, Wire and RecordFormat avoid JsonSerializer" serializer
-            testCase "closed wire vocabularies use the typed codec adapter" (fun () ->
-                check ArchitectureRule.ClosedVocabularyCodecs (Assembly.Load "ClaimGrind.Wire")
-                rejects ArchitectureRule.ClosedVocabularyCodecs typeof<DirectEnumeration>)
+            testCase "closed wire and record vocabularies use the typed codec adapter" (fun () ->
+                for name in [ "ClaimGrind.Wire"; "ClaimGrind.RecordFormat" ] do
+                    check ArchitectureRule.ClosedVocabularyCodecs (Assembly.Load name)
+
+                rejects ArchitectureRule.ClosedVocabularyCodecs typeof<DirectEnumeration>
+
+                rejectsDeferred
+                    ArchitectureRule.ClosedVocabularyCodecs
+                    [ "EnumerationInClosure"; "EnumerationInTask" ])
         ]

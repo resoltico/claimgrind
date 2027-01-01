@@ -110,7 +110,8 @@ module Frames =
 
         Limits.MaximumResponseBytes + (WireWriter.bytes example).Length - 4
 
-    let private error path reason = Error { Path = path; Reason = reason }
+    let private error path explanation =
+        Error(Problem.rejected path explanation)
 
     let private field name (codec: Codec<'value>) document =
         match JsonValue.tryMember name document with
@@ -338,79 +339,88 @@ module Frames =
                 InstallationId = invocation.InstallationId
             })
 
-    let private admitDocument document =
+    [<RequireQualifiedAccess>]
+    type private FrameProblem =
+        | UnknownEndpoint
+        | Malformed of Problem
+
+    let private frameTarget document =
+        let malformed path explanation =
+            Error(FrameProblem.Malformed(Problem.rejected path explanation))
+
         if
             not (
                 members [ "endpoint"; "input" ] document
                 || members [ "endpoint"; "input"; "installationId" ] document
             )
         then
-            error "$" "expected a frame"
+            malformed "$" "expected a frame"
         else
             match
                 field "endpoint" (Codec.boundedText 1 80) document,
                 JsonValue.tryMember "input" document
             with
+            | Error problem, _ -> Error(FrameProblem.Malformed problem)
+            | _, None -> malformed "$.input" "missing input"
             | Ok name, Some input ->
                 match Api.tryFind name with
-                | None -> error "$.endpoint" "unknown endpoint"
-                | Some endpoint ->
-                    let missingIdentity =
-                        endpoint.Id =
-                            EndpointId.Actor(ActorEndpoint.Operation OperationEndpoint.Execute)
-                        && JsonValue.tryMember "operationId" input |> Option.isNone
+                | Some endpoint -> Ok(endpoint, input)
+                | None -> Error FrameProblem.UnknownEndpoint
 
-                    let input =
-                        match input with
-                        | JsonValue.Object fields when missingIdentity ->
-                            JsonValue.Object(
-                                fields @ [ "operationId", Codec.uuid.Write(Guid.CreateVersion7()) ]
-                            )
-                        | _ -> input
+    let private admitInput document (endpoint: Route, input) =
+        let missingIdentity =
+            endpoint.Id = EndpointId.Actor(ActorEndpoint.Operation OperationEndpoint.Execute)
+            && JsonValue.tryMember "operationId" input |> Option.isNone
 
-                    endpoint.ReadInput input
-                    |> Result.bind (fun typed ->
-                        let validIdentity =
-                            if endpoint.Effect = EndpointEffect.LedgerExecution then
-                                typed.Accept
-                                    { new IEndpointInputVisitor<bool> with
-                                        member _.Visit<'request, 'reply>
-                                            (binding: Endpoint<'request, 'reply>, value: 'request)
-                                            =
-                                            binding.Correlation
-                                            |> Option.map (fun echo -> echo.Request value)
-                                            |> Option.bind OperationId.create
-                                            |> Option.isSome
-                                    }
-                            else
-                                true
+        let input =
+            match input with
+            | JsonValue.Object fields when missingIdentity ->
+                JsonValue.Object(
+                    fields @ [ "operationId", Codec.uuid.Write(Guid.CreateVersion7()) ]
+                )
+            | _ -> input
 
-                        let prepared = WireWriter.bytes input
+        endpoint.ReadInput input
+        |> Result.bind (fun typed ->
+            let validIdentity =
+                if endpoint.Effect = EndpointEffect.LedgerExecution then
+                    typed.Accept
+                        { new IEndpointInputVisitor<bool> with
+                            member _.Visit<'request, 'reply>
+                                (binding: Endpoint<'request, 'reply>, value: 'request)
+                                =
+                                binding.Correlation
+                                |> Option.map (fun echo -> echo.Request value)
+                                |> Option.bind OperationId.create
+                                |> Option.isSome
+                        }
+                else
+                    true
 
-                        if not validIdentity then
-                            error "$.input.operationId" "Use a UUIDv7 operation ID."
-                        elif prepared.Length > Limits.MaximumRequestBytes then
-                            error "$.input" "request exceeds its byte limit"
-                        else
-                            Ok
-                                {
-                                    AttemptId = Guid.NewGuid()
-                                    Representation = Representation.Data
-                                    Provisional = missingIdentity
-                                    MintedIdentity = missingIdentity
-                                    ReportIdentity = missingIdentity
-                                    InstallationId = None
-                                    Typed = typed
-                                    Target = endpoint
-                                    Input = input
-                                    Bytes = prepared
-                                    Upload = None
-                                    Approval = None
-                                    ApprovalId = None
-                                    ApprovalProof = None
-                                })
-            | Error problem, _ -> Error problem
-            | _ -> error "$.input" "missing input"
+            let prepared = WireWriter.bytes input
+
+            if not validIdentity then
+                error "$.input.operationId" "Use a UUIDv7 operation ID."
+            elif prepared.Length > Limits.MaximumRequestBytes then
+                error "$.input" "request exceeds its byte limit"
+            else
+                Ok
+                    {
+                        AttemptId = Guid.NewGuid()
+                        Representation = Representation.Data
+                        Provisional = missingIdentity
+                        MintedIdentity = missingIdentity
+                        ReportIdentity = missingIdentity
+                        InstallationId = None
+                        Typed = typed
+                        Target = endpoint
+                        Input = input
+                        Bytes = prepared
+                        Upload = None
+                        Approval = None
+                        ApprovalId = None
+                        ApprovalProof = None
+                    })
         |> Result.bind (fun invocation ->
             match JsonValue.tryMember "installationId" document with
             | None when Api.terminatesSessions invocation.Target ->
@@ -425,12 +435,21 @@ module Frames =
                     |> Result.mapError (fun _ ->
                         {
                             Path = "$.installationId"
-                            Reason = "Invalid installation binding."
+                            Reason = ProblemReason.Rejected "Invalid installation binding."
                         })))
+
+    let private admitDocument document =
+        frameTarget document
+        |> Result.bind (admitInput document >> Result.mapError FrameProblem.Malformed)
 
     let admit bytes =
         StrictJson.readWithDepth maximumDepth FrameReader.MaximumBytes bytes
-        |> Result.bind admitDocument
+        |> Result.bind (
+            admitDocument
+            >> Result.mapError (function
+                | FrameProblem.Malformed problem -> problem
+                | FrameProblem.UnknownEndpoint -> Problem.rejected "$.endpoint" "unknown endpoint")
+        )
 
     let admitWithReason bytes =
         StrictJson.readClassifiedWithDepth maximumDepth FrameReader.MaximumBytes bytes
@@ -447,11 +466,9 @@ module Frames =
             | JsonFailureReason.Schema -> InvalidFrameReason.Schema)
         |> Result.bind (fun document ->
             admitDocument document
-            |> Result.mapError (fun problem ->
-                if problem.Path = "$.endpoint" && problem.Reason = "unknown endpoint" then
-                    InvalidFrameReason.UnknownEndpoint
-                else
-                    InvalidFrameReason.Schema))
+            |> Result.mapError (function
+                | FrameProblem.UnknownEndpoint -> InvalidFrameReason.UnknownEndpoint
+                | FrameProblem.Malformed _ -> InvalidFrameReason.Schema))
 
     let freeze (invocation: Invocation) = { invocation with Provisional = false }
 

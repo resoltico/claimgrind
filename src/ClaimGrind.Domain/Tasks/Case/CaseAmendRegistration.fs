@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Case.AmendRegistration
+module internal ClaimGrind.Domain.Tasks.Case.AmendRegistration
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.ResultFlow

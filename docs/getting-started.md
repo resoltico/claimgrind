@@ -151,8 +151,8 @@ required, because the one-time code is none: sign out and sign in again with the
 app's six-digit code. Keep the new password in a password manager.
 
 Have the authenticator app at hand before you enter the one-time code, which works once. If you close
-the page before the app is set up, the provider refuses the password with "Cannot login, credential
-setup required". Then [reset the sign-in](operating.md#reset-a-persons-sign-in) of `owner`:
+the page before the app is set up, the provider refuses the password with "You cannot sign in: a
+credential must be set up first". Then [reset the sign-in](operating.md#reset-a-persons-sign-in) of `owner`:
 
 ```sh
 node deployment/reset-sign-in.mjs "$claimgrind_config" owner --authenticator-app

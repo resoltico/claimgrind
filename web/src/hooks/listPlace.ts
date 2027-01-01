@@ -1,5 +1,5 @@
 import type { ApiResult, EndpointOutcome } from "../api/service";
-import { readClocks, type ClockReading } from "./displayLease";
+import type { Answered, ClockReading } from "./displayLease";
 
 /**
  * The cursors of the pages the person came through. The last one belongs to the page on screen; the
@@ -55,12 +55,12 @@ const refusesPlace = (result: ApiResult<EndpointOutcome>): boolean => {
   );
 };
 
-/** A refresh decides itself when the server may be asked, so it always sends its request. */
+/** A refresh decides itself when the server may be asked, so no wait holds its request back. */
 export type PlaceRequest<R> = (
   cursor: string | null,
   signal: AbortSignal,
   refresh: boolean,
-) => Promise<ApiResult<R>>;
+) => Promise<Answered<R>>;
 export type PlaceRead<R> = Readonly<{
   result: ApiResult<R>;
   sent: ClockReading;
@@ -75,8 +75,7 @@ export const readPlace = async <R extends EndpointOutcome>(
   refresh: boolean,
 ): Promise<PlaceRead<R>> => {
   const cursor = placeCursor(place);
-  const sent = readClocks();
-  const result = await request(cursor, signal, refresh);
+  const { result, sent } = await request(cursor, signal, refresh);
   return cursor !== null && !signal.aborted && refusesPlace(result)
     ? { ...(await readPlace(request, firstPlace, signal, refresh)), restarted: true }
     : { result, sent, place, restarted: false };

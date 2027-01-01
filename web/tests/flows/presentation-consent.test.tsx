@@ -47,7 +47,7 @@ it("consent belongs to a completed review and is cleared by a fresh preview or i
   expect(view.result.current.confirmed).toBe(false);
   expect(view.result.current.review).toBeNull();
 });
-it.each(["token", "target"] as const)(
+it.each(["session", "target"] as const)(
   "masks stale review synchronously when %s changes and rejects the late result",
   async (changed) => {
     const read = pending<Awaited<ReturnType<typeof service.preview>>>();
@@ -61,7 +61,7 @@ it.each(["token", "target"] as const)(
     const signal = previewRead.mock.calls[0]?.[2];
     expect(signal?.aborted).toBe(false);
     view.rerender({
-      credential: changed === "token" ? "other-token" : "token",
+      epoch: changed === "session" ? 1 : 0,
       target:
         changed === "target"
           ? {

@@ -198,6 +198,6 @@ const AvailableReminderQueueWork = ({
 export const ReminderQueueWork = (props: QueueProps) => {
   const { state } = useSessionContext();
   return state.kind === "authenticated" ? (
-    <AvailableReminderQueueWork key={`${state.epoch}:${state.token}`} {...props} />
+    <AvailableReminderQueueWork key={state.epoch} {...props} />
   ) : null;
 };

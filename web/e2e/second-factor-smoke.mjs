@@ -28,7 +28,11 @@ const [username, password, code] = readFileSync(file, "utf8")
 
 const browser = await chromium.launch();
 try {
-  const context = await passkeyContext(browser, { ignoreHTTPSErrors: true });
+  // As wide as a phone, where the provider's pages must fit too.
+  const context = await passkeyContext(browser, {
+    ignoreHTTPSErrors: true,
+    viewport: { width: 320, height: 720 },
+  });
   let current;
   const enrolled = await cliTokens(context, provider, async (page, done) => {
     current = await enrolPasskey(page, { username, password, code }, done);

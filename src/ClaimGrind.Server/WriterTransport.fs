@@ -124,7 +124,7 @@ module WriterTransport =
                 "sec-fetch-site"
                 "content-type"
                 "content-encoding"
-                "x-claimgrind-antiforgery"
+                HttpNames.AntiforgeryHeader.ToLowerInvariant()
             ]
 
     let private ownedResponseHeaders =

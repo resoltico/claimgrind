@@ -266,7 +266,7 @@ module ReplyCodecs =
             "requiresApproval"
             (fun review -> if review.RequiresApproval then Some true else None)
             boolean
-        |> buildResult (fun path reason -> { Path = path; Reason = reason })
+        |> buildResult Problem.rejected
         |> named "OperationReview"
 
     let private reviewed = record id |> field "review" id review |> build

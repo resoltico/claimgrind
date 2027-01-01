@@ -1,4 +1,7 @@
 import {
+  antiforgeryHeader,
+  contractHeader,
+  installationHeader,
   attachmentTransport,
   consumerContractIdentity,
   isAttachmentTransferFailure,
@@ -62,7 +65,7 @@ const identified = (headers: Headers, selection: AttachmentReadRequest, owner: O
   selection.target.kind === "ID" &&
   headers.get(attachmentTransport.caseHeader) === selection.target.caseId &&
   headers.get(attachmentTransport.attachmentHeader) === selection.attachmentId &&
-  headers.get("ClaimGrind-Installation") === owner.installationId &&
+  headers.get(installationHeader) === owner.installationId &&
   headers.get(attachmentTransport.requesterHeader) === owner.actorId;
 
 const admission = (
@@ -104,7 +107,7 @@ const jsonFailure = async (
   );
   if (
     matchesApplicationReplyStatus(value, response.status) &&
-    response.headers.get("ClaimGrind-Installation") === owner.installationId &&
+    response.headers.get(installationHeader) === owner.installationId &&
     isAttachmentTransferFailure(value)
   ) {
     return { kind: "outcome", status: response.status, value: { kind: "FAILED", reply: value } };
@@ -189,9 +192,9 @@ export const requestAttachment = (
           {
             Accept: `${media}, application/json`,
             "Content-Type": "application/json",
-            "ClaimGrind-Contract": consumerContractIdentity,
-            "ClaimGrind-Installation": owner.installationId,
-            "X-ClaimGrind-Antiforgery": credential,
+            [contractHeader]: consumerContractIdentity,
+            [installationHeader]: owner.installationId,
+            [antiforgeryHeader]: credential,
           },
           body,
           signal,

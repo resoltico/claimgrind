@@ -121,6 +121,7 @@ let commands =
                             ExitCode.Diverged
                             ExitCode.Usage
                             ExitCode.Configuration
+                            ExitCode.Cancelled
                         ]
                     Internal = false
                     Target = CommandTarget.Administration name
@@ -163,20 +164,17 @@ let private usage declarations issue =
         Usage = declarations |> List.map _.Synopsis
     }
 
+/// The word itself is left out: no reply repeats what was submitted.
+let private unknownCommand = UsageError.UnknownCommand("", [])
+
 let admitAdministration arguments =
     match arguments with
     | token :: rest ->
         match tryCommand token with
         | Some {
                    Target = CommandTarget.Administration name
-                   Synopsis = synopsis
-               } -> Inputs.command name synopsis rest
-        | _ ->
-            Error(
-                CommandInputFailure.Usage(
-                    usage publicCommands (UsageError.UnknownCommand(token, []))
-                )
-            )
+               } -> Inputs.command name rest
+        | _ -> Error(CommandInputFailure.Usage(usage publicCommands unknownCommand))
     | [] ->
         Error(CommandInputFailure.Usage(usage publicCommands (UsageError.MissingOperand "COMMAND")))
 
@@ -347,7 +345,7 @@ let private execute command arguments =
                 WebProbe.run probe.Route.Path |> _.GetAwaiter().GetResult())
         | None, _ ->
             let allowed = offered |> List.map _.Name
-            refuse (UsageError.InvalidChoice("target", target, allowed))
+            refuse (UsageError.InvalidChoice("target", "", allowed))
     | CommandTarget.ValidateBrowserAssets, [ directory ] ->
         HostProgram.runCommand (fun () ->
             PublicAssets.Inventory directory |> ignore
@@ -357,8 +355,7 @@ let private execute command arguments =
     | CommandTarget.Help, [ "exit-codes" ] -> help false true
     | CommandTarget.Help, [ "exit-codes"; "--json" ] -> help true true
     | CommandTarget.Version, ([] | [ "--json" ]) -> Replies.version () |> write
-    | CommandTarget.Administration name, _ ->
-        Administration.Program.run name command.Synopsis arguments
+    | CommandTarget.Administration name, _ -> Administration.Program.run name arguments
     | _ -> extra ()
 
 [<EntryPoint>]
@@ -372,7 +369,4 @@ let main arguments =
     | token :: tail ->
         match tryCommand token with
         | Some command -> execute command tail
-        | None ->
-            usage publicCommands (UsageError.UnknownCommand(token, []))
-            |> Replies.usage
-            |> write
+        | None -> usage publicCommands unknownCommand |> Replies.usage |> write

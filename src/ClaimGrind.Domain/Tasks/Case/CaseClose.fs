@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Case.Close
+module internal ClaimGrind.Domain.Tasks.Case.Close
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes

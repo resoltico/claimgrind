@@ -510,7 +510,5 @@ export const CaseList = (props: Props) => {
   const p = usePresentation();
   useDocumentTitle(p.text("label.cases"));
   const { state } = useSessionContext();
-  return state.kind === "authenticated" ? (
-    <AvailableCaseList key={`${state.epoch}:${state.token}`} {...props} />
-  ) : null;
+  return state.kind === "authenticated" ? <AvailableCaseList key={state.epoch} {...props} /> : null;
 };

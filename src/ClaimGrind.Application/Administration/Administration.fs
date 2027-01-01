@@ -416,8 +416,14 @@ module internal AdministrationFailures =
     /// An operator's cancellation reaches the database out of band, so a lock or statement timeout
     /// or a lost connection can end the wait first. Once cancellation was requested, such an end
     /// of a wait is the cancellation the operator asked for; every other outcome keeps its kind.
-    let classify (cancellationRequested: bool) (error: exn) =
+    /// A command of several commits that ends this way between them has changed something, which
+    /// neither of these faults may deny.
+    let classify (cancellationRequested: bool) (mayHaveCommitted: bool) (error: exn) =
         match classifyError error with
+        | AdministrationFailure.Fault(OperatorFault.Cancelled | OperatorFault.Unavailable | OperatorFault.InternalFailure) when
+            mayHaveCommitted
+            ->
+            AdministrationFailure.OutcomeUnknown
         | AdministrationFailure.Fault OperatorFault.Unavailable when cancellationRequested ->
             AdministrationFailure.Fault OperatorFault.Cancelled
         | failure -> failure
@@ -428,8 +434,8 @@ module internal AdministrationFailures =
 
     /// A command abandoned after cancellation: once it sent a COMMIT, what it committed is not
     /// known from here; otherwise nothing was committed, since no COMMIT follows cancellation.
-    let abandoned (commitSent: bool) =
-        if commitSent then
+    let abandoned (mayHaveCommitted: bool) =
+        if mayHaveCommitted then
             AdministrationFailure.OutcomeUnknown
         else
             AdministrationFailure.Fault OperatorFault.Cancelled
@@ -466,14 +472,14 @@ type Administration
         with :? ArgumentException ->
             raise (OperatorFaultException OperatorFault.ConnectionInvalid)
 
-    static member ClassifyFailure(cancellationRequested, error) =
-        AdministrationFailures.classify cancellationRequested error
+    static member ClassifyFailure(cancellationRequested, commits: CommitWatch, error) =
+        AdministrationFailures.classify cancellationRequested commits.MayHaveCommitted error
 
     static member CancellationAnswer = AdministrationFailures.cancellationAnswer
 
-    /// The outcome of this process's command when it is abandoned after cancellation.
-    static member Abandoned() =
-        AdministrationFailures.abandoned (DatabaseSession.commitSent ())
+    /// The outcome of a command that is abandoned after cancellation.
+    static member Abandoned(commits: CommitWatch) =
+        AdministrationFailures.abandoned commits.MayHaveCommitted
 
     member _.CheckWitness(connection: string, token) =
         task {
@@ -481,18 +487,26 @@ type Administration
             InstallationCheck.transport settings
             use witness = InstallationCheck.ownerSource connection
 
-            let! systemId =
+            let! systemId, durable =
                 DatabaseSession.read source token (fun connection ->
                     task {
                         let! rows =
                             DatabaseSession.rows
                                 connection
-                                "SELECT system_identifier FROM pg_catalog.pg_control_system()"
+                                "SELECT system_identifier, current_setting('fsync')='on' FROM pg_catalog.pg_control_system()"
                                 [||]
                                 token
 
-                        return DatabaseSession.value<int64> 0 (List.exactlyOne rows)
+                        let row = List.exactlyOne rows
+
+                        return
+                            DatabaseSession.value<int64> 0 row, DatabaseSession.value<bool> 1 row
                     })
+
+            // Enrollment refuses a register that does not flush its commits, but only after the
+            // installation exists.
+            if not durable then
+                raise (OperatorFaultException OperatorFault.UnsupportedDatabase)
 
             do!
                 DatabaseSession.read witness token (fun connection ->
@@ -516,10 +530,15 @@ type Administration
                 WitnessEnrollment.enroll source target signer installation.InstallationId token
             // Enrollment is idempotent for the exact already admitted primary.
             let witness = new RecoveryWitness(target, installation.InstallationId, signer)
-            let! active = witness.IsActive(primary, token)
+            let! admission = witness.Admission(primary, token)
 
-            if not active then
+            match admission with
+            | WitnessAdmission.Active -> ()
+            | WitnessAdmission.Inactive ->
                 raise (OperatorFaultException OperatorFault.ConnectionFileInvalid)
+            | WitnessAdmission.Unavailable
+            | WitnessAdmission.RegisterUnavailable ->
+                raise (NpgsqlException "The witness did not confirm the enrollment.")
         }
 
     member _.Initialize(timeZone, owner, cancellationToken) =

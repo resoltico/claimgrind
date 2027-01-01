@@ -108,5 +108,3 @@ module internal PeopleReads =
 
             return rows |> List.tryExactlyOne |> Option.map (Projections.actorRowWithDigest 7)
         }
-
-    let enabledHumanOwners (tx: ReadTx) () = PersonAcquisition.enabledHumanOwners tx

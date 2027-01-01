@@ -16,7 +16,8 @@ module internal PresentationStructure =
     let private unique values =
         (List.distinct values).Length = values.Length
 
-    let private fail path reason = Error { Path = path; Reason = reason }
+    let private fail path explanation =
+        Error(Problem.rejected path explanation)
 
     let arguments path value =
         match value with

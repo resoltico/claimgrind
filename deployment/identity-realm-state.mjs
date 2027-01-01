@@ -1,7 +1,10 @@
 // Whether a live realm still asks for what identity-realm.mjs declares, read through its
 // administration interface. An operator can have changed it since the import.
 import {
+  authenticatorCodePolicy,
+  guessingPolicy,
   methodsMapper,
+  operatorOnlyPolicy,
   passkeyPolicy,
   realmFlows,
   refusedScope,
@@ -60,6 +63,55 @@ const statesMethods = ({ protocolMappers = [] }) => {
   );
 };
 
+const within = (value, least, most) => value >= least && value <= most;
+
+// The smaller any of these is, the more often a stranger can try.
+const waits = [
+  "waitIncrementSeconds",
+  "maxFailureWaitSeconds",
+  "maxDeltaTimeSeconds",
+  "quickLoginCheckMilliSeconds",
+  "minimumQuickLoginWaitSeconds",
+];
+
+/** Fails if a factor proves less in `realm` than declared. A stricter realm is an operator's choice. */
+export const requireStrongFactors = (realm) => {
+  if (!holds(realm, passkeyPolicy)) {
+    throw new Error("The realm does not require a passkey to verify the person.");
+  }
+  if ((realm.webAuthnPolicyPasswordlessExtraOrigins ?? []).length > 0) {
+    throw new Error("The realm accepts passkeys that were used at another address.");
+  }
+  // Each on its own: an authenticator keeps the period it was set up with, but takes the realm's
+  // present window, so a shorter period does not make up for a wider window.
+  if (
+    realm.otpPolicyType !== authenticatorCodePolicy.otpPolicyType ||
+    realm.otpPolicyCodeReusable !== false ||
+    !(realm.otpPolicyDigits >= authenticatorCodePolicy.otpPolicyDigits) ||
+    !within(realm.otpPolicyPeriod, 1, authenticatorCodePolicy.otpPolicyPeriod) ||
+    !within(realm.otpPolicyLookAheadWindow, 0, authenticatorCodePolicy.otpPolicyLookAheadWindow)
+  ) {
+    throw new Error(
+      "The realm accepts authenticator codes that are shorter, older or used before.",
+    );
+  }
+  // Keycloak divides by the failure factor.
+  if (
+    realm.bruteForceProtected !== true ||
+    !within(realm.failureFactor, 1, guessingPolicy.failureFactor) ||
+    waits.some((name) => !(realm[name] >= guessingPolicy[name]))
+  ) {
+    throw new Error("The realm allows more wrong passwords and codes than declared.");
+  }
+};
+
+/** Fails if people can get an account or a new password from the provider without the operator. */
+export const requireOperatorOnly = (realm) => {
+  if (!holds(realm, operatorOnlyPolicy)) {
+    throw new Error("The realm lets people register or reset their password without the operator.");
+  }
+};
+
 /** Fails unless everyone who signs in must prove more than a password, and tokens say how. */
 export const requireStrictSignIn = async (admin) => {
   const realm = await admin("GET", "");
@@ -68,9 +120,8 @@ export const requireStrictSignIn = async (admin) => {
       throw new Error(`The realm does not use the declared flow "${flow.alias}".`);
     }
   }
-  if (!holds(realm, passkeyPolicy)) {
-    throw new Error("The realm does not require a passkey to verify the person.");
-  }
+  requireStrongFactors(realm);
+  requireOperatorOnly(realm);
   const actions = await admin("GET", "/authentication/required-actions");
   const differing = requiredActions.filter(
     ({ alias, enabled }) => actions.find((action) => action.alias === alias)?.enabled !== enabled,

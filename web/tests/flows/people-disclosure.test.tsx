@@ -203,7 +203,7 @@ it.each([false, true])(
       .mockResolvedValueOnce(success("context"))
       .mockResolvedValue(emptyOffers());
     const listing = mockEndpoint("people.list").mockResolvedValueOnce(success("people.list"));
-    let finish: ((value: Awaited<ReturnType<typeof service.peopleList>>) => void) | undefined;
+    let finish: ((value: ApiResult<ServiceResponse<"people.list">>) => void) | undefined;
     listing.mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -257,7 +257,7 @@ it("aborts prior people reads and ignores their late completion after an uncerta
   mockEndpoint("context")
     .mockResolvedValueOnce(success("context"))
     .mockResolvedValue(emptyOffers());
-  let priorFinish: ((value: Awaited<ReturnType<typeof service.peopleList>>) => void) | undefined;
+  let priorFinish: ((value: ApiResult<ServiceResponse<"people.list">>) => void) | undefined;
   const listing = mockEndpoint("people.list")
     .mockImplementationOnce(
       () =>
@@ -291,8 +291,8 @@ it("aborts prior people reads and ignores their late completion after an uncerta
   expect(execute.mock.calls[1]![0].bytes).toBe(execute.mock.calls[0]![0].bytes);
 });
 const revalidatingReads = async () => {
-  let finishContext: ((value: Awaited<ReturnType<typeof service.context>>) => void) | undefined;
-  let finishListing: ((value: Awaited<ReturnType<typeof service.peopleList>>) => void) | undefined;
+  let finishContext: ((value: ApiResult<ServiceResponse<"context">>) => void) | undefined;
+  let finishListing: ((value: ApiResult<ServiceResponse<"people.list">>) => void) | undefined;
   const context = mockEndpoint("context")
     .mockResolvedValueOnce(success("context"))
     .mockImplementation(
@@ -320,9 +320,8 @@ const revalidatingReads = async () => {
   return {
     context,
     listing,
-    finishContext: (value: Awaited<ReturnType<typeof service.context>>) => finishContext?.(value),
-    finishListing: (value: Awaited<ReturnType<typeof service.peopleList>>) =>
-      finishListing?.(value),
+    finishContext: (value: ApiResult<ServiceResponse<"context">>) => finishContext?.(value),
+    finishListing: (value: ApiResult<ServiceResponse<"people.list">>) => finishListing?.(value),
   };
 };
 it("keeps discard actionable when readonly restoration completes during a pointer press", async () => {

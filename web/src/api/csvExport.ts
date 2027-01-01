@@ -1,4 +1,7 @@
 import {
+  antiforgeryHeader,
+  contractHeader,
+  installationHeader,
   csvExportTransport,
   consumerContractIdentity,
   strictByteProfile,
@@ -71,7 +74,7 @@ const csvMetadata = (response: Response, selection: ExportRequest, owner: OwnerS
     response.headers.has(csvExportTransport.nextHeader) ||
     response.headers.get("content-encoding")?.trim().toLowerCase() !== "identity" ||
     !safeDisposition ||
-    response.headers.get(csvExportTransport.installationHeader) !== owner.installationId ||
+    response.headers.get(installationHeader) !== owner.installationId ||
     response.headers.get(csvExportTransport.requesterHeader) !== owner.actorId
   ) {
     return null;
@@ -133,9 +136,9 @@ export const requestCsvExport = (
         {
           Accept: "text/csv, application/json",
           "Content-Type": "application/json",
-          "ClaimGrind-Contract": consumerContractIdentity,
-          [csvExportTransport.installationHeader]: owner.installationId,
-          "X-ClaimGrind-Antiforgery": credential,
+          [contractHeader]: consumerContractIdentity,
+          [installationHeader]: owner.installationId,
+          [antiforgeryHeader]: credential,
         },
         body,
         signal,

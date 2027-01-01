@@ -155,7 +155,7 @@ it("ignores a stale dispatch and a context response for a different installation
 });
 
 it("does not publish an aborted validated read when its transport eventually finishes", async () => {
-  const { service } = await import("../../../src/api/service");
+  const { requestEndpoint } = await import("../../../src/api/service");
   const transportResponse = () =>
     new Response(
       JSON.stringify({
@@ -201,10 +201,10 @@ it("does not publish an aborted validated read when its transport eventually fin
   vi.stubGlobal("fetch", fetch);
   const controller = new AbortController();
   try {
-    expect((await service.list(null, 10, "current")).kind).toBe("outcome");
+    expect((await requestEndpoint("case.list", "current", { limit: 10 })).kind).toBe("outcome");
     expect(observed).toHaveBeenCalledExactlyOnceWith("2026-11-05");
     observed.mockClear();
-    const read = service.list(null, 10, "current", controller.signal);
+    const read = requestEndpoint("case.list", "current", { limit: 10 }, controller.signal);
     await vi.waitFor(() => {
       expect(fetch).toHaveBeenCalledTimes(2);
     });

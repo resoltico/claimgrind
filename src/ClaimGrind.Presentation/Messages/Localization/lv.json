@@ -1115,7 +1115,7 @@
     "machineMade": true
   },
   "host.SESSION_REJECTED": {
-    "text": "Jūs esat izrakstīts. Piesakieties vēlreiz.",
+    "text": "Jūs esat izrakstīts. Pierakstieties vēlreiz.",
     "source": "94e410fdef27",
     "machineMade": true
   },
@@ -1425,12 +1425,12 @@
     "machineMade": true
   },
   "notice.invalidSession": {
-    "text": "Jūsu sesiju neizdevās nolasīt. Piesakieties vēlreiz.",
+    "text": "Jūsu sesiju neizdevās nolasīt. Pierakstieties vēlreiz.",
     "source": "63d1b6c2fe16",
     "machineMade": true
   },
   "notice.missingCsrf": {
-    "text": "Pieteikšanās netika pabeigta. Pārlādējiet lapu un piesakieties vēlreiz.",
+    "text": "Pierakstīšanās netika pabeigta. Pārlādējiet lapu un pierakstieties vēlreiz.",
     "source": "d6cf8a04cf6f",
     "machineMade": true
   },
@@ -2015,7 +2015,7 @@
     "machineMade": true
   },
   "endpoint.people.requests.meaning": {
-    "text": "Uzskaitīt pieteikšanās pieprasījumus, kas gaida piekļuvi.",
+    "text": "Uzskaitīt pierakstīšanās pieprasījumus, kas gaida piekļuvi.",
     "source": "cf0e3a6ea687",
     "machineMade": true
   },

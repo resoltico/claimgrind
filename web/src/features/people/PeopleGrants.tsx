@@ -1,3 +1,4 @@
+import { limits } from "@contracts/client";
 import { apiEndpoints, type ServiceResponse } from "../../api/service";
 import { hasDocumentSubject, type PersonDocument } from "../../protocol/types";
 import { isOperationAffordance, type OperationAffordance } from "../../operation/affordances";
@@ -73,7 +74,11 @@ const continuationKey = (page: GrantPage) =>
 const useActorGrants = (actorId: string, onDisclosureRefused: Props["onDisclosureRefused"]) => {
   const cache = useEndpointCache();
   const input = useCallback(
-    (cursor: string | null) => ({ actorId, ...(cursor === null ? {} : { cursor }), limit: 50 }),
+    (cursor: string | null) => ({
+      actorId,
+      ...(cursor === null ? {} : { cursor }),
+      limit: limits.maximumPageSize,
+    }),
     [actorId],
   );
   const select = useCallback(

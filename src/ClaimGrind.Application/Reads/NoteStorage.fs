@@ -67,21 +67,6 @@ module internal NoteStorage =
                 |> DatabaseSession.admitted ActorId.create
         }
 
-    let find connection id token =
-        task {
-            let! rows =
-                DatabaseSession.namedRows
-                    connection
-                    ("SELECT " + columns + source + " WHERE n.note_id=$1")
-                    [| box (NoteId.value id) |]
-                    token
-
-            match rows with
-            | [] -> return None
-            | [ value ] -> return Some(row value)
-            | _ -> return raise (RecordCorruptException "Duplicate note identity.")
-        }
-
     let page connection (query: PageQuery) token =
         task {
             let parent = box (CaseId.value query.CaseId)

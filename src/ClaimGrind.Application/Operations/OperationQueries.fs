@@ -228,10 +228,10 @@ module internal OperationQueries =
 
                 match phase with
                 | Resolve(outcome, disclosure) ->
-                    return! DisclosureReads.release services token (outcome, disclosure)
+                    return! DisclosureRelease.release services token (outcome, disclosure)
                 | ConfirmAbsence operation ->
                     // The read scope is complete before confirmation acquires head-write capacity.
                     let! outcome, disclosure = confirm services operation token
 
-                    return! DisclosureReads.release services token (outcome, disclosure)
+                    return! DisclosureRelease.release services token (outcome, disclosure)
         }

@@ -64,7 +64,7 @@ let private lockTimeoutUnavailable () =
                 "The change waited for its lock timeout"
 
             Expect.equal
-                (AdministrationFailures.classify false error)
+                (AdministrationFailures.classify false false error)
                 (AdministrationFailure.Fault OperatorFault.Unavailable)
                 $"A lock timeout is a retryable unavailable register: {error.GetType().Name}"
     }
@@ -170,12 +170,13 @@ let tests =
 
                     for error, expected in cases do
                         Expect.equal
-                            (AdministrationFailures.classify false error)
+                            (AdministrationFailures.classify false false error)
                             (AdministrationFailure.Fault expected)
                             "Typed source and provider codes determine the safe fault"
 
                     Expect.equal
                         (AdministrationFailures.classify
+                            false
                             false
                             (AdministrationOutcomeUnknownException()))
                         AdministrationFailure.OutcomeUnknown
@@ -194,12 +195,12 @@ let tests =
 
                     for error in ended do
                         Expect.equal
-                            (AdministrationFailures.classify false error)
+                            (AdministrationFailures.classify false false error)
                             (AdministrationFailure.Fault OperatorFault.Unavailable)
                             "Without a cancellation the end of a wait is retryable"
 
                         Expect.equal
-                            (AdministrationFailures.classify true error)
+                            (AdministrationFailures.classify true false error)
                             (AdministrationFailure.Fault OperatorFault.Cancelled)
                             "After a cancellation the end of a wait is the cancellation"
 
@@ -215,9 +216,28 @@ let tests =
                             AdministrationFailure.Fault OperatorFault.InternalFailure
                         ] do
                         Expect.equal
-                            (AdministrationFailures.classify true error)
+                            (AdministrationFailures.classify true false error)
                             kept
                             "A cancellation never hides another outcome"
+
+                    // A command of several commits may end after the first.
+                    for cancelled in [ true; false ] do
+                        for error in
+                            OperationCanceledException() :> exn
+                            :: InvalidOperationException()
+                            :: ended do
+                            Expect.equal
+                                (AdministrationFailures.classify cancelled true error)
+                                AdministrationFailure.OutcomeUnknown
+                                "A command that may have committed never reports that it did nothing"
+
+                        Expect.equal
+                            (AdministrationFailures.classify
+                                cancelled
+                                true
+                                (OperatorFaultException OperatorFault.StaleRecoveryPreparation))
+                            (AdministrationFailure.Fault OperatorFault.StaleRecoveryPreparation)
+                            "A specific refusal is kept"
 
                     Expect.equal
                         (AdministrationFailures.abandoned true)

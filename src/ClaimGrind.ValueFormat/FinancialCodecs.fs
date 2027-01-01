@@ -19,7 +19,7 @@ module FinancialCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "Invalid exact amount."
+                        Reason = ProblemReason.Rejected "Invalid exact amount."
                     }))
             Amount.format
 
@@ -31,7 +31,7 @@ module FinancialCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "Invalid calendar date."
+                        Reason = ProblemReason.Rejected "Invalid calendar date."
                     }))
             CalendarDate.format
 
@@ -44,7 +44,7 @@ module FinancialCodecs =
         |> buildResult (fun path _ ->
             {
                 Path = path
-                Reason = "Invalid currency precision."
+                Reason = ProblemReason.Rejected "Invalid currency precision."
             })
 
     let private direction = VocabularyCodec.create PaymentDirection.vocabulary
@@ -62,7 +62,7 @@ module FinancialCodecs =
             "payee"
             PaymentEntry.payee
             (nullable (ValueScalars.identifier PartyId.create PartyId.value))
-        |> buildResult (fun path reason -> { Path = path; Reason = reason })
+        |> buildResult Problem.rejected
 
     let entry =
         (record PaymentEntry.create: Fields<PaymentEntry, _>)
@@ -104,7 +104,7 @@ module FinancialCodecs =
                     Error
                         {
                             Path = path
-                            Reason = "Invalid canonical payment total."
+                            Reason = ProblemReason.Rejected "Invalid canonical payment total."
                         })
             DecimalTotal.format
 
@@ -136,6 +136,6 @@ module FinancialCodecs =
         |> buildResult (fun path _ ->
             {
                 Path = path
-                Reason = "Invalid financial aggregate."
+                Reason = ProblemReason.Rejected "Invalid financial aggregate."
             })
         |> named "FinancialPosition"

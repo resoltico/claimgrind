@@ -478,7 +478,7 @@ let private administrationKey (database: PostgresFixture.Database) =
 
                     return None
                 with error ->
-                    return Some(Administration.ClassifyFailure(false, error))
+                    return Some(Administration.ClassifyFailure(false, CommitWatch(), error))
             }
 
         use unsigned =

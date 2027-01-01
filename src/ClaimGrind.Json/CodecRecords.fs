@@ -33,14 +33,14 @@ module internal CodecRecords =
                     |> Result.bind (fun () ->
                         match JsonValue.tryMember name element with
                         | Some value -> codec.Validation (path + "." + name) value
-                        | None -> fail path ("missing member " + name))
+                        | None -> failMember path (ProblemReason.MemberMissing name))
             ReadMembers =
                 fun path element ->
                     fields.ReadMembers path element
                     |> Result.bind (fun apply ->
                         match JsonValue.tryMember name element with
                         | Some value -> codec.Reader (path + "." + name) value |> Result.map apply
-                        | _ -> fail path ("missing member " + name))
+                        | _ -> failMember path (ProblemReason.MemberMissing name))
             WriteMembers =
                 fun whole -> fields.WriteMembers whole @ [ name, codec.Writer(get whole) ]
             MemberShapes = fields.MemberShapes @ [ name, codec.Shape ]
@@ -58,12 +58,7 @@ module internal CodecRecords =
                     |> Result.bind (fun () ->
                         match JsonValue.tryMember name element with
                         | Some value -> codec.Validation (path + "." + name) value
-                        | None ->
-                            Error
-                                {
-                                    Path = path
-                                    Reason = "missing member " + name
-                                })
+                        | None -> failMember path (ProblemReason.MemberMissing name))
             ReadMembers =
                 fun path element ->
                     fields.ReadMembers path element
@@ -71,12 +66,7 @@ module internal CodecRecords =
                         match JsonValue.tryMember name element with
                         | Some value ->
                             codec.Reader (path + "." + name) value |> Result.map (fun () -> ctor)
-                        | _ ->
-                            Error
-                                {
-                                    Path = path
-                                    Reason = "missing member " + name
-                                })
+                        | _ -> failMember path (ProblemReason.MemberMissing name))
             WriteMembers = fun value -> fields.WriteMembers value @ [ name, codec.Writer() ]
             MemberShapes = fields.MemberShapes @ [ name, codec.Shape ]
         }
@@ -121,7 +111,7 @@ module internal CodecRecords =
             && (values |> List.map fst |> List.distinct |> List.length) = values.Length
             ->
             Ok()
-        | JsonValue.Object _ -> fail path "unexpected object member"
+        | JsonValue.Object _ -> failMember path ProblemReason.MemberUnknown
         | _ -> fail path "expected an object"
 
     let build (fields: Fields<'Whole, 'Whole>) : Codec<'Whole> =

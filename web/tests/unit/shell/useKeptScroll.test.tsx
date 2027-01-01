@@ -32,7 +32,7 @@ const Page = ({ owner = "ada" }: { owner?: string }) => {
   useKeptScroll(owner);
   useLayoutEffect(() => {
     cache = endpoints;
-    return endpoints.registerView({
+    return endpoints.views.register({
       key: "view",
       leads: false,
       answer: () => answer,
@@ -56,7 +56,7 @@ const answered = async (height = 3000) => {
   await act(async () => {
     resize(height);
     answer = { sent: { monotonic: performance.now(), wall: Date.now() }, facts: true };
-    cache.viewsChanged();
+    cache.views.changed();
     await Promise.resolve();
   });
 };
@@ -86,7 +86,7 @@ it("returns to the place of the reader once every view has its answer", async ()
   expect(scrollY).toBe(99.5);
   await act(async () => {
     resize(3000);
-    cache.viewsChanged();
+    cache.views.changed();
     await Promise.resolve();
   });
   expect(scrollY).toBe(99.5);

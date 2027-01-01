@@ -43,7 +43,7 @@ it("automatic recovery checks each saved identity without resubmitting", async (
 });
 const closeOperation = (journal: RecoveryJournal = testJournal) =>
   renderHook(
-    ({ credential }) =>
+    ({ epoch }) =>
       useOperation({
         ...recoveryOptions,
         journal,
@@ -51,10 +51,11 @@ const closeOperation = (journal: RecoveryJournal = testJournal) =>
         kind: "case.close",
         current,
         observedCase: current,
-        credential,
+        credential: "token",
+        contextEpoch: epoch,
         onLockChange: vi.fn(),
       }),
-    { initialProps: { credential: "token" } },
+    { initialProps: { epoch: 0 } },
   );
 const reviewClose = async (view: ReturnType<typeof closeOperation>) => {
   await act(async () => {
@@ -249,7 +250,7 @@ it("storage denial is NOT_SENT and a context change during persistence cannot se
   await waitFor(() => {
     expect(stale.result.current.phase).toBe("PREPARING");
   });
-  stale.rerender({ credential: "other-actor-credential" });
+  stale.rerender({ epoch: 1 });
   await act(async () => {
     await commit();
   });
@@ -301,8 +302,8 @@ it.each(["switchback", "unmount"] as const)(
       expect(view.result.current.phase).toBe("PREPARING");
     });
     if (change === "switchback") {
-      view.rerender({ credential: "other-actor-credential" });
-      view.rerender({ credential: "token" });
+      view.rerender({ epoch: 1 });
+      view.rerender({ epoch: 0 });
     } else {
       view.unmount();
     }

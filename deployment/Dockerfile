@@ -22,25 +22,33 @@ RUN --mount=type=cache,target=/root/.npm \
     && npm --prefix web ci \
     && npm --prefix web run build
 
-FROM --platform=$BUILDPLATFORM node AS identity-theme
-WORKDIR /source
-COPY --from=source /source/web/src/theme/tokens.json ./web/src/theme/tokens.json
-COPY --from=source /source/web/public/brand.svg ./web/public/brand.svg
-COPY --from=source /source/deployment/identity-theme/ ./deployment/identity-theme/
-RUN node deployment/identity-theme/generate.mjs /theme \
-    && find /theme -type d -exec chmod 0755 {} + \
-    && find /theme -type f -exec chmod 0644 {} +
-
 FROM quay.io/keycloak/keycloak:26.8.4-2@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165 AS keycloak
-FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d AS identity-locale
+
+# Keycloak's own sign-in pages and texts, to check ours against.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d AS keycloak-login
 COPY --from=keycloak /opt/keycloak/lib/lib/main /keycloak-lib
-COPY --from=source /source/deployment/identity-locale/ /locale/
 COPY --from=source /source/deployment/identity-theme/keycloak-login.sha256 /keycloak-login.sha256
 # Our login page is a copy of Keycloak's with one button added, so a changed original must be taken over.
 RUN mkdir /original && cd /original \
-    && jar --extract --file /keycloak-lib/org.keycloak.keycloak-themes-[0-9]*.jar theme/keycloak.v2/login/login.ftl \
+    && jar --extract --file /keycloak-lib/org.keycloak.keycloak-themes-[0-9]*.jar theme/base/login theme/keycloak.v2/login \
+    && jar --extract --file /keycloak-lib/org.keycloak.keycloak-services-[0-9]*.jar theme-resources/templates \
     && { sha256sum --check /keycloak-login.sha256 \
       || { echo 'Keycloak changed its login page: see deployment/identity-theme/login.ftl.' >&2; exit 1; }; }
+
+FROM --platform=$BUILDPLATFORM node AS identity-theme
+WORKDIR /source
+COPY --from=keycloak-login /original /keycloak
+COPY --from=source /source/web/src/theme/tokens.json ./web/src/theme/tokens.json
+COPY --from=source /source/web/public/brand.svg ./web/public/brand.svg
+COPY --from=source /source/deployment/identity-theme/ ./deployment/identity-theme/
+RUN node deployment/identity-theme/check-texts.mjs /keycloak \
+    && node deployment/identity-theme/generate.mjs /theme \
+    && find /theme -type d -exec chmod 0755 {} + \
+    && find /theme -type f -exec chmod 0644 {} +
+
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d AS identity-locale
+COPY --from=keycloak /opt/keycloak/lib/lib/main /keycloak-lib
+COPY --from=source /source/deployment/identity-locale/ /locale/
 RUN mkdir /classes \
     && javac --release 21 -cp '/keycloak-lib/*' -d /classes /locale/ScriptLocaleFactory.java \
     && jar --create --file /claimgrind-script-locale.jar -C /classes . -C /locale META-INF \
@@ -58,9 +66,10 @@ COPY --from=identity-theme /theme /opt/keycloak/themes/claimgrind/login
 COPY --from=identity-locale /claimgrind-script-locale.jar /opt/keycloak/providers/
 # Outside providers/: the healthcheck runs it, Keycloak never loads it.
 COPY --from=identity-probe /claimgrind-realm-probe.jar /opt/claimgrind/
-# Build-time options are fixed here: its own PostgreSQL, health checks, the locale selector and no
-# admin console. The service starts with --optimized and supplies runtime options only.
-RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true --features-disabled=admin,identity-brokering-api,twitter-broker \
+# Build-time options are fixed here: its own PostgreSQL, health checks, the locale selector, no admin
+# console and no device sign-in, where one person approves another device's sign-in by a code. The
+# service starts with --optimized and supplies runtime options only.
+RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true --features-disabled=admin,device-flow,identity-brokering-api,twitter-broker \
     --spi-locale-selector--provider=claimgrind-script
 
 FROM --platform=$BUILDPLATFORM sdk AS build

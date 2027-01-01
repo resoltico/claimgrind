@@ -120,16 +120,16 @@ module internal VerbRunner =
 
         PageCommand.run pageIO prepared token
 
-    let private exportSelection frame =
-        match (Frames.endpoint frame).Id with
-        | EndpointId.Actor(ActorEndpoint.Query QueryTaskId.CaseList) ->
+    let private exportSelection frame query =
+        match query with
+        | DisclosureExportQuery.Cases ->
             Frames.value Api.caseList frame
             |> Option.map (fun request -> ExportSelection.Cases request.Filter, request.Page)
-        | EndpointId.Actor(ActorEndpoint.Query QueryTaskId.CaseSummary) ->
+        | DisclosureExportQuery.CaseSummary ->
             Frames.value Api.caseSummary frame
             |> Option.map (fun request ->
                 ExportSelection.CaseSummary request.Selection, request.Page)
-        | EndpointId.Actor(ActorEndpoint.Query QueryTaskId.CaseTimeline) ->
+        | DisclosureExportQuery.Timeline ->
             Frames.value Api.caseTimeline frame
             |> Option.map (fun request ->
                 ExportSelection.Timeline request,
@@ -137,7 +137,7 @@ module internal VerbRunner =
                     Limit = request.Limit
                     AfterCursor = request.AfterCursor
                 })
-        | EndpointId.Actor(ActorEndpoint.Query QueryTaskId.ReminderList) ->
+        | DisclosureExportQuery.Reminders ->
             Frames.value Api.reminders frame
             |> Option.map (fun request ->
                 ExportSelection.Reminders request,
@@ -145,7 +145,7 @@ module internal VerbRunner =
                     Limit = request.Limit
                     AfterCursor = request.AfterCursor
                 })
-        | EndpointId.Actor(ActorEndpoint.Query QueryTaskId.PeopleHistory) ->
+        | DisclosureExportQuery.PeopleHistory ->
             Frames.value Api.peopleHistory frame
             |> Option.map (fun request ->
                 ExportSelection.PeopleHistory request,
@@ -153,7 +153,6 @@ module internal VerbRunner =
                     Limit = request.Limit
                     AfterCursor = request.AfterCursor
                 })
-        | _ -> None
 
     let private exportCsv
         (io: VerbConsole)
@@ -164,8 +163,13 @@ module internal VerbRunner =
         task {
             let frame = prepared.Invocation
 
-            match exportSelection frame with
-            | None -> return ExitCode.value ExitCode.Usage
+            let query =
+                match (Frames.endpoint frame).Id with
+                | EndpointId.Actor(ActorEndpoint.Query task) -> DisclosureExportQuery.ofTask task
+                | _ -> None
+
+            match query |> Option.bind (exportSelection frame) with
+            | None -> return invalidOp "The grammar admits CSV only for an exported query."
             | Some(selection, page) ->
                 let window =
                     if prepared.All || page.AfterCursor.IsSome then

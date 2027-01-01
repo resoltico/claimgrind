@@ -330,10 +330,6 @@ module Access =
         | RecordGroup.Decision -> Capability.Decide
         | RecordGroup.Payment -> Capability.RecordPayment
 
-    let correctionGroups =
-        [ RecordGroup.Registration; RecordGroup.Decision ]
-        |> List.map (fun group -> group, correctionCapability group)
-
     let visibility principal (installation: InstallationAccessView) =
         let view = installation.View
 

@@ -7,8 +7,9 @@ the applicable final stages once, choosing CI or local execution as their owner.
 
 | Tool | Responsibility |
 | --- | --- |
-| [Automation contract](../tests/ClaimGrind.AcceptanceTests/AutomationContract/consumer.py) | Run the independent HTTPS and CLI witness with `bash eng/verify.sh automation-contract` |
+| [Automation contract](../tests/ClaimGrind.AcceptanceTests/AutomationContract/consumer.py) | Run the independent HTTPS and CLI witness with `bash eng/verify.sh browsers automation-contract` |
 | [verify.sh](verify.sh) | Preflight, shared restore/build work, checks and per-stage TRX reports |
+| [require-browsers.mjs](require-browsers.mjs) | Starts each browser that the selected stages need before they build, and refuses with the command that installs it |
 | [check-disclosure-boundary.sh](check-disclosure-boundary.sh) | Builds the server from an isolated source archive and requires the same build to reject a case-detail producer that returns its raw snapshot |
 | [native_test_report.py](native_test_report.py) | Requires every selected native test to pass in the fresh TRX report |
 | [versioning.py](versioning.py) | Evaluated product version, lockfile and toolchain version checks, and release-note extraction |

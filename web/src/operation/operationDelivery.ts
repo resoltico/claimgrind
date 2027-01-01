@@ -12,7 +12,6 @@ export const sameRequest = (left: EffectIdentity, right: EffectIdentity): boolea
   sameOwnerScope(left.owner, right.owner) &&
   left.id === right.id &&
   left.contextGeneration === right.contextGeneration &&
-  left.credential === right.credential &&
   left.target === right.target;
 export const deliveryCompleting = (
   delivery: OperationDelivery,

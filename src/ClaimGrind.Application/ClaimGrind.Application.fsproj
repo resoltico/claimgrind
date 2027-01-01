@@ -52,6 +52,7 @@
     <Compile Include="Storage/RecoveryWitness.fs" />
     <Compile Include="Storage/EncryptionBudget.fs" />
     <Compile Include="Storage/RegisterMaintenanceStore.fs" />
+    <Compile Include="SessionLimits.fs" />
     <Compile Include="Storage/SessionStore.fs" />
     <Compile Include="Reads/AssigneeSelectionSql.fs" />
     <Compile Include="Reads/CaseSelectionSql.fs" />
@@ -84,6 +85,7 @@
     <Compile Include="Work/CaseWorkReadModels.fs" />
     <Compile Include="Reads/QueryResults.fs" />
     <Compile Include="Reads/ReadApprovals.fs" />
+    <Compile Include="Reads/DisclosureRelease.fs" />
     <Compile Include="Reads/DisclosureReads.fs" />
     <Compile Include="Reads/CaseRecords.fs" />
     <Compile Include="Reads/RequestRefusals.fs" />
@@ -95,6 +97,7 @@
     <Compile Include="Reads/CaseReadContext.fs" />
     <Compile Include="Reads/AttachmentReads.fs" />
     <Compile Include="Reads/CaseLinkReads.fs" />
+    <Compile Include="Execution/ReviewDecisions.fs" />
     <Compile Include="Execution/OperationService.fs" />
     <Compile Include="Work/CaseWorkReads.fs" />
     <Compile Include="Reads/Advice.fs" />

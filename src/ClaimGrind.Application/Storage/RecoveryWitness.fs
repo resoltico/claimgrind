@@ -31,12 +31,29 @@ module internal WitnessPrimary =
         && observed.Timeline = expected.Timeline
 
     /// A PostgreSQL log sequence number in its text form, as an ordered value.
-    let private lsn (text: string) =
+    let logPosition (text: string) =
+        let half (value: string) =
+            match
+                UInt32.TryParse(
+                    value,
+                    Globalization.NumberStyles.AllowHexSpecifier,
+                    Globalization.CultureInfo.InvariantCulture
+                )
+            with
+            | true, part -> Some part
+            | _ -> None
+
         match text.Split '/' with
         | [| high; low |] ->
-            (UInt64.Parse(high, Globalization.NumberStyles.HexNumber) <<< 32)
-            + UInt64.Parse(low, Globalization.NumberStyles.HexNumber)
-        | _ -> raise (RecordCorruptException "Invalid log sequence number.")
+            match half high, half low with
+            | Some high, Some low -> Some((uint64 high <<< 32) ||| uint64 low)
+            | _ -> None
+        | _ -> None
+
+    let private storedPosition text =
+        logPosition text
+        |> Option.defaultWith (fun () ->
+            raise (RecordCorruptException "Invalid log sequence number."))
 
     /// Whether the witness recorded a flushed position beyond this primary's. The primary must be
     /// read after the witness answered: a position the witness recorded was flushed before it
@@ -44,7 +61,8 @@ module internal WitnessPrimary =
     /// meanwhile cannot make an honest primary look behind.
     let behind (recorded: string option) (readAfterwards: WitnessPrimary) =
         recorded
-        |> Option.exists (fun recorded -> lsn recorded > lsn readAfterwards.Flushed)
+        |> Option.exists (fun recorded ->
+            storedPosition recorded > storedPosition readAfterwards.Flushed)
 
     let configureDisclosure connection token =
         DatabaseSession.execute connection "SET LOCAL synchronous_commit = 'local'" [||] token
@@ -944,25 +962,6 @@ module internal WitnessRestore =
                     | _ -> None
             })
 
-    let private lsn (text: string) =
-        let hex (value: string) =
-            match
-                UInt32.TryParse(
-                    value,
-                    Globalization.NumberStyles.AllowHexSpecifier,
-                    Globalization.CultureInfo.InvariantCulture
-                )
-            with
-            | true, part -> Some part
-            | _ -> None
-
-        match text.Split '/' with
-        | [| high; low |] ->
-            match hex high, hex low with
-            | Some high, Some low -> Some((uint64 high <<< 32) ||| uint64 low)
-            | _ -> None
-        | _ -> None
-
     // PostgreSQL's history file names the parent, then records its final position on the child.
     let forkPoint (timeline: string) (history: string) =
         let parent =
@@ -986,7 +985,10 @@ module internal WitnessRestore =
                         Globalization.CultureInfo.InvariantCulture
                     )
                 with
-                | true, actual when actual = parent && (lsn fields[1]).IsSome -> Some fields[1]
+                | true, actual when
+                    actual = parent && (WitnessPrimary.logPosition fields[1]).IsSome
+                    ->
+                    Some fields[1]
                 | _ -> None
             else
                 None)
@@ -997,7 +999,11 @@ module internal WitnessRestore =
         | Some required, Some split when
             primary.SystemId = old.SystemId && primary.Timeline <> old.Timeline
             ->
-            match lsn required, lsn split, lsn primary.Flushed with
+            match
+                WitnessPrimary.logPosition required,
+                WitnessPrimary.logPosition split,
+                WitnessPrimary.logPosition primary.Flushed
+            with
             | Some needed, Some forked, Some flushed -> needed <= forked && forked <= flushed
             | _ -> false
         | _ -> false

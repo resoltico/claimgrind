@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.People.RecoverOwner
+module internal ClaimGrind.Domain.Tasks.People.RecoverOwner
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

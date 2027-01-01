@@ -32,7 +32,8 @@ type DatabaseSuccess =
 type Reply =
     | Succeeded of DatabaseSuccess
     | OutcomeUnknown of OperationId option
-    | Diverged of VerificationDivergence * elapsedMilliseconds: int64
+    /// Only a verification measures its time.
+    | Diverged of VerificationDivergence * elapsedMilliseconds: int64 option
     /// The register verified, but the recovery witness does not hold it as its active primary.
     | Unanchored of elapsedMilliseconds: int64
     /// The register verified alone: the witness fences the restore the operator named, so it
@@ -154,6 +155,9 @@ module Replies =
                          _.WaivedDisclosures
                          (integer 0L SafeInteger.Maximum))
             ]
+
+    // Accepted gaps and corrections are permanent, so their number only grows.
+    let private verificationNotices = list Int32.MaxValue verificationNotice
 
     let private divergenceCodec =
         (record (fun sequence finding attachment ->
@@ -399,7 +403,7 @@ module Replies =
                 | _ -> None)
                 (record (fun position notices elapsed -> position, notices, elapsed)
                  |> field "position" (fun (position, _, _) -> position) administrativePosition
-                 |> field "notices" (fun (_, notices, _) -> notices) (list 1000 verificationNotice)
+                 |> field "notices" (fun (_, notices, _) -> notices) verificationNotices
                  |> field
                      "elapsedMilliseconds"
                      (fun (_, _, elapsed) -> elapsed)
@@ -443,7 +447,7 @@ module Replies =
                         Attachment = attachment
                     },
                     elapsed)
-                 : Fields<VerificationDivergence * int64, _>)
+                 : Fields<VerificationDivergence * int64 option, _>)
                  |> field
                      "sequence"
                      (fst >> _.Sequence)
@@ -453,7 +457,7 @@ module Replies =
                      ))
                  |> field "finding" (fst >> _.Finding) (enumeration VerificationFinding.all)
                  |> field "attachment" (fst >> _.Attachment) (nullable attachmentEvidence)
-                 |> field "elapsedMilliseconds" snd (integer 0L SafeInteger.Maximum))
+                 |> optionalField "elapsedMilliseconds" snd (integer 0L SafeInteger.Maximum))
         ]
 
     let private witnessVariants =
@@ -468,7 +472,7 @@ module Replies =
                 (record (fun position notices (_: WitnessAgreement) elapsed ->
                     position, notices, elapsed)
                  |> field "position" (fun (position, _, _) -> position) administrativePosition
-                 |> field "notices" (fun (_, notices, _) -> notices) (list 1000 verificationNotice)
+                 |> field "notices" (fun (_, notices, _) -> notices) verificationNotices
                  |> field
                      "witness"
                      (fun _ -> WitnessAgreement.RestoreFenced)
@@ -520,14 +524,64 @@ module Replies =
             "DatabaseReply"
             (successVariants @ operationVariants @ witnessVariants @ discoveryVariants)
 
+    let private faultExitCode =
+        function
+        | OperatorFault.InvocationInvalid -> ExitCode.Usage
+        | OperatorFault.Cancelled -> ExitCode.Cancelled
+        | OperatorFault.Unavailable
+        | OperatorFault.IntegrityFailure
+        | OperatorFault.InternalFailure -> ExitCode.Failed
+        | OperatorFault.ConnectionFileRequired
+        | OperatorFault.ConnectionFileRefused
+        | OperatorFault.ConnectionFileInvalid
+        | OperatorFault.DataKeyFileRequired
+        | OperatorFault.DataKeyFileInvalid
+        | OperatorFault.DataKeyInvalid
+        | OperatorFault.EncryptionBudgetExhausted
+        | OperatorFault.LedgerKeyFileRequired
+        | OperatorFault.LedgerKeyFileInvalid
+        | OperatorFault.LedgerKeyMismatch
+        | OperatorFault.ConnectionInvalid
+        | OperatorFault.ConnectionRejected
+        | OperatorFault.UnsafeTransport
+        | OperatorFault.PermissionDenied
+        | OperatorFault.TimeZoneInvalid
+        | OperatorFault.InitialOwnerInvalid
+        | OperatorFault.OwnerIssuerRequired
+        | OperatorFault.OwnerIssuerTooLong
+        | OperatorFault.OwnerIssuerInvalidCharacters
+        | OperatorFault.OwnerIssuerAbsoluteHttpsRequired
+        | OperatorFault.OwnerIssuerUserInformationQueryOrFragment
+        | OperatorFault.OwnerIssuerOriginSlashRequired
+        | OperatorFault.OwnerIssuerNonCanonical
+        | OperatorFault.OwnerSignInIdInvalid
+        | OperatorFault.OwnerRecoveryRefused
+        | OperatorFault.OwnerRecoveryNameRequired
+        | OperatorFault.OwnerRecoveryIdentityReserved
+        | OperatorFault.PersonNotFound
+        | OperatorFault.AccessEndRefused
+        | OperatorFault.AlreadyInitialized
+        | OperatorFault.UnsupportedServer
+        | OperatorFault.UnsupportedDatabase
+        | OperatorFault.SchemaMismatch
+        | OperatorFault.FormatMismatch
+        | OperatorFault.WitnessMismatch
+        | OperatorFault.InstallationInvalid
+        | OperatorFault.HeadMismatch
+        | OperatorFault.MaintenanceRequired
+        | OperatorFault.MaintenanceConflict
+        | OperatorFault.StaleRecoveryPreparation
+        | OperatorFault.AttachmentFileRefused
+        | OperatorFault.AttachmentRepairRefused
+        | OperatorFault.CheckpointFileRefused
+        | OperatorFault.CheckpointInvalid -> ExitCode.Rejected
+
     let exitCode =
         function
         | Reply.Succeeded _
         | Reply.RegisterVerified _ -> ExitCode.Success
         | Reply.Fault(_, Some _) -> ExitCode.Configuration
-        | Reply.Fault((OperatorFault.Unavailable | OperatorFault.IntegrityFailure | OperatorFault.InternalFailure | OperatorFault.Cancelled),
-                      None) -> ExitCode.Failed
-        | Reply.Fault _ -> ExitCode.Rejected
+        | Reply.Fault(fault, None) -> faultExitCode fault
         | Reply.Usage _ -> ExitCode.Usage
         | Reply.OutcomeUnknown _ -> ExitCode.OutcomeUnknown
         | Reply.Diverged _
@@ -587,7 +641,7 @@ module Replies =
             encode (Reply.RegisterVerified(position, notices, elapsed))
         | VerificationResult.Verified(position, notices), WitnessAgreement.Agrees ->
             encode (Reply.Succeeded(DatabaseSuccess.Verified(position, notices, elapsed)))
-        | VerificationResult.Diverged finding, _ -> encode (Reply.Diverged(finding, elapsed))
+        | VerificationResult.Diverged finding, _ -> encode (Reply.Diverged(finding, Some elapsed))
 
     let rebuild =
         function
@@ -596,12 +650,12 @@ module Replies =
                  Position = position
              } -> encode (Reply.Succeeded(DatabaseSuccess.ProjectionsCurrent position))
         | Ok report -> encode (Reply.Succeeded(DatabaseSuccess.Rebuilt report))
-        | Error finding -> encode (Reply.Diverged(finding, 0L))
+        | Error finding -> encode (Reply.Diverged(finding, None))
 
     let restoreAdmission =
         function
         | Ok report -> encode (Reply.Succeeded(DatabaseSuccess.RestoredInstallationAdmitted report))
-        | Error finding -> encode (Reply.Diverged(finding, 0L))
+        | Error finding -> encode (Reply.Diverged(finding, None))
 
     let usage error = encode (Reply.Usage error)
 
@@ -635,4 +689,4 @@ module Replies =
     let attachmentRepair =
         function
         | Ok report -> encode (Reply.Succeeded(DatabaseSuccess.AttachmentRepaired report))
-        | Error finding -> encode (Reply.Diverged(finding, 0L))
+        | Error finding -> encode (Reply.Diverged(finding, None))

@@ -20,7 +20,7 @@ module OperationPublicCodecs =
                     Error
                         {
                             Path = path
-                            Reason = "Invalid task token."
+                            Reason = ProblemReason.Rejected "Invalid task token."
                         }
                 ))
             TaskId.token
@@ -39,7 +39,7 @@ module OperationPublicCodecs =
         |> buildResult (fun path _ ->
             {
                 Path = path
-                Reason = "Invalid compartment descriptor."
+                Reason = ProblemReason.Rejected "Invalid compartment descriptor."
             })
 
     let private partIdentity kind =
@@ -108,7 +108,7 @@ module OperationPublicCodecs =
                 (PartCodecs.retained kind)
             |> optionalField "erases" _.Erases PartCodecs.owner
             |> optionalField "compartment" _.Compartment (integer 0L 1L |> map int int64)
-            |> buildResult (fun path reason -> { Path = path; Reason = reason })
+            |> buildResult Problem.rejected
             |> named ("PartEffect." + PartKind.token kind)
 
         Vocabulary.all PartKind.vocabulary
@@ -149,7 +149,7 @@ module OperationPublicCodecs =
                                 }
                             Compartment = members.Compartment
                         }
-                | None -> Error { Path = path; Reason = missingValue })
+                | None -> Error(Problem.rejected path missingValue))
             (fun (value: RecordedPart) ->
                 {
                     Aggregate = value.Change.Aggregate

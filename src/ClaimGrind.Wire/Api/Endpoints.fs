@@ -89,6 +89,7 @@ type IEndpointOutputVisitor<'result> =
 
 type IEndpointOutput =
     abstract Class: ReplyKind
+    abstract Fault: CoreFault option
     abstract Accept<'result> : IEndpointOutputVisitor<'result> -> 'result
 
 module EndpointValues =
@@ -114,9 +115,11 @@ module EndpointValues =
 
     let output (endpoint: Endpoint<'input, 'output>) value =
         let classification = endpoint.Classify value
+        let fault = endpoint.Fault value
 
         { new IEndpointOutput with
             member _.Class = classification
+            member _.Fault = fault
 
             member _.Accept<'result>(visitor: IEndpointOutputVisitor<'result>) =
                 visitor.Visit(endpoint, value)

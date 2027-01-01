@@ -40,11 +40,6 @@ module internal QueryResults =
 
     let invalidLimit () = Outcome.Rejected invalidLimitRefusal
 
-    let parseReference value =
-        CaseReference.parse value
-        |> Result.mapError (fun violation ->
-            Refusal.invalidInput (InputTarget.Field BusinessField.CaseReference, violation))
-
     let unavailableFor actor =
         match AccessView.inactiveRefusal actor with
         | Some refusal -> Outcome.Rejected refusal
@@ -53,6 +48,19 @@ module internal QueryResults =
     let unauthorizedFor actor capability =
         AccessView.inactiveRefusal actor
         |> Option.defaultValue (Refusal.Access(AccessRefusal.NotAuthorized capability))
+
+    /// The capability that a read of the register needs.
+    let private registerCapability task =
+        match QueryTaskId.entry task with
+        | ReadEntry.Register capability -> capability
+        | ReadEntry.SelectedCase
+        | ReadEntry.Requester -> invalidOp "Only a read of the register has one capability."
+
+    let refusedEntry actor task =
+        unauthorizedFor actor (registerCapability task)
+
+    let mayEnter principal actor task =
+        Access.can principal actor (registerCapability task) Scope.Installation
 
     let currentActor principal actor =
         match AccessView.inactiveRefusal actor with

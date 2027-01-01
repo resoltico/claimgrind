@@ -43,7 +43,7 @@ module internal RequestRefusals =
     let protectedRead services token refusal =
         task {
             let! outcome = read services token refusal
-            return DisclosureReads.safeOutcome outcome
+            return DisclosureRelease.safeOutcome outcome
         }
 
     let protectedLimit services token =

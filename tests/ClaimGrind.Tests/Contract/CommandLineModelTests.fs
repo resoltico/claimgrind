@@ -153,7 +153,7 @@ let tests =
                                 Finding = VerificationFinding.Head
                                 Attachment = None
                             },
-                            12L
+                            Some 12L
                         )
                         Reply.Usage
                             {

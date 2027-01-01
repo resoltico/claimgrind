@@ -283,7 +283,7 @@ afterEach(() => {
 });
 it("loads no grants without explicit core-offered selection and discards a late prior target", async () => {
   reads();
-  const old = pending<Awaited<ReturnType<typeof service.peopleGrants>>>();
+  const old = pending<ApiResult<ServiceResponse<"people.grants">>>();
   const request = mockEndpoint("people.grants")
     .mockImplementationOnce(() => old.promise)
     .mockResolvedValueOnce(grants(second));
@@ -343,7 +343,7 @@ it("masks roles on a transient error and reloads the same page", async () => {
 
 it("loads and clears the selected grant page without request-per-row reads", async () => {
   reads();
-  const reload = pending<Awaited<ReturnType<typeof service.peopleGrants>>>();
+  const reload = pending<ApiResult<ServiceResponse<"people.grants">>>();
   const request = mockEndpoint("people.grants")
     .mockResolvedValueOnce(grants(first, "next"))
     .mockResolvedValueOnce(grants(first, null, "SECOND", "20000000-0000-4000-8000-000000000002"))
@@ -405,7 +405,7 @@ it.each(["session", "access"])(
   "clears all selected disclosures on %s refusal while preserving exact uncertain mutation bytes",
   async (kind) => {
     reads();
-    const late = pending<Awaited<ReturnType<typeof service.peopleGrants>>>();
+    const late = pending<ApiResult<ServiceResponse<"people.grants">>>();
     const grant = mockEndpoint("people.grants")
       .mockResolvedValueOnce(grants(first, "next"))
       .mockReturnValueOnce(late.promise);
@@ -446,7 +446,7 @@ it.each(["session", "access"])(
 );
 it("ignores an in-flight grant page after an accepted people mutation resets selection", async () => {
   reads();
-  const old = pending<Awaited<ReturnType<typeof service.peopleGrants>>>();
+  const old = pending<ApiResult<ServiceResponse<"people.grants">>>();
   const request = mockEndpoint("people.grants")
     .mockResolvedValueOnce(grants(first, "next"))
     .mockReturnValueOnce(old.promise);
@@ -478,7 +478,7 @@ it("ignores an in-flight grant page after an accepted people mutation resets sel
 
 it("clears pending pagination on back and never restores it on late completion", async () => {
   reads();
-  const late = pending<Awaited<ReturnType<typeof service.peopleGrants>>>();
+  const late = pending<ApiResult<ServiceResponse<"people.grants">>>();
   const request = mockEndpoint("people.grants")
     .mockResolvedValueOnce(grants(first, "next"))
     .mockReturnValueOnce(late.promise);
@@ -543,7 +543,7 @@ it("returns focus to the originating grant control when it is still present", as
 it("focuses the stable actors heading during a pending reload and keeps it after the late page", async () => {
   reads();
   mockEndpoint("people.grants").mockResolvedValue(grants(first));
-  const late = pending<Awaited<ReturnType<typeof service.peopleList>>>();
+  const late = pending<ApiResult<ServiceResponse<"people.list">>>();
   let refresh: () => void = () => {
     throw new Error("Refresh driver not mounted");
   };

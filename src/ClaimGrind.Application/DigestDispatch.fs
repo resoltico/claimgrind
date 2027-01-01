@@ -31,7 +31,7 @@ module internal DigestDispatch =
                     deadline.CancelAfter remaining
 
                     match!
-                        DisclosureReads.releaseDigest
+                        DisclosureRelease.releaseDigest
                             (acknowledge deadline.Token)
                             authorization.Payload
                     with

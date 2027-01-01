@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.People.Disable
+module internal ClaimGrind.Domain.Tasks.People.Disable
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Changes

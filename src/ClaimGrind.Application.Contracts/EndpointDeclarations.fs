@@ -102,7 +102,7 @@ module EndpointDeclarations =
     let private ordinaryPage =
         paging Paging.MaximumActorCursorCharacters Paging.MaximumPageSize Paging.DefaultPageSize
 
-    let private query id inputs page csv =
+    let private query id inputs page =
         {
             Id = QueryTaskId.key id
             Kind = EndpointKind.Query
@@ -113,15 +113,15 @@ module EndpointDeclarations =
                         Source = InputSource.Authored
                     })
             Page = page
-            Csv = csv
+            Csv = DisclosureExportQuery.ofTask id |> Option.isSome
             RequiresApproval = QueryTaskId.requiresApproval id
         }
 
     let queries =
         [
-            query QueryTaskId.CaseGet [ caseTarget ] None false
-            query QueryTaskId.CaseAssignees (caseTarget :: page) ordinaryPage false
-            query QueryTaskId.CaseParties (caseTarget :: page) ordinaryPage false
+            query QueryTaskId.CaseGet [ caseTarget ] None
+            query QueryTaskId.CaseAssignees (caseTarget :: page) ordinaryPage
+            query QueryTaskId.CaseParties (caseTarget :: page) ordinaryPage
             query
                 QueryTaskId.CaseList
                 (worklist @ [ optional TaskInputId.Traversal ] @ page)
@@ -129,7 +129,6 @@ module EndpointDeclarations =
                     Paging.MaximumCaseCursorCharacters
                     Paging.MaximumPageSize
                     Paging.DefaultPageSize)
-                true
             query
                 QueryTaskId.CaseSummary
                 (worklist @ [ optional TaskInputId.GroupBy ] @ page)
@@ -137,7 +136,6 @@ module EndpointDeclarations =
                     Paging.MaximumCaseCursorCharacters
                     Paging.MaximumPageSize
                     Paging.DefaultPageSize)
-                true
             query
                 QueryTaskId.CaseTimeline
                 (caseTarget :: optional TaskInputId.TimelineFilter :: page)
@@ -145,8 +143,7 @@ module EndpointDeclarations =
                     Paging.MaximumTimelineCursorCharacters
                     Paging.MaximumPageSize
                     Paging.DefaultPageSize)
-                true
-            query QueryTaskId.CaseAttachments [ caseTarget ] None false
+            query QueryTaskId.CaseAttachments [ caseTarget ] None
             query
                 QueryTaskId.CaseNotes
                 (caseTarget :: page)
@@ -154,7 +151,6 @@ module EndpointDeclarations =
                     Paging.MaximumActorCursorCharacters
                     NotePaging.MaximumLimit
                     NotePaging.DefaultLimit)
-                false
             query
                 QueryTaskId.CasePayments
                 (caseTarget :: page)
@@ -162,7 +158,6 @@ module EndpointDeclarations =
                     Paging.MaximumActorCursorCharacters
                     PaymentPaging.MaximumLimit
                     PaymentPaging.DefaultLimit)
-                false
             query
                 QueryTaskId.ReminderList
                 ([
@@ -182,18 +177,15 @@ module EndpointDeclarations =
                     Paging.MaximumCaseCursorCharacters
                     Paging.MaximumPageSize
                     Paging.DefaultPageSize)
-                true
             query
                 QueryTaskId.ReminderGet
                 [ caseTarget; required (target InputTarget.ReminderId) ]
                 None
-                false
             query
                 QueryTaskId.WorkViews
                 [ optional TaskInputId.CountCases; optional TaskInputId.CountReminders ]
                 None
-                false
-            query QueryTaskId.OperationGet [ required (target InputTarget.OperationId) ] None false
+            query QueryTaskId.OperationGet [ required (target InputTarget.OperationId) ] None
             query
                 QueryTaskId.PeopleList
                 ([
@@ -202,9 +194,8 @@ module EndpointDeclarations =
                  ]
                  @ page)
                 ordinaryPage
-                false
-            query QueryTaskId.PeopleGrants (required TaskInputId.ActorId :: page) ordinaryPage false
-            query QueryTaskId.PeopleHistory (optional TaskInputId.ActorId :: page) ordinaryPage true
+            query QueryTaskId.PeopleGrants (required TaskInputId.ActorId :: page) ordinaryPage
+            query QueryTaskId.PeopleHistory (optional TaskInputId.ActorId :: page) ordinaryPage
             query
                 QueryTaskId.PeopleRequests
                 (optional TaskInputId.Traversal :: page)
@@ -212,7 +203,6 @@ module EndpointDeclarations =
                     Paging.MaximumAccessRequestCursorCharacters
                     Paging.MaximumPageSize
                     Paging.DefaultPageSize)
-                false
             query
                 QueryTaskId.DisclosureTrail
                 ([
@@ -230,8 +220,7 @@ module EndpointDeclarations =
                     Paging.MaximumDisclosureTrailCursorCharacters
                     Paging.MaximumPageSize
                     Paging.DefaultPageSize)
-                false
-            query QueryTaskId.Context [] None false
+            query QueryTaskId.Context [] None
         ]
 
     let commands =

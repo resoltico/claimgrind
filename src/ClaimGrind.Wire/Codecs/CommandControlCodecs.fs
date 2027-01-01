@@ -20,7 +20,7 @@ module internal CommandControlCodecs =
         |> buildResult (fun path _ ->
             {
                 Path = path
-                Reason = "Invalid principal representation."
+                Reason = ProblemReason.Rejected "Invalid principal representation."
             })
 
     let forTask =

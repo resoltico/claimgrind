@@ -110,8 +110,9 @@ const Feedback = () => {
 const workspace = (
   actorId: string | null = activeRequester.subject.actorId,
   credential = "owner-a",
+  epoch = 0,
 ) => (
-  <TestSession credential={credential}>
+  <TestSession credential={credential} epoch={epoch}>
     <RequesterContext
       value={
         actorId === null
@@ -162,7 +163,7 @@ it("does not carry retained receipt identity into another verified actor or cred
   view.rerender(workspace());
   expect(screen.queryByText("Owner private receipt")).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(1);
-  view.rerender(workspace(activeRequester.subject.actorId, "owner-b"));
+  view.rerender(workspace(activeRequester.subject.actorId, "owner-b", 1));
   expect(screen.queryByText("Owner private receipt")).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(1);
 });

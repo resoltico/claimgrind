@@ -302,37 +302,15 @@ module internal OperationService =
                         return Outcome.Rejected(Refusal.AttachmentDuplicate id), evidence
                     | _ -> return Outcome.Failed CoreFault.StoreIntegrityError, None
                 | None ->
-                    let target =
-                        match plan.Before, plan.After with
-                        | _, AggregateState.Family(Some family) ->
-                            ReviewTarget.Case(family.Id, family.Reference)
-                        | AggregateState.Person before, AggregateState.Person _ ->
-                            ReviewTarget.Person(
-                                before
-                                |> Option.map (fun person -> Actor.currentReference person.Actor)
-                            )
-                        | _ -> invalidOp "An admitted decision has no resulting aggregate."
+                    let target = ReviewDecisions.target plan.Before plan.After
 
-                    let targets =
-                        descriptions
-                        |> List.collect (fun part ->
-                            match part.Description with
-                            | ClaimGrind.Domain.Changes.PartDescription.Link link ->
-                                [ link.Before; link.After ] |> List.choose (Option.map _.Target)
-                            | _ -> [])
-                        |> List.distinct
+                    let! visible =
+                        CaseLinkStorage.visibleTargets
+                            tx
+                            services.Principal
+                            (ReviewDecisions.linkTargets descriptions)
 
-                    let! visible = CaseLinkStorage.visibleTargets tx services.Principal targets
-
-                    let descriptions =
-                        descriptions
-                        |> List.filter (fun part ->
-                            match part.Description with
-                            | ClaimGrind.Domain.Changes.PartDescription.Link link ->
-                                [ link.Before; link.After ]
-                                |> List.choose id
-                                |> List.forall (fun content -> Set.contains content.Target visible)
-                            | _ -> true)
+                    let descriptions = ReviewDecisions.withVisibleLinks visible descriptions
 
                     let! references =
                         ChangeReferenceReads.read tx plan.Changes.Head.Aggregate descriptions
@@ -340,88 +318,12 @@ module internal OperationService =
                     let! payees =
                         match target with
                         | ReviewTarget.Case(id, _) ->
-                            let payments =
-                                descriptions
-                                |> List.choose (fun part ->
-                                    match part.Description with
-                                    | PartDescription.Payment description -> description.Entry
-                                    | _ -> None)
-
-                            PaymentStorage.payees tx.Connection id payments tx.CancellationToken
+                            PaymentStorage.payees
+                                tx.Connection
+                                id
+                                (ReviewDecisions.payments descriptions)
+                                tx.CancellationToken
                         | _ -> System.Threading.Tasks.Task.FromResult []
-
-                    let paymentCurrencyMismatch =
-                        match plan.After with
-                        | AggregateState.Family(Some family) ->
-                            family.Case.Value.Content
-                            |> Option.bind (fun case ->
-                                descriptions
-                                |> List.tryPick (fun part ->
-                                    match part.Description with
-                                    | PartDescription.Payment payment when
-                                        (payment.Removed |> Option.bind _.After) = Some false
-                                        ->
-                                        payment.Entry
-                                        |> Option.bind (fun entry ->
-                                            FinancialPosition.paymentCurrencyMismatch
-                                                (PaymentEntry.money entry |> Money.currencyValue)
-                                                case.Finance)
-                                    | _ -> None))
-                        | _ -> None
-
-                    let peopleAccess =
-                        match plan.Before, plan.After with
-                        | AggregateState.Person before, AggregateState.Person after ->
-                            let proposed = after |> Option.map Person.access
-
-                            let assignments =
-                                descriptions
-                                |> List.collect (fun part ->
-                                    match part.Description with
-                                    | PartDescription.Person person -> person.Grants
-                                    | _ -> [])
-
-                            Some
-                                {
-                                    AssignmentChanged =
-                                        if assignments.IsEmpty then
-                                            None
-                                        else
-                                            Some(
-                                                assignments
-                                                |> List.exists (fun grant ->
-                                                    grant.Before <> grant.After)
-                                            )
-                                    Capabilities =
-                                        Access.review
-                                            (before |> Option.map Person.access)
-                                            proposed
-                                            (assignments |> List.map _.Grant)
-                                    RestrictedGrants =
-                                        proposed
-                                        |> Option.toList
-                                        |> List.collect (fun actor ->
-                                            let kind, _, _ = PrincipalKey.parts actor.Principal
-
-                                            assignments
-                                            |> List.filter _.After
-                                            |> List.map _.Grant
-                                            |> GrantRestriction.forGrants kind)
-                                }
-                        | _ -> None
-
-                    let changesOwnSignInIdentity =
-                        plan.Frame.Requester.Actor
-                        |> Option.exists (fun actor ->
-                            descriptions
-                            |> List.exists (fun part ->
-                                match part.Description with
-                                | ClaimGrind.Domain.Changes.PartDescription.Person description ->
-                                    part.PartId = ActorId.value actor.ActorId
-                                    && ClaimGrind.Domain.Changes
-                                        .PersonDescription.changesSignInIdentity
-                                        description
-                                | _ -> false))
 
                     return
                         Outcome.Succeeded(
@@ -430,27 +332,26 @@ module internal OperationService =
                                     OperationReview.Task = plan.Frame.Declaration.Id
                                     Target = target
                                     References = references
-                                    Binding =
-                                        match binding with
-                                        | Binding.CaseErase(_, _, ErasureReview.Token token) ->
-                                            match plan.Frame.Binding with
-                                            | Binding.CaseErase(target, revision, _) ->
-                                                Binding.CaseErase(
-                                                    target,
-                                                    revision,
-                                                    ErasureReview.Token token
-                                                )
-                                            | _ -> invalidOp "Reviewed erasure lost its binding."
-                                        | _ -> plan.Frame.Binding
+                                    Binding = ReviewDecisions.binding binding plan.Frame.Binding
                                     Changes = descriptions
                                     Opening = None
                                     ReviewFacts =
                                         Registry.reviewFacts plan.Frame.Declaration.Id descriptions
-                                    ChangesOwnSignInIdentity = changesOwnSignInIdentity
+                                    ChangesOwnSignInIdentity =
+                                        ReviewDecisions.changesOwnSignInIdentity
+                                            plan.Frame.Requester.Actor
+                                            descriptions
                                     PaymentPayees = payees
-                                    PaymentCurrencyMismatch = paymentCurrencyMismatch
+                                    PaymentCurrencyMismatch =
+                                        ReviewDecisions.paymentCurrencyMismatch
+                                            plan.After
+                                            descriptions
                                     AttachmentNameChange = attachmentNameChange
-                                    PeopleAccess = peopleAccess
+                                    PeopleAccess =
+                                        ReviewDecisions.peopleAccess
+                                            plan.Before
+                                            plan.After
+                                            descriptions
                                     Context = ServiceContext.runtime services tx.ObservedAt
                                 }
                         ),
@@ -639,7 +540,7 @@ module internal OperationService =
                     }
 
             let! released = DisclosureReads.complete services token result
-            return DisclosureReads.executeReceipt replayed released
+            return DisclosureRelease.executeReceipt replayed released
         }
 
     let private releaseRefusal (services: ServiceContext) observe token =
@@ -653,7 +554,7 @@ module internal OperationService =
                     }
 
             let! released = DisclosureReads.complete services token result
-            return DisclosureReads.executeRefusal released
+            return DisclosureRelease.executeRefusal released
         }
 
     let private observeConflict services binding refusal tx =
@@ -713,7 +614,7 @@ module internal OperationService =
                 task {
                     if ct.IsCancellationRequested then
                         return
-                            DisclosureReads.safeExecute (
+                            DisclosureRelease.safeExecute (
                                 ExecuteResult.Failed CoreFault.StoreUnavailable
                             )
                     else
@@ -755,16 +656,17 @@ module internal OperationService =
                         | Error refusal ->
                             match! RequestRefusals.write services ct refusal with
                             | Ok(Verdict.Refuse refusal) ->
-                                return DisclosureReads.safeExecute (ExecuteResult.Rejected refusal)
+                                return
+                                    DisclosureRelease.safeExecute (ExecuteResult.Rejected refusal)
                             | Ok(Verdict.Fail fault) ->
-                                return DisclosureReads.safeExecute (ExecuteResult.Failed fault)
+                                return DisclosureRelease.safeExecute (ExecuteResult.Failed fault)
                             | Ok _ ->
                                 return
-                                    DisclosureReads.safeExecute (
+                                    DisclosureRelease.safeExecute (
                                         ExecuteResult.Failed CoreFault.StoreIntegrityError
                                     )
                             | Error failure ->
-                                return DisclosureReads.safeExecute (mutationFailure failure)
+                                return DisclosureRelease.safeExecute (mutationFailure failure)
                         | Ok(selected, operation, input, verified) ->
                             match!
                                 settle
@@ -800,14 +702,15 @@ module internal OperationService =
                                             id)
                                         ct
                             | Ok(Verdict.Refuse refusal) ->
-                                return DisclosureReads.safeExecute (ExecuteResult.Rejected refusal)
+                                return
+                                    DisclosureRelease.safeExecute (ExecuteResult.Rejected refusal)
                             | Ok(Verdict.Fail fault) ->
-                                return DisclosureReads.safeExecute (ExecuteResult.Failed fault)
+                                return DisclosureRelease.safeExecute (ExecuteResult.Failed fault)
                             | Error failure ->
-                                return DisclosureReads.safeExecute (mutationFailure failure)
+                                return DisclosureRelease.safeExecute (mutationFailure failure)
                 }
 
-            return DisclosureReads.execute submission.OperationId outcome
+            return DisclosureRelease.execute submission.OperationId outcome
         }
 
     let executeSubmission services submission ct = execute services submission None ct
@@ -851,7 +754,9 @@ module internal OperationService =
                 task {
                     if ct.IsCancellationRequested then
                         return
-                            DisclosureReads.safeOutcome (Outcome.Failed CoreFault.StoreUnavailable)
+                            DisclosureRelease.safeOutcome (
+                                Outcome.Failed CoreFault.StoreUnavailable
+                            )
                     else
                         let prepared =
                             admitted submission
@@ -887,7 +792,7 @@ module internal OperationService =
                             return! DisclosureReads.complete services ct result
                 }
 
-            return DisclosureReads.preview submission.OperationId outcome
+            return DisclosureRelease.preview submission.OperationId outcome
         }
 
     let private initialOwnerInput (services: ServiceContext) (profile: ActorProfileInput) roles =

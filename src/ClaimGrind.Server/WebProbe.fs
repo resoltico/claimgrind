@@ -1,5 +1,6 @@
 namespace ClaimGrind.Server
 
+open ClaimGrind.CommandLine
 open ClaimGrind.HostSecurity
 open ClaimGrind.Domain
 open ClaimGrind.Wire
@@ -13,6 +14,14 @@ open ClaimGrind.Server.Composition
 
 /// A probe has no runtime factory, database credential reader or schema/people mutation.
 module internal WebProbe =
+    let private exitCode (response: HttpResponseMessage) =
+        ExitCode.value (
+            if response.StatusCode = HttpStatusCode.OK then
+                ExitCode.Success
+            else
+                ExitCode.Failed
+        )
+
     let run (path: string) =
         task {
             let target, rootPath = Configuration.probeConfiguration ()
@@ -36,10 +45,10 @@ module internal WebProbe =
                             HttpCompletionOption.ResponseHeadersRead
                         )
 
-                    return if response.StatusCode = HttpStatusCode.OK then 0 else 3
+                    return exitCode response
                 with
                 | :? HttpRequestException
-                | :? OperationCanceledException -> return 3
+                | :? OperationCanceledException -> return ExitCode.value ExitCode.Failed
             finally
                 trusted |> Option.iter _.Dispose()
         }
@@ -83,9 +92,9 @@ module internal WebProbe =
                 use! response = client.GetAsync(Uri("http://localhost" + path))
                 let! body = response.Content.ReadAsStringAsync()
                 Console.Out.WriteLine body
-                return if response.StatusCode = HttpStatusCode.OK then 0 else 3
+                return exitCode response
             with
             | :? HttpRequestException
             | :? OperationCanceledException
-            | :? Sockets.SocketException -> return 3
+            | :? Sockets.SocketException -> return ExitCode.value ExitCode.Failed
         }

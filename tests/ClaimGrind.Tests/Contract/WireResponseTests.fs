@@ -23,7 +23,11 @@ let private bytes (raw: string) = Encoding.UTF8.GetBytes raw
 let private accepted =
     function
     | Ok value -> value
-    | Error problem -> failtestf "Unexpected wire refusal at %s: %s" problem.Path problem.Reason
+    | Error problem ->
+        failtestf
+            "Unexpected wire refusal at %s: %s"
+            problem.Path
+            (ProblemReason.text problem.Reason)
 
 let private expectedExit =
     function

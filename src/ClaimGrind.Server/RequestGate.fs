@@ -89,7 +89,7 @@ module RequestGate =
     /// One credential mode per request. A failed bearer never falls back to a browser cookie.
     let internal credentialMode (context: HttpContext) =
         let suppliedBearer = context.Request.Headers.ContainsKey("Authorization")
-        let suppliedCookie = context.Request.Cookies.ContainsKey("__Host-ClaimGrindSession")
+        let suppliedCookie = context.Request.Cookies.ContainsKey(HttpNames.SessionCookie)
 
         match suppliedBearer, suppliedCookie with
         | true, true -> CredentialMode.Mixed
@@ -261,10 +261,8 @@ module RequestGate =
             Task.FromResult(Error GateFailure.BearerOriginPresent)
         | Ok() -> verifiedPrincipal configuration context
 
-    let internal antiforgeryHeader = "X-ClaimGrind-Antiforgery"
-
     let private hasSingletonAntiforgery context =
-        oneHeader antiforgeryHeader context
+        oneHeader HttpNames.AntiforgeryHeader context
         |> Option.exists (fun value -> not (value.Contains ','))
 
     let private verifyBrowserPost headerOnly configuration antiforgery context =

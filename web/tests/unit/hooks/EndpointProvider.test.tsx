@@ -161,7 +161,7 @@ const Leased = () => {
   const cache = useEndpointCache()!;
   useEffect(
     () =>
-      cache.registerView({
+      cache.views.register({
         key: "leased",
         leads: false,
         answer: () => cache.answer(`probe-${cache.display()}`),

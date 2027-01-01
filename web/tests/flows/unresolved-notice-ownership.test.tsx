@@ -66,7 +66,6 @@ const view = (
               : {
                   actorId: owner.subject.actorId,
                   installationId: owner.subject.installationId,
-                  credential,
                   sessionEpoch: epoch,
                   serviceOrigin: location.origin,
                 }

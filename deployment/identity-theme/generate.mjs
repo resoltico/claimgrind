@@ -83,6 +83,14 @@ ${variables("dark")}
 /* Keycloak keeps a button on one line. In some languages and fonts that is wider than a phone. */
 .pf-v5-c-login .pf-v5-c-button { white-space: normal; }
 .pf-v5-c-login__main { overflow-wrap: anywhere; }
+/* Keycloak puts this tooltip beside its button, which makes the page wider than a phone. */
+.kc-login-tooltip .kc-tooltip-text {
+  inset: auto;
+  inset-block-start: calc(100% + .25rem);
+  inset-inline-end: 0;
+  z-index: 1;
+}
+.kc-login-tooltip .kc-tooltip-text::after { display: none; }
 .pf-v5-c-login__container {
   grid-template-columns: minmax(0, 34rem);
   padding-inline: ${space};

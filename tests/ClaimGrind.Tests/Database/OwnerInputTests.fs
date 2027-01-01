@@ -83,8 +83,8 @@ let tests =
                     | other -> failtestf "Expected initialization: %A" other)
             testCase "the obsolete reference policy flag is refused" (fun () ->
                 Expect.equal
-                    (fault (flags @ [ "--case-reference-policy"; "CUSTOM_ALLOWED" ]))
-                    OperatorFault.InvocationInvalid
+                    (issue (flags @ [ "--case-reference-policy"; "CUSTOM_ALLOWED" ]))
+                    (UsageError.NotApplicable("arguments", "command"))
                     "Setup issues references without a policy selection")
             testCase
                 "owner flags are required without an operation identity or private principal file"
@@ -95,8 +95,8 @@ let tests =
                         "Missing owner identity"
 
                     Expect.equal
-                        (fault (flags @ [ "--operation-id"; Guid.NewGuid().ToString("D") ]))
-                        OperatorFault.InvocationInvalid
+                        (issue (flags @ [ "--operation-id"; Guid.NewGuid().ToString("D") ]))
+                        (UsageError.NotApplicable("arguments", "command"))
                         "Identity is minted inside initialization"
 
                     Expect.isTrue
@@ -107,17 +107,24 @@ let tests =
                          | _ -> false)
                         "Retired command refuses")
             testCase "initial roles reject unsupported and duplicate grants" (fun () ->
+                let refused =
+                    UsageError.InvalidChoice(
+                        "--owner-role",
+                        "",
+                        [ "CASE_HANDLER"; "PAYMENT_RECORDER"; "DATA_STEWARD"; "AUDITOR" ]
+                    )
+
                 for role in [ "OWNER"; "CASE_READER"; "CASE_REGISTRAR"; "case-handler" ] do
                     Expect.equal
-                        (fault (flags @ [ "--owner-role"; role ]))
-                        OperatorFault.InitialOwnerInvalid
-                        "Unsupported roles use the sanitized owner category"
+                        (issue (flags @ [ "--owner-role"; role ]))
+                        refused
+                        "An unsupported role is answered with the supported ones"
 
                 Expect.equal
-                    (fault (
+                    (issue (
                         flags @ [ "--owner-role"; "CASE_HANDLER"; "--owner-role"; "CASE_HANDLER" ]
                     ))
-                    OperatorFault.InitialOwnerInvalid
+                    refused
                     "Duplicate role is not silently discarded")
             testCase
                 "profile validation uses a sanitized owner category without authored values"

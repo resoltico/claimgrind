@@ -359,20 +359,27 @@ claimgrind-server end-access --actor-id ID
 - Each run is recorded as by the installation operator, also when nobody was signed in. It works
   during maintenance.
 
+## Replies and faults of the host commands
+
 Help and version are offline. Use `claimgrind-server version --json` for compiled release identity. Owner failures use a separate bounded envelope,
 with `kind: "OPERATOR_FAULT"` and a `fault` code. Local configuration faults also identify the
 setting and give guidance in `configuration`. The output contains no submitted values, paths,
-connection strings or provider messages. Syntax omissions still return structured usage. An
-application Owner alone grants no case access.
+connection strings or provider messages. A malformed command returns structured usage with exit 64,
+which names the option or operand at fault; text that no command declares is not repeated either.
+A well-formed command whose owner, time zone, key or checkpoint value is refused answers with the fault
+of that value and exit 2.
+Options may stand in any order. An application Owner alone grants no case access.
 
 Administration registers SIGINT/SIGTERM handling before database I/O on Unix and console cancellation
 on supported platforms. A command started with SIGINT ignored, as a non-interactive shell starts a
 background job, keeps ignoring it, as POSIX programs do; stop such a command with SIGTERM. A
 cancelled command answers within half a second, whatever the database or the
 network does. If the work has not ended by then, the process answers and exits, and the database rolls
-back the open transaction: the answer is `CANCELLED` when the command sent no COMMIT and
-`OUTCOME_UNKNOWN` when it did. A lock or statement timeout that ends a wait after cancellation was
-requested is also `CANCELLED`. Cancellation known before COMMIT is definite; lost confirmation after
+back the open transaction: the answer is `CANCELLED`, with exit 130, when the command sent no COMMIT and
+`OUTCOME_UNKNOWN` when it did. Some commands commit more than once, such as `initialize` with a witness.
+From the first COMMIT on, a cancellation, `UNAVAILABLE` or `INTERNAL_FAILURE` also becomes
+`OUTCOME_UNKNOWN`; a fault that names its cause keeps its name. A lock or statement timeout that ends a wait after cancellation was
+requested counts as that cancellation. Cancellation known before COMMIT is definite; lost confirmation after
 COMMIT dispatch remains `OUTCOME_UNKNOWN`. Confirmed commit success survives later cancellation or
 cleanup faults when the command finishes within that bound. Inspect status/checkpoint evidence before another uncertain
 administrative change. SIGKILL, power loss and forced termination cannot guarantee graceful cleanup or
@@ -384,11 +391,13 @@ an output reply. Stdout remains one JSON reply; storage diagnostics use stderr.
 | `CONNECTION_FILE_REQUIRED`, `CONNECTION_FILE_REFUSED`, `CONNECTION_FILE_INVALID` | Set `CLAIMGRIND_ADMIN_CONNECTION_FILE` to an absolute private file containing a nonempty UTF-8 connection string; check permissions. |
 | `CONNECTION_INVALID`, `CONNECTION_REJECTED`, `UNSAFE_TRANSPORT` | Check connection syntax, credentials, and `SSL Mode=VerifyFull;Channel Binding=Require` for remote hosts. |
 | `PERMISSION_DENIED` | Use the dedicated `claimgrind_admin` login directly. It must not own the database, belong to the owner or hold elevated attributes. |
-| `TIME_ZONE_INVALID`, `INITIAL_OWNER_INVALID`, `INVOCATION_INVALID` | Check the command's help, canonical IANA zone, owner principal/profile and supported roles. |
+| `TIME_ZONE_INVALID`, `INITIAL_OWNER_INVALID` | Check the canonical IANA zone, and the owner's name and contact. |
+| `INVOCATION_INVALID` | Set `CLAIMGRIND_RESTORE_TRANSITION` to the restore transition's UUID. |
 | `ALREADY_INITIALIZED` | Inspect status; initialization does not adopt or upgrade an existing schema. |
-| `UNSUPPORTED_DATABASE` | Use UTF8 encoding, the built-in C.UTF-8 locale, and a cluster with data checksums enabled. The owner command exits with code 2. Web startup reports `RUNTIME_UNSUPPORTED_DATABASE`. |
+| `UNSUPPORTED_DATABASE` | Use UTF8 encoding, the built-in C.UTF-8 locale, and a cluster with data checksums enabled. A register with a recovery witness also needs `fsync=on`. The owner command exits with code 2. Web startup reports `RUNTIME_UNSUPPORTED_DATABASE`. |
 | `UNSUPPORTED_SERVER`, `SCHEMA_MISMATCH`, `FORMAT_MISMATCH`, `INSTALLATION_INVALID` | Check the supported PostgreSQL version and the register's compatibility with the build. Format changes require a fresh installation. |
 | `WITNESS_MISMATCH` | Use the independent witness admitted for this register and compatible with the build. |
+| `ENCRYPTION_BUDGET_EXHAUSTED` | The active encryption generation has no room left. Pause the register and run `rotate-encryption-generation`. |
 | `CHECKPOINT_FILE_REFUSED`, `CHECKPOINT_INVALID` | Check the absolute private path, permissions and closed checkpoint JSON. |
 | `MAINTENANCE_REQUIRED` | Isolate traffic as required and enter register maintenance. |
 | `INTEGRITY_FAILURE`, `HEAD_MISMATCH` | Keep traffic isolated and investigate accepted history and independent checkpoints. |
@@ -620,11 +629,16 @@ In the evaluation realm, and as a recommendation for your own:
 - **The account page can remove a factor.** Someone at a signed-in, unattended browser can open that
   page while the provider's session lasts, up to 8 hours. The provider
   [records it](#what-the-provider-records). Have people sign out of the provider when they finish.
-- **Wrong passwords or codes lock an account for a while.** A stranger who knows a user name can so
-  keep out someone who has only a password and an authenticator app. A passkey still works during a
-  lockout. The sign-in page does not say that an account is locked, because that would tell a stranger
-  that it exists; the provider's events do. [Resetting the sign-in](#reset-a-persons-sign-in) ends a
-  lockout, and so does **Unlock** on the user's page in Keycloak's administration console.
+- **An authenticator code works once**, during its own 30 seconds and the 30 before and after them, so
+  a code that changes while someone types it still counts. In your own Keycloak realm, set the **Look
+  around window** of the OTP policy to 1; without it, an imported realm allows no difference at all.
+- **Wrong passwords or codes lock an account for a while**, for a minute after ten and then for
+  longer. That slows down guessing and does not end it. A stranger who knows a user name can so keep
+  out someone who has only a password and an authenticator app. A passkey still works during a
+  lockout. The sign-in page does not say that an account is locked, because that would tell a
+  stranger that it exists; the provider's events do. [Resetting the
+  sign-in](#reset-a-persons-sign-in) ends a lockout. At your own Keycloak, so does **Unlock** on the
+  user's page in the administration console, which the evaluation stack does not have.
 
 ### Approvals
 
@@ -678,8 +692,11 @@ node deployment/reset-sign-in.mjs CONFIG USERNAME
   account with a temporary password and a one-time code. If it is interrupted, the account stays
   disabled; run it again.
 - It first checks that the realm still asks everyone for what the [evaluation
-  realm](../deployment/identity-realm.mjs) declares. If someone changed that, it names the difference
-  and changes nothing.
+  realm](../deployment/identity-realm.mjs) declares, and has not loosened the limits on
+  authenticator codes, on wrong passwords and codes or on the addresses where passkeys work. The
+  realm must also let nobody register or reset their password without you. If someone changed any
+  of that, it names the difference and changes nothing. A stricter choice, such as fewer attempts
+  or a longer wait, is fine.
 - It works through a temporary administration client in Keycloak's `master` realm, `claimgrind-setup-`
   and eight characters. It prints that name first and its removal at the end. The next run removes a
   client that an interrupted one left, so run it once at a time.
@@ -691,8 +708,8 @@ node deployment/reset-sign-in.mjs CONFIG USERNAME
   it opens when they sign in again with what they set up.
 - **Set up the factor in one go.** The one-time code is used up as soon as it is entered. Whoever
   closes the page after that and before the passkey or authenticator app is set up cannot sign in any
-  more: the provider answers the password with "Cannot login, credential setup required". Run the
-  command again and hand over the new file.
+  more: the provider answers the password with "You cannot sign in: a credential must be set up
+  first". Run the command again and hand over the new file.
 - `--create` adds the account if the provider has none of that name. The provider asks the person for
   their email address and name at the first sign-in. Then
   [add the person](people-and-access.md#add-a-person) in ClaimGrind.
@@ -792,7 +809,7 @@ provider. The evaluation stack has Keycloak keep these events for 90 days in the
 
 - successful sign-ins and sign-outs;
 - a password, authenticator app or passkey that was added, changed or removed;
-- a temporary lockout after repeated wrong passwords;
+- a temporary lockout after repeated wrong passwords or codes;
 - every change that an operator makes through Keycloak's administration interface, without the
   values.
 
@@ -1437,7 +1454,8 @@ lose readiness together while alive, check the shared register and witness befor
 After recovery, wait for fresh successful observations.
 
 Budget reservations for random-IV durable encryption commit before taking the ledger head lock.
-Reservations are never refunded. Rotate the encryption generation when the budget is exhausted.
+Reservations are never refunded. Rotate the encryption generation when the budget is exhausted: owner
+commands then answer `ENCRYPTION_BUDGET_EXHAUSTED`.
 Older generations decrypt retained data and same-format backups. Store backups and their necessary
 wrapping keys together under your recovery policy. Rewrapping the installation root and rotating
 the active encryption generation are separate owner operations. Rotating the active generation
@@ -1773,10 +1791,12 @@ such as one refused as busy, is cut off at once. A large upload from Safari can 
 shown reason. The change was not made, but the page may list it as unconfirmed; checking it there
 settles it.
 
-When the writer refuses an attachment upload part-way, it gives back the transfer place at once and
-receives and discards the rest, until the transfer's 180-second deadline or one more maximum upload.
-Such a request keeps its ingress and principal slots. At most 32 of them, and four from one
-principal, are received at once; any further one ends as Kestrel ends an unread body.
+An attachment transfer gives back its place before its reply starts, so a client that reads the
+reply can start the next transfer at once. A download or preview keeps the place until its file is
+written. When the writer refuses an upload part-way, it then receives and discards the rest, until
+the transfer's 180-second deadline or one more maximum upload. Such a request keeps its ingress and
+principal slots. At most 32 of them, and four from one principal, are received at once; any further
+one ends as Kestrel ends an unread body.
 
 One principal can run two reads and queue another eight reads in arrival order. The process read
 queue holds up to 256 requests in arrival order. A read can wait up to five seconds across both

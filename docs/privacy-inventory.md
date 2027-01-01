@@ -5,7 +5,7 @@ and [CSV transport](../src/ClaimGrind.Server/ExportRoutes.fs) admit authenticate
 [application disclosure path](../src/ClaimGrind.Application/Reads/DisclosureReads.fs) commits an
 event after the authorization snapshot closes. The independent recovery witness acknowledges the
 committed observation before release. An event attests to an observation or release attempt.
-Only the disclosure coordinator can construct a released reply. Actor routes require that type for
+Only the [release module](../src/ClaimGrind.Application/Reads/DisclosureRelease.fs) can construct a released reply. Actor routes require that type for
 query results and unavailable-store fallbacks. Binary routes require it for content. Server export
 preparation receives scoped queries and passes its candidate bytes through a fresh release check.
 

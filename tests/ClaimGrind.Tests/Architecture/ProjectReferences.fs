@@ -41,6 +41,16 @@ let shippingConfigurations cli =
             "Release", Some runtime
     ]
 
+/// What a project declares for one configuration, after imports and conditions.
+type References =
+    {
+        Projects: Set<string>
+        Packages: Set<string>
+        Frameworks: Set<string>
+        /// Assemblies named directly, outside any package.
+        Assemblies: Set<string>
+    }
+
 /// Evaluate imports and conditions without maintaining a second project graph.
 let read (configuration, runtime) path =
     let arguments =
@@ -51,14 +61,22 @@ let read (configuration, runtime) path =
                 $"-property:RuntimeIdentifier={value}"
                 $"-property:ClaimGrindCliReleaseRid={value}"
             | None -> ()
-            "-getItem:ProjectReference"
+            "-getItem:ProjectReference,PackageReference,FrameworkReference,Reference"
         ]
 
     use document = JsonDocument.Parse(evaluate path arguments)
+    let items = document.RootElement.GetProperty "Items"
 
-    document.RootElement.GetProperty("Items").GetProperty("ProjectReference").EnumerateArray()
-    |> Seq.map (fun item -> item.GetProperty("FullPath").GetString() |> nonNull |> Path.GetFullPath)
-    |> Set.ofSeq
+    let values (kind: string) (property: string) =
+        items.GetProperty(kind).EnumerateArray()
+        |> Seq.map (fun item -> item.GetProperty(property).GetString() |> nonNull)
+
+    {
+        Projects = values "ProjectReference" "FullPath" |> Seq.map Path.GetFullPath |> Set.ofSeq
+        Packages = values "PackageReference" "Identity" |> Set.ofSeq
+        Frameworks = values "FrameworkReference" "Identity" |> Set.ofSeq
+        Assemblies = values "Reference" "Identity" |> Set.ofSeq
+    }
 
 /// Allowed direct edges; removing an unnecessary edge preserves the boundary.
 let allowed =
@@ -118,4 +136,48 @@ let allowed =
 let permitted (projects: Map<string, string>) project references =
     match Map.tryFind project allowed with
     | Some permitted -> Set.isSubset references (Set.map (fun name -> projects[name]) permitted)
+    | None -> false
+
+/// Allowed packages and frameworks beyond the ones every F# project has. No project may name an
+/// assembly directly, because no lock file or advisory check would see it.
+let allowedComponents =
+    [
+        "ClaimGrind.CommandLine", [], []
+        "ClaimGrind.Json", [], []
+        "ClaimGrind.Domain", [], []
+        "ClaimGrind.Application.Contracts", [], []
+        "ClaimGrind.Presentation", [], []
+        "ClaimGrind.Wire", [], []
+        "ClaimGrind.ValueFormat", [], []
+        "ClaimGrind.RecordFormat", [], []
+        "ClaimGrind.Application", [ "Npgsql" ], []
+        "ClaimGrind.HostSecurity", [], []
+        "ClaimGrind.Server",
+        [
+            "Acornima"
+            "MailKit"
+            "Microsoft.AspNetCore.Authentication.JwtBearer"
+            "Microsoft.AspNetCore.Authentication.OpenIdConnect"
+        ],
+        [ "Microsoft.AspNetCore.App" ]
+        "ClaimGrind.Cli",
+        [
+            "Duende.IdentityModel"
+            "Duende.IdentityModel.OidcClient"
+            "Meziantou.Framework.Unicode"
+            "Wcwidth"
+        ],
+        []
+    ]
+    |> List.map (fun (name, packages, frameworks) ->
+        name,
+        (Set.ofList ("FSharp.Core" :: packages), Set.ofList ("Microsoft.NETCore.App" :: frameworks)))
+    |> Map.ofList
+
+let componentsPermitted project references =
+    match Map.tryFind project allowedComponents with
+    | Some(packages, frameworks) ->
+        Set.isSubset references.Packages packages
+        && Set.isSubset references.Frameworks frameworks
+        && references.Assemblies.IsEmpty
     | None -> false

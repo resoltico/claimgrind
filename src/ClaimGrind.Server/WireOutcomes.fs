@@ -91,7 +91,7 @@ type private CompleteCsvResult
                         ExportTransport.disposition filename
                     )
 
-                context.Response.Headers[ExportTransport.installationHeader] <-
+                context.Response.Headers[HttpNames.InstallationHeader] <-
                     Microsoft.Extensions.Primitives.StringValues(installation.ToString("D"))
 
                 context.Response.Headers[ExportTransport.requesterHeader] <-
@@ -134,7 +134,7 @@ type private CompleteAttachmentResult
                         AttachmentIntent.digest intent |> AttachmentTransport.contentDigest
                     )
 
-                context.Response.Headers["ClaimGrind-Installation"] <- installation.ToString("D")
+                context.Response.Headers[HttpNames.InstallationHeader] <- installation.ToString("D")
 
                 context.Response.Headers[AttachmentTransport.requesterHeader] <-
                     (ActorId.value content.AuthorizedFor).ToString("D")
@@ -183,13 +183,13 @@ module internal WebWire =
     let result status bytes =
         EncodedJsonResult(bytes, status) :> IResult
 
-    let reply value =
-        let bytes = WireWriter.bytes value
+    let reply (reply: ClassifiedReply) =
+        let bytes = WireWriter.bytes reply.Wire
 
         if bytes.Length > Limits.MaximumResponseBytes then
             invalidOp "The encoded response exceeds the response limit."
 
-        result (ApplicationReplyHttp.statusFor value) bytes
+        result (ApplicationReplyHttp.ofReply reply) bytes
 
     let hostFailure reason problem =
         { HostFailureCodecs.ofReason reason with

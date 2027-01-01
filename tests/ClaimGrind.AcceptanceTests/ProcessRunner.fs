@@ -3,6 +3,7 @@ module ClaimGrind.AcceptanceTests.ProcessRunner
 open System.Collections.Generic
 open System.Diagnostics
 open System.Text
+open System.Threading
 
 [<NoEquality; NoComparison>]
 type Result =
@@ -14,8 +15,9 @@ type Result =
 
 let private maximumOutputBytes = 1_048_576
 
-
-let dotnet
+/// Runs the CLI until it ends, its time is up or `abandoned` is cancelled (BoundedProcess).
+let dotnetUnlessAbandoned
+    (abandoned: CancellationToken)
     (timeout: int)
     (dll: string)
     (arguments: string list)
@@ -49,10 +51,18 @@ let dotnet
     start.Environment["TERM"] <- "dumb"
 
     let result =
-        ClaimGrind.TestSupport.BoundedProcess.run start standardInput maximumOutputBytes timeout
+        ClaimGrind.TestSupport.BoundedProcess.runUnlessAbandoned
+            abandoned
+            start
+            standardInput
+            maximumOutputBytes
+            timeout
 
     {
         ExitCode = result.ExitCode
         StandardOutput = result.StandardOutput
         StandardError = result.StandardError
     }
+
+let dotnet timeout dll arguments environment standardInput =
+    dotnetUnlessAbandoned CancellationToken.None timeout dll arguments environment standardInput

@@ -1159,6 +1159,23 @@ node "${build_source}/web/e2e/production-image-smoke.mjs" \
   "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}" "${config}/owner-login.password"
 echo "Production template boot, session handshake, lazy entry and viewer checks passed."
 
+# The image leaves out device sign-in. Its page is then unknown and the other address answers
+# without content; with it, both show the page that asks for the other device's code.
+verify_no_device_sign_in() {
+  local realm="https://identity.localhost:${identity_port}/realms/claimgrind" address status expected
+  for address in "200 " "404 /device" "204 /protocol/openid-connect/auth/device"; do
+    expected="${address%% *}"
+    status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 15 \
+      --cacert "${config}/ca.pem" "${realm}${address#* }")"
+    if [[ "${status}" != "${expected}" ]]; then
+      printf 'The provider answered %s for %s, not %s.\n' "${status}" "${realm}${address#* }" "${expected}" >&2
+      return 1
+    fi
+  done
+  echo 'The provider has no address for signing in another device.'
+}
+verify_no_device_sign_in
+
 # Someone new gets a password and a one-time code from the operator, and registers a passkey.
 node "${build_source}/deployment/reset-sign-in.mjs" "${config}" newcomer --create
 node "${build_source}/web/e2e/second-factor-smoke.mjs" "https://identity.localhost:${identity_port}" \
@@ -1277,6 +1294,11 @@ fi
 node "${build_source}/web/e2e/changed-realm-smoke.mjs" "${config}" \
   "https://identity.localhost:${identity_port}" "${CLAIMGRIND_PRODUCTION_SMOKE_ORIGIN}"
 echo 'A reset refuses a realm that an operator weakened and changes nothing; the checks above see a realm that lets a password alone in, and ClaimGrind refuses that password.'
+
+# Changes the provider's record of events for its own time, so it follows everything that counts them.
+node "${build_source}/web/e2e/refused-factors-smoke.mjs" "${config}" \
+  "https://identity.localhost:${identity_port}"
+echo 'The provider refuses used, old and guessed codes, and passkeys that are unverified, from another address, removed or of a disabled account.'
 
 # The writer names why it refused each of the approvals above. It holds the second line for a minute.
 verify_approval_refusals() {

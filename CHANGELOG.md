@@ -2,9 +2,46 @@
 
 ## [Unreleased]
 
+### Action required
+
+- Set up a fresh installation and a fresh recovery witness; a 0.5.0 register and its witness are refused ([details](docs/operating.md#install-a-fresh-register)).
+- Check scripts that read `claimgrind-server` exit codes: a malformed command exits 64, not 2, a cancelled one 130, not 3 ([details](docs/operating.md#replies-and-faults-of-the-host-commands)).
+- If someone loosened the evaluation realm's limits on codes, lockout or passkey addresses, put them back; `reset-sign-in.mjs` now refuses it ([details](docs/operating.md#reset-a-persons-sign-in)).
+- If someone switched on registration or password reset in the evaluation realm, switch it off; `reset-sign-in.mjs` now refuses it ([details](docs/operating.md#reset-a-persons-sign-in)).
+
+### Changes
+
+- The evaluation stack's provider no longer offers signing in another device with a code, which none of ClaimGrind's clients may use.
+- The options of a `claimgrind-server` administration command may stand in any order, and a refusal names the option at fault.
+
+### Fixed
+
+- An administration command that is cancelled, loses its connection or fails unexpectedly after its first commit answers `OUTCOME_UNKNOWN`.
+- An owner command that is cancelled or loses its connection while it reserves encryptions no longer answers `DATA_KEY_INVALID`.
+- Owner commands answer `ENCRYPTION_BUDGET_EXHAUSTED`, not `DATA_KEY_INVALID`, when the encryption generation is full ([details](docs/operating.md#replies-and-faults-of-the-host-commands)).
+- `initialize` with a witness refuses a database that runs without `fsync` before it initializes anything, not afterwards.
+- A witness anchor correction with a reason that `verify` cannot report is refused; it could make every later `verify` fail.
+- A divergence that a rebuild, restore admission or attachment repair finds no longer claims a verification time of 0 ms.
+- A page whose request was refused for an outdated security token goes on with the new one and keeps typed text ([details](docs/web-ui.md#when-a-session-ends)).
+- If ending your browser sessions is refused and the session cannot be checked, the page stays instead of giving way to an error.
+- Two lists on a page that show the same data no longer report a failed refresh because one cancelled the other's request.
+- When your access does not cover the access history or access requests, the page data now names the role you need, as it does for other lists.
+- Reminders, the case report and an action on a case keep their own heading when your access does not cover them, instead of "Cases".
+- A new evaluation stack accepts an authenticator code up to 30 seconds early or late, such as one that changed while you typed it ([details](docs/operating.md#second-factors)).
+- An attachment transfer sent right after the reply to an upload, or to a refused transfer, is no longer refused as busy.
+- The evaluation stack's sign-in page names ClaimGrind and uses one word for signing in, in every language; Latvian texts in Web and the CLI now use that word too.
+- The evaluation stack's sign-in pages, passkey errors included, no longer show English texts in the other languages.
+- The evaluation stack's sign-in pages call the code of an authenticator app an authenticator code; only the operator's code is a one-time code.
+- The evaluation stack's sign-in pages after the first one no longer scroll sideways on a phone.
+
 ### Contributors
 
 - Install Node 26.15.1; the frontend checks and builds refuse another version.
+- The lint tooling uses minimatch 11.0.33, which fixes GHSA-69rp-mmxg-f33g, GHSA-p9q2-3w37-w9wr and GHSA-x3pc-7mcg-p4r2. ClaimGrind ships none of it.
+- Run `bash eng/verify.sh format-native` where you ran `lint`. It checks F# formatting only; `frontend` lints the Web code.
+- Architecture tests now refuse undeclared packages, frameworks and friend assemblies, more ambient effects in pure projects, and SQL in Execution or ReadModel.
+- The frontend lint now refuses imports against the direction of its folders ([rules](web/import-boundary-lint.config.ts)).
+- Run `bash eng/verify.sh browsers` before the acceptance and `automation-contract` stages; they now stop at once when a browser is missing.
 
 ## [0.5.0] - 2026-12-29
 

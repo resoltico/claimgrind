@@ -135,11 +135,10 @@ module internal RouteSupport =
     let invalidStructure context value (problem: Problem) =
         let reason =
             match problem.Reason with
-            | "unexpected object member" -> BodyProblemReason.MemberUnknown
-            | reason when reason.StartsWith("missing member ", StringComparison.Ordinal) ->
-                BodyProblemReason.MemberMissing
-            | "missing or duplicate member" -> BodyProblemReason.MemberMissing
-            | _ -> BodyProblemReason.Schema
+            | ProblemReason.MemberUnknown -> BodyProblemReason.MemberUnknown
+            | ProblemReason.MemberMissing _
+            | ProblemReason.MemberNotSingle -> BodyProblemReason.MemberMissing
+            | ProblemReason.Rejected _ -> BodyProblemReason.Schema
 
         inputProblem context (HostInputProblem.Body(pointerFor problem.Path value, reason))
 
@@ -200,7 +199,7 @@ module internal RouteSupport =
 
     let reply (reply: ClassifiedReply) context =
         RequestLog.classifiedReply reply context
-        WebWire.reply reply.Wire
+        WebWire.reply reply
 
     let classifyRouteReply (result: RouteReply) context =
         match result.Response with
@@ -211,7 +210,7 @@ module internal RouteSupport =
 
     let renderActorReply (result: RouteReply) =
         match result.Response with
-        | RouteBody.Json value -> WebWire.reply value.Wire
+        | RouteBody.Json value -> WebWire.reply value
         | RouteBody.Csv(body, filename, installation) ->
             WebWire.csv body.Value filename installation
         | RouteBody.Attachment(transfer, content, installation) ->

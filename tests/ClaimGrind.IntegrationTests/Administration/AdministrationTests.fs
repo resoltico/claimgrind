@@ -37,15 +37,15 @@ let private fault expected (reply: JsonElement) =
         (set [ "kind"; "fault" ])
         "No raw arguments or provider details"
 
-let private unknownCommand command (reply: JsonElement) =
+let private unknownCommand (reply: JsonElement) =
     Expect.equal (kind reply) "USAGE_ERROR" "Unknown commands return structured usage"
     let issue = reply.GetProperty("issue")
     Expect.equal (kind issue) "UNKNOWN_COMMAND" "The command name is invalid"
 
     Expect.equal
         (issue.GetProperty("command").GetString())
-        command
-        "The issue names the supplied command"
+        ""
+        "The reply does not repeat the supplied command"
 
 let private ownerArguments =
     [
@@ -106,13 +106,13 @@ let private discovery binary connection keyFile =
                 "The missing operand is named"
 
             let! refusal = invoke binary connection keyFile [ "unsupported.synthetic" ] 64
-            unknownCommand "unsupported.synthetic" refusal
+            unknownCommand refusal
     }
 
 let private initialize binary connection keyFile =
     task {
         let! missing = invoke binary connection keyFile [ "migrate" ] 64
-        unknownCommand "migrate" missing
+        unknownCommand missing
         let! _ = invoke binary connection keyFile [ "head" ] 2
         let! _ = invoke binary connection keyFile [ "verify" ] 2
 
@@ -143,9 +143,9 @@ let private initialize binary connection keyFile =
                 connection
                 keyFile
                 (skip @ [ "--case-reference-policy"; "CUSTOM_ALLOWED" ])
-                2
+                64
 
-        fault "INVOCATION_INVALID" obsolete
+        Expect.equal (kind obsolete) "USAGE_ERROR" "An option that is not declared is refused"
 
         let! after = invoke binary connection keyFile [ "head" ] 0
 
@@ -166,7 +166,7 @@ let private initialize binary connection keyFile =
             "Status shows the recorded owner"
 
         let! retired = invoke binary connection keyFile [ "provision-owner" ] 64
-        unknownCommand "provision-owner" retired
+        unknownCommand retired
         return ()
     }
 
@@ -375,7 +375,7 @@ let private checkpoints binary connection keyFile configureRestore =
 
         for retired in [ "prune-sessions"; "invalidate-restored-sessions" ] do
             let! refused = invoke binary connection keyFile [ retired ] 64
-            unknownCommand retired refused
+            unknownCommand refused
 
         let! zero =
             invoke binary connection keyFile [ "maintenance"; "resume"; "0"; fresh ] 64
@@ -389,7 +389,10 @@ let private checkpoints binary connection keyFile configureRestore =
             "GENERATION"
             "The issue names the operand"
 
-        Expect.equal (issue.GetProperty("value").GetString()) "0" "The issue retains zero"
+        Expect.equal
+            (issue.GetProperty("value").GetString())
+            ""
+            "The reply repeats no submitted value"
 
         for retired in [ "on"; "off" ] do
             let! refused = invoke binary connection keyFile [ "maintenance"; retired ] 64
@@ -827,17 +830,17 @@ let private inputAndDeliveryGuards () =
             "Output loss preserves mutation uncertainty"
 
     Expect.equal
-        (AdministrationFailures.classify false (AdministrationOutcomeUnknownException()))
+        (AdministrationFailures.classify false false (AdministrationOutcomeUnknownException()))
         AdministrationFailure.OutcomeUnknown
         "Commit knowledge is typed"
 
     Expect.equal
-        (AdministrationFailures.classify false (TimeoutException()))
+        (AdministrationFailures.classify false false (TimeoutException()))
         (AdministrationFailure.Fault OperatorFault.Unavailable)
         "No dispatched commit is inferred"
 
     Expect.equal
-        (AdministrationFailures.classify false (InvalidOperationException()))
+        (AdministrationFailures.classify false false (InvalidOperationException()))
         (AdministrationFailure.Fault OperatorFault.InternalFailure)
         "An untyped implementation failure is not misreported as a known precondition"
 

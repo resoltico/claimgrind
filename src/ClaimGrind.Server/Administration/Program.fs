@@ -12,7 +12,7 @@ open ClaimGrind.Application
 open ClaimGrind.Application.Administration
 open ClaimGrind.HostSecurity
 
-let run name synopsis arguments =
+let run name arguments =
     use log = new ClaimGrind.Server.BoundedLog(TimeProvider.System, Console.Error)
     use _diagnostics = ClaimGrind.Server.StorageFailureLog.attach log
     use _correlation = ClaimGrind.Application.Runtime.correlate (Guid.NewGuid())
@@ -22,7 +22,7 @@ let run name synopsis arguments =
         try
             BuildIdentity.requireCompatibleAssembly typeof<Administration>.Assembly
 
-            match Inputs.command name synopsis arguments with
+            match Inputs.command name arguments with
             | Error(CommandInputFailure.Usage usage) ->
                 let bytes, code = Replies.usage usage in bytes, code, false
             | Error(CommandInputFailure.Operator fault) ->
@@ -32,23 +32,11 @@ let run name synopsis arguments =
                     Execution.run lifetime.Token lifetime.Stopped command
                     |> _.GetAwaiter().GetResult()
 
-                let mutates =
-                    match command with
-                    | Initialize _
-                    | RecoverOwner _
-                    | EndAccess _
-                    | RotateMasterKey _
-                    | RotateEncryptionGeneration _
-                    | Rebuild _
-                    | RepairAttachment _
-                    | AdmitRestoredInstallation _
-                    | Maintenance _ -> true
-                    | _ -> false
-
                 bytes,
                 code,
                 (code = ExitCode.value ExitCode.OutcomeUnknown
-                 || (mutates && code = ExitCode.value ExitCode.Success))
+                 || (Command.effect command <> CommandEffect.Reads
+                     && code = ExitCode.value ExitCode.Success))
         with _ ->
             let bytes, code = Replies.operatorFault OperatorFault.InternalFailure
             bytes, code, false

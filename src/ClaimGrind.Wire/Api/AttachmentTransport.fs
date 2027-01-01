@@ -127,3 +127,15 @@ module AttachmentTransport =
         |> Codec.field "outcome" id outcome
         |> Codec.build
         |> Codec.named "AttachmentTransferFailureReply"
+
+    let failureReply value =
+        let kind, fault =
+            match value with
+            | AttachmentTransferFailure.Rejected _ -> ReplyKind.Rejected, None
+            | AttachmentTransferFailure.Failed fault -> ReplyKind.Failed, Some fault
+
+        {
+            ClassifiedReply.Wire = failure.Write value
+            Class = kind
+            Fault = fault
+        }

@@ -2,6 +2,7 @@ module ClaimGrind.IntegrationTests.InitializationPostgresTests
 
 open System
 open Expecto
+open Npgsql
 open ClaimGrind.Domain
 open ClaimGrind.Application
 open ClaimGrind.Application.Administration
@@ -269,13 +270,145 @@ let private schemaOnlyRefused (database: PostgresFixture.Database) =
 
                     return None
                 with error ->
-                    return Some(Administration.ClassifyFailure(false, error))
+                    return Some(Administration.ClassifyFailure(false, CommitWatch(), error))
             }
 
         Expect.equal
             refusal
             (Some(AdministrationFailure.Fault OperatorFault.InstallationInvalid))
             "Skip cannot adopt a schema-only fixture"
+    }
+
+/// The register is initialized in one commit and the witness enrolled in a second.
+let private cancelledBeforeEnrollment (database: PostgresFixture.Database) =
+    task {
+        do! reset database
+        use witness = PostgresFixture.createWitness ()
+        let! _, witnessAdmin = PostgresFixture.setupWitness witness token
+        use inspector = NpgsqlDataSource.Create(witness.Container.GetConnectionString())
+        use! holder = inspector.OpenConnectionAsync()
+        use! holding = holder.BeginTransactionAsync()
+
+        let! _ =
+            DatabaseSession.execute
+                holder
+                "LOCK TABLE claimgrind_witness.installations IN ACCESS EXCLUSIVE MODE"
+                [||]
+                token
+
+        use administration =
+            new Administration(
+                PostgresFixture.adminConnectionString database,
+                BuildIdentity.current.Version,
+                database.MasterKey,
+                PostgresFixture.ledgerKey
+            )
+
+        let! outcome =
+            BetweenCommits.cancel inspector "%claimgrind_witness%" (fun token ->
+                task {
+                    let! installation = administration.Initialize("Etc/UTC", owner database, token)
+                    do! administration.EnrollWitness(witnessAdmin, installation, token)
+                })
+
+        do! holding.RollbackAsync()
+
+        Expect.equal
+            outcome
+            (Some AdministrationFailure.OutcomeUnknown)
+            "The register was initialized, so the cancellation is not reported as without effect"
+
+        let! status = administration.Status token
+        Expect.isSome status.InitialOwner "The first commit is in the register"
+    }
+
+/// The witness takes the enrollment and then stops answering.
+let private witnessLostAfterEnrollment (database: PostgresFixture.Database) =
+    task {
+        do! reset database
+        use witness = PostgresFixture.createWitness ()
+        let! _, witnessAdmin = PostgresFixture.setupWitness witness token
+        use superuser = NpgsqlDataSource.Create(witness.Container.GetConnectionString())
+        use! connection = superuser.OpenConnectionAsync()
+
+        let! rows =
+            DatabaseSession.rows
+                connection
+                "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='claimgrind_witness' AND p.proname='is_active'"
+                [||]
+                token
+
+        let definition = DatabaseSession.value<string> 0 (List.exactlyOne rows)
+        let body = definition.IndexOf("AS $function$", StringComparison.Ordinal)
+        Expect.isGreaterThan body 0 "The definition has a body"
+
+        let stalled =
+            Text.RegularExpressions.Regex.Replace(
+                definition.Substring(0, body),
+                @"LANGUAGE \w+",
+                "LANGUAGE plpgsql"
+            )
+            + "AS $function$ BEGIN PERFORM pg_sleep(30); RETURN true; END $function$"
+
+        let! _ = DatabaseSession.execute connection stalled [||] token
+
+        use administration =
+            new Administration(
+                PostgresFixture.adminConnectionString database,
+                BuildIdentity.current.Version,
+                database.MasterKey,
+                PostgresFixture.ledgerKey
+            )
+
+        let commits = CommitWatch()
+
+        let! outcome =
+            commits.Observe(fun () ->
+                task {
+                    try
+                        let! installation =
+                            administration.Initialize("Etc/UTC", owner database, token)
+
+                        do! administration.EnrollWitness(witnessAdmin, installation, token)
+                        return None
+                    with error ->
+                        return Some(Administration.ClassifyFailure(false, commits, error))
+                })
+
+        Expect.equal
+            outcome
+            (Some AdministrationFailure.OutcomeUnknown)
+            "A silent witness is no invalid connection file"
+    }
+
+/// This fixture runs without fsync.
+let private unwitnessable (database: PostgresFixture.Database) =
+    task {
+        do! reset database
+        use witness = PostgresFixture.createWitness ()
+        let! _, witnessAdmin = PostgresFixture.setupWitness witness token
+
+        use administration =
+            new Administration(
+                PostgresFixture.adminConnectionString database,
+                BuildIdentity.current.Version,
+                database.MasterKey,
+                PostgresFixture.ledgerKey
+            )
+
+        let! refusal =
+            task {
+                try
+                    do! administration.CheckWitness(witnessAdmin, token)
+                    return None
+                with error ->
+                    return Some(Administration.ClassifyFailure(false, CommitWatch(), error))
+            }
+
+        Expect.equal
+            refusal
+            (Some(AdministrationFailure.Fault OperatorFault.UnsupportedDatabase))
+            "The check that precedes initialization names the database"
     }
 
 [<Tests>]
@@ -288,4 +421,13 @@ let tests =
                 (run initialization)
             testCaseAsync "late owner grant failure leaves no partial schema" (run rollback)
             testCaseAsync "schema alone cannot be served or skipped" (run schemaOnlyRefused)
+            testCaseAsync
+                "a cancellation before the witness is enrolled does not deny the initialization"
+                (withDatabase PostgresFixture.createDurable cancelledBeforeEnrollment)
+            testCaseAsync
+                "a witness that falls silent after enrollment leaves the outcome unknown"
+                (withDatabase PostgresFixture.createDurable witnessLostAfterEnrollment)
+            testCaseAsync
+                "a register that cannot be witnessed is refused before it is initialized"
+                (run unwitnessable)
         ]

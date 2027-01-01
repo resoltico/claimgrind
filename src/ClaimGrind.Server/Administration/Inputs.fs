@@ -14,7 +14,6 @@ open System.Text
 open ClaimGrind.Json
 open System.Security.Cryptography
 open ClaimGrind.Application
-open ClaimGrind.Application
 open ClaimGrind.HostSecurity
 open ClaimGrind.RecordFormat
 
@@ -51,15 +50,57 @@ type CommandName =
     | Status
     | Maintenance
 
+/// What a completed command has done to the register.
+[<RequireQualifiedAccess>]
+type CommandEffect =
+    | Reads
+    | Changes
+    /// The command appends to the ledger, so it needs the signing key.
+    | ChangesLedger
+
 module Command =
     [<Literal>]
     let ProgramName = "claimgrind-server"
 
-[<RequireQualifiedAccess>]
-type CommandArgument =
-    | Operand of string
-    | Optional of flag: string * value: string
-    | Switch of flag: string
+    let effect =
+        function
+        | Initialize _
+        | RecoverOwner _
+        | EndAccess _ -> CommandEffect.ChangesLedger
+        | RotateMasterKey _
+        | RotateEncryptionGeneration _
+        | Rebuild _
+        | RepairAttachment _
+        | AdmitRestoredInstallation _
+        | Maintenance _ -> CommandEffect.Changes
+        | Verify _
+        | Head
+        | Status -> CommandEffect.Reads
+
+module Options =
+    let private valued flag value = { Flag = flag; Value = Some value }
+    let ownerIssuer = valued "--owner-issuer" "URL"
+    let ownerSubject = valued "--owner-subject" "SUBJECT"
+    let ownerName = valued "--owner-name" "NAME"
+    let ownerContact = valued "--owner-contact" "TEXT"
+    let ownerRole = valued "--owner-role" "ROLE"
+
+    let skipExisting =
+        {
+            Flag = "--skip-existing"
+            Value = None
+        }
+
+    let actorId = valued "--actor-id" "ID"
+    let issuer = valued "--issuer" "URL"
+    let subject = valued "--subject" "SUBJECT"
+    let newKeyFile = valued "--new-key-file" "FILE"
+    let checkpoint = valued "--checkpoint" "FILE"
+    let pauseGeneration = valued "--pause-generation" "GENERATION"
+    let pauseId = valued "--pause-id" "PAUSE_ID"
+    let caseId = valued "--case-id" "ID"
+    let blobId = valued "--blob-id" "ID"
+    let payloadFile = valued "--payload-file" "FILE"
 
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module CommandName =
@@ -73,64 +114,71 @@ module CommandName =
         |> _.ToLowerInvariant()
         |> fun value -> value.Replace('_', '-')
 
-    let arguments =
-        function
+    let forms name : CommandForm list =
+        let options items : CommandForm = { Operands = []; Options = items }
+        let required = List.map (fun option -> Presence.Required, option)
+        let pause = [ Options.pauseGeneration; Options.pauseId ]
+
+        match name with
         | CommandName.Initialize ->
             [
-                CommandArgument.Operand "TIME_ZONE"
-                CommandArgument.Operand "--owner-issuer URL"
-                CommandArgument.Operand "--owner-subject SUBJECT"
-                CommandArgument.Operand "--owner-name NAME"
-                CommandArgument.Optional("--owner-contact", "TEXT")
-                CommandArgument.Optional("--owner-role", "ROLE")
-                CommandArgument.Switch "--skip-existing"
+                {
+                    Operands = [ Operand.Value "TIME_ZONE" ]
+                    Options =
+                        required [ Options.ownerIssuer; Options.ownerSubject; Options.ownerName ]
+                        @ [
+                            Presence.Optional, Options.ownerContact
+                            Presence.Repeatable, Options.ownerRole
+                            Presence.Optional, Options.skipExisting
+                        ]
+                }
             ]
         | CommandName.RecoverOwner ->
             [
-                CommandArgument.Operand "--owner-issuer URL"
-                CommandArgument.Operand "--owner-subject SUBJECT"
-                CommandArgument.Optional("--owner-name", "NAME")
-                CommandArgument.Optional("--actor-id", "ID")
+                options (
+                    required [ Options.ownerIssuer; Options.ownerSubject ]
+                    @ [ Presence.Optional, Options.ownerName; Presence.Optional, Options.actorId ]
+                )
             ]
         | CommandName.EndAccess ->
-            [ CommandArgument.Operand "--actor-id ID | --issuer URL --subject SUBJECT" ]
-        | CommandName.RotateMasterKey -> [ CommandArgument.Operand "--new-key-file FILE" ]
-        | CommandName.RotateEncryptionGeneration ->
-            [ CommandArgument.Operand "--pause-generation GENERATION --pause-id PAUSE_ID" ]
-        | CommandName.Verify -> [ CommandArgument.Optional("--checkpoint", "FILE") ]
-        | CommandName.Rebuild ->
             [
-                CommandArgument.Operand
-                    "--checkpoint FILE --pause-generation GENERATION --pause-id PAUSE_ID"
+                options (required [ Options.actorId ])
+                options (required [ Options.issuer; Options.subject ])
             ]
+        | CommandName.RotateMasterKey -> [ options (required [ Options.newKeyFile ]) ]
+        | CommandName.RotateEncryptionGeneration -> [ options (required pause) ]
+        | CommandName.Verify -> [ options [ Presence.Optional, Options.checkpoint ] ]
+        | CommandName.Rebuild
+        | CommandName.AdmitRestoredInstallation ->
+            [ options (required (Options.checkpoint :: pause)) ]
         | CommandName.RepairAttachment ->
             [
-                CommandArgument.Operand
-                    "--checkpoint FILE --pause-generation GENERATION --pause-id PAUSE_ID --case-id ID --blob-id ID --payload-file FILE"
+                options (
+                    required (
+                        Options.checkpoint :: pause
+                        @ [ Options.caseId; Options.blobId; Options.payloadFile ]
+                    )
+                )
             ]
         | CommandName.Maintenance ->
+            let change keyword values : CommandForm =
+                {
+                    Operands = Operand.Keyword keyword :: List.map Operand.Value values
+                    Options = []
+                }
+
             [
-                CommandArgument.Operand
-                    "acquire GENERATION PAUSE_ID | resume GENERATION PAUSE_ID | takeover GENERATION PAUSE_ID NEW_PAUSE_ID"
-            ]
-        | CommandName.AdmitRestoredInstallation ->
-            [
-                CommandArgument.Operand
-                    "--checkpoint FILE --pause-generation GENERATION --pause-id PAUSE_ID"
+                change "acquire" [ "GENERATION"; "PAUSE_ID" ]
+                change "resume" [ "GENERATION"; "PAUSE_ID" ]
+                change "takeover" [ "GENERATION"; "PAUSE_ID"; "NEW_PAUSE_ID" ]
             ]
         | CommandName.Head
-        | CommandName.Status -> []
+        | CommandName.Status -> [ options [] ]
 
     let synopsis name =
-        let argument =
-            function
-            | CommandArgument.Operand value -> value
-            | CommandArgument.Optional(flag, value) -> "[" + flag + " " + value + "]"
-            | CommandArgument.Switch flag -> "[" + flag + "]"
-
-        String.concat
-            " "
-            (Command.ProgramName :: token name :: (arguments name |> List.map argument))
+        [ Command.ProgramName; token name; CommandForm.synopsis (forms name) ]
+        |> List.filter (String.IsNullOrEmpty >> not)
+        |> String.concat " "
 
 [<RequireQualifiedAccess>]
 type CommandInputFailure =
@@ -196,11 +244,17 @@ module Inputs =
             finally
                 CryptographicOperations.ZeroMemory bytes
 
-    let private noArguments command arguments =
-        if List.isEmpty arguments then
-            Ok command
-        else
-            Error(UsageError.NotApplicable("arguments", "command"))
+    /// The value itself is left out: the reply repeats nothing that was submitted.
+    let private refused name =
+        Error(UsageProblem(UsageError.InvalidValue(name, "")))
+
+    let private identifier create name (raw: string) =
+        match Guid.TryParseExact(raw, "D") with
+        | true, value ->
+            match create value with
+            | Some id -> Ok id
+            | None -> refused name
+        | _ -> refused name
 
     let private ownerPrincipal issuer subject =
         match PrincipalKey.issuerProblem issuer with
@@ -220,290 +274,191 @@ module Inputs =
             PrincipalKey.human issuer subject
             |> Result.mapError (fun _ -> OperatorProblem OperatorFault.OwnerSignInIdInvalid)
 
-    let private ownerValueFlags =
-        [ "--owner-issuer"; "--owner-subject"; "--owner-name"; "--owner-contact" ]
-
-    let private initialize arguments =
-        let rec options values roles skipExisting =
-            function
-            | [] -> Ok(values, List.rev roles, skipExisting)
-            | "--skip-existing" :: _ when skipExisting ->
-                Error(UsageError.DuplicateOption "--skip-existing")
-            | "--skip-existing" :: rest -> options values roles true rest
-            | "--owner-role" :: raw :: rest ->
+    let private ownerRoles given =
+        let folder roles raw =
+            roles
+            |> Result.bind (fun roles ->
                 match Role.parse raw with
                 | Some role when
                     List.contains role ClaimGrind.Domain.Tasks.Registry.initialOwnerRoles
                     && not (List.contains role roles)
                     ->
-                    options values (role :: roles) skipExisting rest
+                    Ok(role :: roles)
                 | _ ->
+                    let allowed =
+                        ClaimGrind.Domain.Tasks.Registry.initialOwnerRoles |> List.map Role.token
+
                     Error(
-                        UsageError.InvalidChoice(
-                            "--owner-role",
-                            raw,
-                            ClaimGrind.Domain.Tasks.Registry.initialOwnerRoles
-                            |> List.map Role.token
+                        UsageProblem(UsageError.InvalidChoice(Options.ownerRole.Flag, "", allowed))
+                    ))
+
+        GivenArguments.values Options.ownerRole given
+        |> List.fold folder (Ok [])
+        |> Result.map List.rev
+
+    let private initialize zone given =
+        ownerRoles given
+        |> Result.bind (fun roles ->
+            let profile =
+                {
+                    ActorProfileInput.DisplayName = GivenArguments.value Options.ownerName given
+                    DigestEmail = None
+                    Contact = GivenArguments.tryValue Options.ownerContact given
+                }
+
+            ownerPrincipal
+                (GivenArguments.value Options.ownerIssuer given)
+                (GivenArguments.value Options.ownerSubject given)
+            |> Result.bind (fun principal ->
+                match ActorProfile.parse profile with
+                | Ok _ ->
+                    Ok(
+                        Initialize(
+                            zone,
+                            {
+                                Principal = principal
+                                Profile = profile
+                                Roles = roles
+                            },
+                            GivenArguments.has Options.skipExisting given
                         )
                     )
-            | flag :: raw :: rest when List.contains flag ownerValueFlags ->
-                if raw.StartsWith("--", StringComparison.Ordinal) then
-                    Error(UsageError.MissingValue flag)
-                elif Map.containsKey flag values then
-                    Error(UsageError.DuplicateOption flag)
-                else
-                    options (Map.add flag raw values) roles skipExisting rest
-            | [ flag ] when flag = "--owner-role" || List.contains flag ownerValueFlags ->
-                Error(UsageError.MissingValue flag)
-            | flag :: _ -> Error(UsageError.UnknownOption(flag, None))
+                | Error _ -> Error(OperatorProblem OperatorFault.InitialOwnerInvalid)))
 
-        match arguments with
-        | [] -> Error(UsageProblem(UsageError.MissingOperand "TIME_ZONE"))
-        | zone :: flags ->
-            options Map.empty [] false flags
-            |> Result.mapError UsageProblem
-            |> Result.bind (fun (values, roles, skipExisting) ->
-                match
-                    [ "--owner-issuer"; "--owner-subject"; "--owner-name" ]
-                    |> List.tryFind (fun flag -> not (Map.containsKey flag values))
-                with
-                | Some flag -> Error(UsageProblem(UsageError.MissingOption flag))
-                | None ->
-                    let profile =
-                        {
-                            ActorProfileInput.DisplayName = values["--owner-name"]
-                            DigestEmail = None
-                            Contact = Map.tryFind "--owner-contact" values
-                        }
+    let private actor given =
+        match GivenArguments.tryValue Options.actorId given with
+        | None -> Ok None
+        | Some raw -> identifier ActorId.create Options.actorId.Flag raw |> Result.map Some
 
-                    ownerPrincipal values["--owner-issuer"] values["--owner-subject"]
-                    |> Result.bind (fun principal ->
-                        match ActorProfile.parse profile with
-                        | Ok _ ->
-                            Ok(
-                                Initialize(
-                                    zone,
-                                    {
-                                        Principal = principal
-                                        Profile = profile
-                                        Roles = roles
-                                    },
-                                    skipExisting
-                                )
-                            )
-                        | Error _ -> Error(OperatorProblem OperatorFault.InitialOwnerInvalid)))
+    let private recoverOwner given =
+        ownerPrincipal
+            (GivenArguments.value Options.ownerIssuer given)
+            (GivenArguments.value Options.ownerSubject given)
+        |> Result.bind (fun principal ->
+            actor given
+            |> Result.map (fun actor ->
+                RecoverOwner
+                    {
+                        Principal = principal
+                        ActorId = actor
+                        Name = GivenArguments.tryValue Options.ownerName given
+                    }))
 
-    let private recoverOwner arguments =
-        let allowed = [ "--owner-issuer"; "--owner-subject"; "--owner-name"; "--actor-id" ]
-
-        let rec options values =
-            function
-            | [] -> Ok values
-            | flag :: raw :: rest when List.contains flag allowed ->
-                if raw.StartsWith("--", StringComparison.Ordinal) then
-                    Error(UsageError.MissingValue flag)
-                elif Map.containsKey flag values then
-                    Error(UsageError.DuplicateOption flag)
-                else
-                    options (Map.add flag raw values) rest
-            | [ flag ] when List.contains flag allowed -> Error(UsageError.MissingValue flag)
-            | flag :: _ -> Error(UsageError.UnknownOption(flag, None))
-
-        options Map.empty arguments
-        |> Result.mapError UsageProblem
-        |> Result.bind (fun values ->
-            match Map.tryFind "--owner-issuer" values, Map.tryFind "--owner-subject" values with
-            | None, _ -> Error(UsageProblem(UsageError.MissingOption "--owner-issuer"))
-            | _, None -> Error(UsageProblem(UsageError.MissingOption "--owner-subject"))
-            | Some issuer, Some subject ->
-                ownerPrincipal issuer subject
-                |> Result.bind (fun principal ->
-                    let actor =
-                        Map.tryFind "--actor-id" values
-                        |> Option.map (fun raw ->
-                            match Guid.TryParseExact(raw, "D") with
-                            | true, value -> ActorId.create value
-                            | _ -> None)
-
-                    match actor with
-                    | None
-                    | Some(Some _) ->
-                        Ok(
-                            RecoverOwner
-                                {
-                                    Principal = principal
-                                    ActorId = Option.flatten actor
-                                    Name = Map.tryFind "--owner-name" values
-                                }
-                        )
-                    | Some None -> Error(OperatorProblem OperatorFault.OwnerRecoveryRefused)))
-
-    let private endAccess arguments =
-        match arguments with
-        | [ "--actor-id"; raw ] ->
-            let actor =
-                match Guid.TryParseExact(raw, "D") with
-                | true, value -> ActorId.create value
-                | _ -> None
-
-            match actor with
+    let private endAccess given =
+        actor given
+        |> Result.bind (function
             | Some id -> Ok(EndAccess(AccessSelector.Person id))
-            | None -> Error(UsageProblem(UsageError.InvalidValue("--actor-id", raw)))
-        | [ "--issuer"; issuer; "--subject"; subject ] ->
-            PrincipalKey.human issuer subject
-            |> Result.map (AccessSelector.SignInIdentity >> EndAccess)
-            |> Result.mapError (fun _ ->
-                UsageProblem(UsageError.InvalidValue("--issuer/--subject", "")))
-        | _ ->
-            Error(
-                UsageProblem(
-                    UsageError.MissingOperand "--actor-id ID | --issuer URL --subject SUBJECT"
-                )
-            )
+            | None ->
+                let issuer = GivenArguments.value Options.issuer given
 
-    let private verify arguments =
-        match arguments with
-        | [] -> Ok(Verify None)
-        | [ "--checkpoint"; path ] -> checkpoint path |> Result.map (Some >> Verify)
-        | _ -> Error(UsageProblem(UsageError.NotApplicable("arguments", "command")))
+                match
+                    PrincipalKey.issuerProblem issuer,
+                    PrincipalKey.human issuer (GivenArguments.value Options.subject given)
+                with
+                | Some _, _ -> refused Options.issuer.Flag
+                | None, Error _ -> refused Options.subject.Flag
+                | None, Ok principal -> Ok(EndAccess(AccessSelector.SignInIdentity principal)))
 
-    let private generation (raw: string) =
+    let private generation name (raw: string) =
         match Int64.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture) with
-        | true, value when value >= 0L && value <= SafeInteger.Maximum -> Some value
-        | _ -> None
+        | true, value when value >= 0L && value <= SafeInteger.Maximum -> Ok value
+        | _ -> refused name
 
-    let private pauseId (raw: string) =
-        match Guid.TryParseExact(raw, "D") with
-        | true, value when value <> Guid.Empty -> Some value
-        | _ -> None
+    let private pauseId =
+        identifier (fun value -> if value = Guid.Empty then None else Some value)
 
-    let private handle generationText idText =
-        generation generationText
-        |> Option.bind (fun generation ->
-            pauseId idText |> Option.bind (MaintenanceHandle.create generation))
+    let private pause generationName generationText idName idText =
+        generation generationName generationText
+        |> Result.bind (fun generation ->
+            pauseId idName idText
+            |> Result.bind (fun id ->
+                match MaintenanceHandle.create generation id with
+                | Some handle -> Ok handle
+                | None -> refused generationName))
 
-    let private maintenance arguments =
-        let invalid operand value =
-            Error(UsageError.InvalidValue(operand, value))
+    let private maintenance operands =
+        let active generation id =
+            pause "GENERATION" generation "PAUSE_ID" id
 
-        let active generationText idText =
-            match generation generationText with
-            | Some number when number > 0L ->
-                match pauseId idText with
-                | Some id -> Ok(MaintenanceHandle.create number id |> Option.get)
-                | None -> invalid "PAUSE_ID" idText
-            | _ -> invalid "GENERATION" generationText
-
-        match arguments with
+        match operands with
         | [ "acquire"; expected; id ] ->
-            match generation expected, pauseId id with
-            | Some expected, Some id -> Ok(Maintenance(MaintenanceChange.Acquire(expected, id)))
-            | None, _ -> invalid "GENERATION" expected
-            | _, None -> invalid "PAUSE_ID" id
+            generation "GENERATION" expected
+            |> Result.bind (fun expected ->
+                pauseId "PAUSE_ID" id
+                |> Result.map (fun id -> MaintenanceChange.Acquire(expected, id)))
         | [ "resume"; generation; id ] ->
-            active generation id |> Result.map (MaintenanceChange.Resume >> Maintenance)
+            active generation id |> Result.map MaintenanceChange.Resume
         | [ "takeover"; generation; id; replacement ] ->
             active generation id
             |> Result.bind (fun handle ->
-                match pauseId replacement with
-                | Some replacement ->
-                    Ok(Maintenance(MaintenanceChange.Takeover(handle, replacement)))
-                | None -> invalid "NEW_PAUSE_ID" replacement)
-        | _ ->
-            Error(
-                UsageError.MissingOperand
-                    "acquire GENERATION PAUSE_ID | resume GENERATION PAUSE_ID | takeover GENERATION PAUSE_ID NEW_PAUSE_ID"
-            )
+                pauseId "NEW_PAUSE_ID" replacement
+                |> Result.map (fun replacement -> MaintenanceChange.Takeover(handle, replacement)))
+        | _ -> invalidOp "The declared forms admit no other operands."
+        |> Result.map Maintenance
 
-    let private checkpointCommand create arguments =
-        match arguments with
-        | [ "--checkpoint"; path; "--pause-generation"; generation; "--pause-id"; id ] ->
-            match handle generation id with
-            | Some handle ->
-                checkpoint path |> Result.map (fun checkpoint -> create (checkpoint, handle))
-            | None -> Error(UsageProblem(UsageError.InvalidValue("--pause-id", id)))
-        | _ ->
-            Error(
-                UsageProblem(
-                    UsageError.MissingOperand
-                        "--checkpoint FILE --pause-generation GENERATION --pause-id PAUSE_ID"
-                )
-            )
+    let private pausedAt given =
+        pause
+            Options.pauseGeneration.Flag
+            (GivenArguments.value Options.pauseGeneration given)
+            Options.pauseId.Flag
+            (GivenArguments.value Options.pauseId given)
 
-    let private repairAttachment arguments =
-        match arguments with
-        | [ "--checkpoint"
-            path
-            "--pause-generation"
-            generation
-            "--pause-id"
-            id
-            "--case-id"
-            caseId
-            "--blob-id"
-            blobId
-            "--payload-file"
-            file ] ->
-            match Guid.TryParseExact(caseId, "D"), Guid.TryParseExact(blobId, "D") with
-            | (true, family), (true, blob) ->
-                match CaseId.create family, AttachmentId.create blob with
-                | Some family, Some blob ->
-                    checkpointCommand
-                        (fun admission -> RepairAttachment(admission, family, blob, file))
-                        [ "--checkpoint"; path; "--pause-generation"; generation; "--pause-id"; id ]
-                | _ -> Error(UsageProblem(UsageError.InvalidValue("--case-id/--blob-id", "")))
-            | _ -> Error(UsageProblem(UsageError.InvalidValue("--case-id/--blob-id", "")))
-        | _ -> Error(UsageProblem(UsageError.NotApplicable("arguments", "repair-attachment")))
+    let private checkpointed given =
+        pausedAt given
+        |> Result.bind (fun handle ->
+            checkpoint (GivenArguments.value Options.checkpoint given)
+            |> Result.map (fun checkpoint -> checkpoint, handle))
 
-    let private parse name arguments =
-        let usage result = Result.mapError UsageProblem result
+    let private repairAttachment given =
+        identifier CaseId.create Options.caseId.Flag (GivenArguments.value Options.caseId given)
+        |> Result.bind (fun caseId ->
+            identifier
+                AttachmentId.create
+                Options.blobId.Flag
+                (GivenArguments.value Options.blobId given)
+            |> Result.bind (fun blob ->
+                checkpointed given
+                |> Result.map (fun admission ->
+                    RepairAttachment(
+                        admission,
+                        caseId,
+                        blob,
+                        GivenArguments.value Options.payloadFile given
+                    ))))
 
+    let private interpret name given =
         match name with
-        | CommandName.Initialize -> initialize arguments
-        | CommandName.RecoverOwner -> recoverOwner arguments
-        | CommandName.EndAccess -> endAccess arguments
+        | CommandName.Initialize -> initialize (List.exactlyOne given.Operands) given
+        | CommandName.RecoverOwner -> recoverOwner given
+        | CommandName.EndAccess -> endAccess given
         | CommandName.RotateMasterKey ->
-            match arguments with
-            | [ "--new-key-file"; path ] -> Ok(RotateMasterKey path)
-            | _ -> Error(UsageProblem(UsageError.MissingOperand "--new-key-file FILE"))
+            Ok(RotateMasterKey(GivenArguments.value Options.newKeyFile given))
         | CommandName.RotateEncryptionGeneration ->
-            match arguments with
-            | [ "--pause-generation"; generation; "--pause-id"; id ] ->
-                handle generation id
-                |> Option.map (RotateEncryptionGeneration >> Ok)
-                |> Option.defaultValue (
-                    Error(
-                        UsageProblem(UsageError.InvalidValue("--pause-generation/--pause-id", ""))
-                    )
-                )
-            | _ ->
-                Error(
-                    UsageProblem(
-                        UsageError.MissingOperand
-                            "--pause-generation GENERATION --pause-id PAUSE_ID"
-                    )
-                )
-        | CommandName.Head -> noArguments Head arguments |> usage
-        | CommandName.Status -> noArguments Status arguments |> usage
-        | CommandName.Maintenance -> maintenance arguments |> usage
-        | CommandName.Verify -> verify arguments
-        | CommandName.Rebuild -> checkpointCommand Rebuild arguments
-        | CommandName.RepairAttachment -> repairAttachment arguments
+            pausedAt given |> Result.map RotateEncryptionGeneration
+        | CommandName.Verify ->
+            match GivenArguments.tryValue Options.checkpoint given with
+            | None -> Ok(Verify None)
+            | Some path -> checkpoint path |> Result.map (Some >> Verify)
+        | CommandName.Rebuild -> checkpointed given |> Result.map Rebuild
+        | CommandName.RepairAttachment -> repairAttachment given
         | CommandName.AdmitRestoredInstallation ->
-            checkpointCommand AdmitRestoredInstallation arguments
+            checkpointed given |> Result.map AdmitRestoredInstallation
+        | CommandName.Head -> Ok Head
+        | CommandName.Status -> Ok Status
+        | CommandName.Maintenance -> maintenance given.Operands
 
-    let command name synopsis arguments =
-        parse name arguments
+    let command name arguments =
+        CommandForm.parse (CommandName.forms name) arguments
+        |> Result.mapError UsageProblem
+        |> Result.bind (interpret name)
         |> Result.mapError (function
             | OperatorProblem fault -> CommandInputFailure.Operator fault
-            | UsageProblem(UsageError.InvalidValue _ | UsageError.InvalidChoice _) when
-                name = CommandName.Initialize
-                ->
-                CommandInputFailure.Operator OperatorFault.InitialOwnerInvalid
-            | UsageProblem(UsageError.UnknownOption _ | UsageError.ExtraOperand _ | UsageError.UnknownTopic _) ->
-                CommandInputFailure.Operator OperatorFault.InvocationInvalid
             | UsageProblem issue ->
-                CommandInputFailure.Usage { Issue = issue; Usage = [ synopsis ] })
+                CommandInputFailure.Usage
+                    {
+                        Issue = issue
+                        Usage = [ CommandName.synopsis name ]
+                    })
 
     let private connectionAt setting =
         match AdministrationSettings.read setting with
@@ -605,7 +560,7 @@ module Inputs =
         keyFile path
         |> Result.mapError (fun fault ->
             fault,
-            ("--new-key-file", "Provide a private file containing the replacement data key."))
+            (Options.newKeyFile.Flag, "Provide a private file containing the replacement data key."))
 
     /// Only commands that append to the ledger read the signing key.
     let ledgerKey required =

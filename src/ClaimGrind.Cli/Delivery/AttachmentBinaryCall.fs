@@ -57,16 +57,18 @@ module internal AttachmentBinaryCall =
 
                 return
                     match StrictJson.read Limits.MaximumResponseBytes bytes with
-                    | Ok value when
-                        ApplicationReplyHttp.matchesStatus (int response.StatusCode) value
-                        && RemoteServiceCall.confirms installation response
-                        ->
-                        match AttachmentTransport.failure.Read "$" value with
-                        | Ok failure -> Error(AttachmentDownloadFailure.Refused failure)
-                        | Error _ -> invalid
                     | Ok value ->
-                        match HostFailureCodecs.reply.Read "$" value with
-                        | Ok failure when
+                        match
+                            AttachmentTransport.failure.Read "$" value,
+                            HostFailureCodecs.reply.Read "$" value
+                        with
+                        | Ok failure, _ when
+                            ApplicationReplyHttp.ofReply (AttachmentTransport.failureReply failure) =
+                                int response.StatusCode
+                            && RemoteServiceCall.confirms installation response
+                            ->
+                            Error(AttachmentDownloadFailure.Refused failure)
+                        | _, Ok failure when
                             HostFailureCodecs.matchesStatus (int response.StatusCode) failure
                             ->
                             Error(
@@ -146,8 +148,8 @@ module internal AttachmentBinaryCall =
                         )
 
                     request.Headers.Authorization <- access.Authorization
-                    request.Headers.Add("ClaimGrind-Installation", installation.ToString("D"))
-                    request.Headers.Add("ClaimGrind-Contract", ContractIdentity.value)
+                    request.Headers.Add(HttpNames.InstallationHeader, installation.ToString("D"))
+                    request.Headers.Add(HttpNames.ContractHeader, ContractIdentity.value)
 
                     request.Headers.Accept.Add(
                         MediaTypeWithQualityHeaderValue AttachmentTransport.downloadMediaType

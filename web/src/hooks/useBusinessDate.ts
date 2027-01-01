@@ -15,8 +15,8 @@ export const useBusinessDate = (requester: ActiveRequester | null) => {
   const date = requester?.basis.observation.businessDate;
   const available = requester !== null;
   const owner = useMemo(
-    () => (available ? { credential, epoch, installationId, actorId } : null),
-    [credential, epoch, installationId, actorId, available],
+    () => (available ? { epoch, installationId, actorId } : null),
+    [epoch, installationId, actorId, available],
   );
   const [change, setChange] = useState<{ owner: typeof owner; date: string } | null>(null);
   useLayoutEffect(() => {

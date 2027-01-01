@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { administerIdentity } from "../../deployment/identity-administration.mjs";
+import { operatorOnlyPolicy, signInPagePolicy } from "../../deployment/identity-realm.mjs";
 import { requireStrictSignIn } from "../../deployment/identity-realm-state.mjs";
 import {
   cliTokens,
@@ -232,6 +233,8 @@ const declared = await administer(async ({ admin }) => {
     realm: { ...imported.realm, attributes },
   });
   expect(written.realm.ssoSessionMaxLifespan).toBe(28_800);
+  expect(written.realm.otpPolicyLookAheadWindow).toBe(1);
+  expect(written.realm).toMatchObject({ ...operatorOnlyPolicy, ...signInPagePolicy });
   await requireStrictSignIn(admin);
   return written;
 });
@@ -261,6 +264,25 @@ for (const [changes, refusal] of weaknesses) {
   expect(reset.output).toContain(refusal);
   expect(reset.status).toBe(1);
 }
+
+// Weaker factors, asked of the check itself: the resets above show that a reset uses it.
+await change([]);
+await administer(async ({ admin }) => {
+  for (const [settings, refusal] of [
+    [{ webAuthnPolicyPasswordlessExtraOrigins: ["https://elsewhere.test"] }, "at another address"],
+    [{ otpPolicyLookAheadWindow: 2 }, "older or used before"],
+    [{ otpPolicyCodeReusable: true }, "older or used before"],
+    [{ failureFactor: 1000 }, "more wrong passwords and codes"],
+    [{ bruteForceProtected: false }, "more wrong passwords and codes"],
+    [{ registrationAllowed: true }, "without the operator"],
+    [{ resetPasswordAllowed: true }, "without the operator"],
+  ]) {
+    const undo = await realmSettings(settings)(admin);
+    await expect(requireStrictSignIn(admin), JSON.stringify(settings)).rejects.toThrow(refusal);
+    await undo(admin);
+  }
+  await requireStrictSignIn(admin);
+});
 
 // The control for a new realm that keeps no failed sign-in: one that records them keeps three.
 await change([

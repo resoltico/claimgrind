@@ -192,23 +192,13 @@ const unknown = () =>
 it("settles original acceptance after epoch or target change while keeping disclosure masked", () => {
   const submitting = submitted();
   for (const context of [
-    {
-      credential: "new-epoch",
-      target: submitting.draft.target,
-    },
-    {
-      credential: "token",
-      target: "CASE:OTHER",
-    },
+    { epoch: 1, target: submitting.draft.target },
+    { epoch: 0, target: "CASE:OTHER" },
   ]) {
     const invalidated = operationReducer(submitting, {
       type: "CONTEXT",
-      epoch: 0,
       ...context,
-      owner: {
-        ...effect().owner,
-        sessionEpoch: 0,
-      },
+      owner: { ...effect().owner, sessionEpoch: context.epoch },
     });
     expect(invalidated.delivery.phase.kind).toBe("SUBMITTING");
     expect(
@@ -291,7 +281,6 @@ const controlEvents = (state: OperationState): OperationAction[] => [
   {
     type: "CONTEXT",
     epoch: 0,
-    credential: state.disclosed.context.credential,
     target: state.disclosed.context.target,
     owner: {
       ...effect().owner,
@@ -546,7 +535,6 @@ const creationRefresh = (): OperationState => {
       ...state.disclosed,
       context: {
         ...prior,
-        credential: "token",
         epoch: 0,
         generation: 1,
       },
@@ -801,7 +789,6 @@ it.each(["serviceOrigin", "installationId", "actorId", "sessionEpoch"] as const)
       type: "CONTEXT",
       owner,
       epoch: owner.sessionEpoch,
-      credential: identity.credential,
       target: identity.target,
     });
     expect(changed.delivery.owner).toEqual(identity.owner);

@@ -113,6 +113,32 @@ let private controls () =
     Expect.isEmpty deadline.StandardError "The quiet deadline child writes no stderr"
     Expect.isFalse deadline.CleanupFailed "The owned quiet child completed cleanup"
 
+    let timer = Stopwatch.StartNew()
+    use lost = new CancellationTokenSource(200)
+
+    let abandoned =
+        try
+            BoundedProcess.runUnlessAbandoned
+                lost.Token
+                (start "printf synthetic-out; exec sleep 20" false)
+                None
+                64
+                20_000
+            |> ignore
+
+            failtest "A process whose event is lost must not run on."
+        with :? BoundedProcessFailure as failed ->
+            failed
+
+    Expect.equal abandoned.Kind Abandoned "The cause is the lost event, not the deadline"
+    Expect.isLessThan timer.ElapsedMilliseconds 10_000L "The process ends long before its deadline"
+    Expect.isFalse abandoned.CleanupFailed "The abandoned child completed cleanup"
+
+    Expect.equal
+        (Encoding.UTF8.GetString abandoned.StandardOutput)
+        "synthetic-out"
+        "Its output is kept"
+
     outputControls ()
     descendantCleanup ()
 

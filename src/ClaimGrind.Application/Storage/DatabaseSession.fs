@@ -49,6 +49,31 @@ type internal NamedRow private (ordinals: Dictionary<string, int>, values: obj a
 
         fun () -> NamedRow(ordinals, Array.init reader.FieldCount reader.GetValue)
 
+/// The commits of one piece of work, such as an administration command, whichever transactions and
+/// databases it uses. A commit counts from before it is sent until the server refuses it.
+[<Sealed>]
+type CommitWatch() =
+    static let current = System.Threading.AsyncLocal<CommitWatch option>()
+    let mutable commits = 0
+
+    /// Whether a commit has landed or may yet land. A reader that finds none after cancellation
+    /// knows that the work changed nothing, since no commit follows cancellation.
+    member _.MayHaveCommitted = Volatile.Read &commits > 0
+
+    member internal _.Sending() =
+        Interlocked.Increment &commits |> ignore
+
+    member internal _.Refused() =
+        Interlocked.Decrement &commits |> ignore
+
+    static member internal Current = current.Value
+
+    member this.Observe(work: unit -> Task<'result>) =
+        task {
+            current.Value <- Some this
+            return! work ()
+        }
+
 module internal DatabaseSession =
     let admitted create raw =
         create raw
@@ -289,44 +314,60 @@ module internal DatabaseSession =
                 FailureDiagnostics.phase FailurePhase.Read
                 action connection)
 
-    let private sent = ref 0
-
-    /// Whether this process has sent, or may yet send, a COMMIT. A process that runs one command
-    /// and finds none after cancellation knows that the command committed nothing.
-    let commitSent () = Volatile.Read(&sent.contents) > 0
-
-    /// Sends a commit unless cancellation was requested. It counts as sent from before that last
-    /// check, so a reader that sees no commit after cancellation knows none can follow.
-    let committing (token: CancellationToken) (commit: unit -> Task) =
-        task {
-            Interlocked.Increment(&sent.contents) |> ignore
-
-            if token.IsCancellationRequested then
-                Interlocked.Decrement(&sent.contents) |> ignore
-                token.ThrowIfCancellationRequested()
-
-            do! commit ()
-        }
-
     let commitUncertain (error: PostgresException) =
         error.InvariantSeverity = "FATAL"
         || error.InvariantSeverity = "PANIC"
         || error.SqlState.StartsWith("08", StringComparison.Ordinal)
         || error.SqlState = "40003"
 
-    let commit (transaction: NpgsqlTransaction) (token: CancellationToken) =
-        committing token (fun () ->
-            task {
-                FailureDiagnostics.phase FailurePhase.Commit
+    /// Sends a commit unless cancellation was requested, and tells the watch over this work.
+    let committing (token: CancellationToken) (commit: unit -> Task) =
+        task {
+            let watch = CommitWatch.Current
+            let refused () = watch |> Option.iter _.Refused()
+            // It counts from before the last check, so no reader can miss a commit that follows.
+            watch |> Option.iter _.Sending()
 
-                try
-                    do! transaction.CommitAsync(token)
-                with
-                | :? PostgresException as error when commitUncertain error ->
-                    FailureDiagnostics.reportAt FailurePhase.Commit error
-                    return raise (AdministrationOutcomeUnknownException())
-                | :? PostgresException as error -> return raise error
-                | (:? NpgsqlException | :? OperationCanceledException | :? TimeoutException | :? IO.IOException) as error ->
-                    FailureDiagnostics.reportAt FailurePhase.Commit error
-                    return raise (AdministrationOutcomeUnknownException())
-            })
+            if token.IsCancellationRequested then
+                refused ()
+                token.ThrowIfCancellationRequested()
+
+            try
+                do! commit ()
+            with :? PostgresException as error when not (commitUncertain error) ->
+                refused ()
+                return raise error
+        }
+
+    let private confirm (transaction: NpgsqlTransaction) (token: CancellationToken) =
+        task {
+            FailureDiagnostics.phase FailurePhase.Commit
+
+            try
+                do! transaction.CommitAsync(token)
+            with
+            | :? PostgresException as error when commitUncertain error ->
+                FailureDiagnostics.reportAt FailurePhase.Commit error
+                return raise (AdministrationOutcomeUnknownException())
+            | :? PostgresException as error -> return raise error
+            | (:? NpgsqlException | :? OperationCanceledException | :? TimeoutException | :? IO.IOException) as error ->
+                FailureDiagnostics.reportAt FailurePhase.Commit error
+                return raise (AdministrationOutcomeUnknownException())
+        }
+
+    let commit (transaction: NpgsqlTransaction) (token: CancellationToken) =
+        committing token (fun () -> confirm transaction token)
+
+    /// Commits a reservation that a failed command merely wastes, so that the command still counts
+    /// as having changed nothing. An unconfirmed one is an outage like any other: it cannot
+    /// authorize encryption, and at worst it wasted the reservation.
+    let commitReservation (transaction: NpgsqlTransaction) (token: CancellationToken) =
+        task {
+            token.ThrowIfCancellationRequested()
+
+            try
+                do! confirm transaction token
+            with :? AdministrationOutcomeUnknownException ->
+                token.ThrowIfCancellationRequested()
+                return raise (NpgsqlException "The commit of a reservation was not confirmed.")
+        }

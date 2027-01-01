@@ -141,7 +141,7 @@ module internal CodecUnions =
                             closed (tagMember :: List.map fst fields) path element
                             |> Result.bind (fun () -> case.Validation path element)
                         | None -> fail (path + "." + tagMember) "unknown tag"
-                    | _ -> fail path ("missing member " + tagMember)
+                    | _ -> failMember path (ProblemReason.MemberMissing tagMember)
             Reader =
                 fun path element ->
                     match JsonValue.tryMember tagMember element with
@@ -153,7 +153,7 @@ module internal CodecUnions =
                             closed (tagMember :: List.map fst fields) path element
                             |> Result.bind (fun () -> case.ReadCase path element)
                         | None -> fail (path + "." + tagMember) "unknown tag"
-                    | _ -> fail path ("missing member " + tagMember)
+                    | _ -> failMember path (ProblemReason.MemberMissing tagMember)
             Writer =
                 fun value ->
                     cases
@@ -305,7 +305,7 @@ module internal CodecUnions =
                             memberCodec.Validation (path + "." + name) memberValue
                             |> Result.bind (fun () ->
                                 codec.Validation path (JsonValue.Object remaining))
-                        | _ -> fail (path + "." + name) "missing or duplicate member"
+                        | _ -> failMember (path + "." + name) ProblemReason.MemberNotSingle
                     | _ -> fail path "expected an object"
             Reader =
                 fun path value ->
@@ -316,7 +316,7 @@ module internal CodecUnions =
                             memberCodec.Reader (path + "." + name) memberValue
                             |> Result.bind (fun () ->
                                 codec.Reader path (JsonValue.Object remaining))
-                        | _ -> fail (path + "." + name) "missing or duplicate member"
+                        | _ -> failMember (path + "." + name) ProblemReason.MemberNotSingle
                     | _ -> fail path "expected an object"
             Writer =
                 fun value ->

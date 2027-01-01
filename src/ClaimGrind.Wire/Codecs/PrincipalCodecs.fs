@@ -57,6 +57,6 @@ module internal PrincipalCodecs =
                 |> Result.mapError (fun _ ->
                     {
                         Path = path
-                        Reason = "Invalid principal representation."
+                        Reason = ProblemReason.Rejected "Invalid principal representation."
                     }))
             PrincipalKey.toInput

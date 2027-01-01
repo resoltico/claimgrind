@@ -65,7 +65,14 @@ let tests =
                 cipher.DecryptCompartment(1L, 0, "FAMILY", installation, envelopes) |> ignore
                 let cached = cipher.CachedKeys
                 Expect.isNonEmpty cached "Opening caches the generation's key"
+                let held = cipher.HeldKeys
+                Expect.isNonEmpty held "The cipher holds its named keys"
                 (cipher :> IDisposable).Dispose()
+
+                for key in held do
+                    Expect.isTrue
+                        (key |> Array.forall ((=) 0uy))
+                        "A disposed cipher's named key is zeroed"
 
                 for _, key in cached do
                     Expect.isTrue

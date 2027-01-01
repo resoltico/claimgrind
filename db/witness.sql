@@ -2,7 +2,7 @@
 -- This database and its backups are independent of the ClaimGrind register.
 BEGIN;
 CREATE SCHEMA claimgrind_witness;
-COMMENT ON SCHEMA claimgrind_witness IS 'claimgrind-format-10-ended-access';
+COMMENT ON SCHEMA claimgrind_witness IS 'claimgrind-format-11-bounded-corrections';
 REVOKE ALL ON SCHEMA claimgrind_witness FROM PUBLIC;
 -- Functions created by the witness owner grant PUBLIC nothing.
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
@@ -679,7 +679,10 @@ CREATE TABLE claimgrind_witness.corrections (
     installation uuid NOT NULL REFERENCES claimgrind_witness.installations(installation),
     corrected_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     corrected_by name NOT NULL DEFAULT session_user,
-    reason text NOT NULL CHECK (length(btrim(reason)) BETWEEN 1 AND 500),
+    -- The row is permanent and every verify reply states its reason, so the reason must fit that reply:
+    -- its length counts every character, and it holds no Unicode noncharacter.
+    reason text NOT NULL CHECK (btrim(reason)<>'' AND length(reason)<=500
+        AND reason !~ '[\uFDD0-\uFDEF\uFFFE\uFFFF\U0001FFFE\U0001FFFF\U0002FFFE\U0002FFFF\U0003FFFE\U0003FFFF\U0004FFFE\U0004FFFF\U0005FFFE\U0005FFFF\U0006FFFE\U0006FFFF\U0007FFFE\U0007FFFF\U0008FFFE\U0008FFFF\U0009FFFE\U0009FFFF\U000AFFFE\U000AFFFF\U000BFFFE\U000BFFFF\U000CFFFE\U000CFFFF\U000DFFFE\U000DFFFF\U000EFFFE\U000EFFFF\U000FFFFE\U000FFFFF\U0010FFFE\U0010FFFF]'),
     prior_ledger_sequence bigint NOT NULL,
     prior_ledger_hash bytea NOT NULL,
     prior_trail_generation integer NOT NULL,

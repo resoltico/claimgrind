@@ -1,4 +1,4 @@
-module ClaimGrind.Domain.Tasks.Case.WithdrawDecision
+module internal ClaimGrind.Domain.Tasks.Case.WithdrawDecision
 
 open ClaimGrind.Domain
 open ClaimGrind.Domain.Aggregates

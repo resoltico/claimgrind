@@ -10,6 +10,9 @@ import { withinResponseDeadline } from "./responseDeadline";
 import { localNotice, type OpenNotice } from "../protocol/notices";
 import { openNotice, resultNotice } from "./outcomes";
 import {
+  antiforgeryHeader,
+  contractHeader,
+  installationHeader,
   type ApprovalRequest,
   type EndpointId,
   type Link,
@@ -213,10 +216,10 @@ const requestHeaders = (
   }>,
 ): Record<string, string> => ({
   Accept: "application/json",
-  "ClaimGrind-Contract": consumerContractIdentity,
+  [contractHeader]: consumerContractIdentity,
   ...(representation === undefined ? {} : { [representationHeader]: representation }),
-  ...(installationId === undefined ? {} : { "ClaimGrind-Installation": installationId }),
-  ...(credential === undefined ? {} : { "X-ClaimGrind-Antiforgery": credential }),
+  ...(installationId === undefined ? {} : { [installationHeader]: installationId }),
+  ...(credential === undefined ? {} : { [antiforgeryHeader]: credential }),
   ...(hasBody ? { "Content-Type": "application/json" } : {}),
   ...approval?.headers,
 });
@@ -420,9 +423,9 @@ const uploadAttachment = (
             { path: attachmentTransport.uploadPath, method: attachmentTransport.method },
             {
               Accept: "application/json",
-              "ClaimGrind-Contract": consumerContractIdentity,
-              "ClaimGrind-Installation": installationId,
-              "X-ClaimGrind-Antiforgery": credential,
+              [contractHeader]: consumerContractIdentity,
+              [installationHeader]: installationId,
+              [antiforgeryHeader]: credential,
               [representationHeader]: "HUMAN",
             },
             form,
@@ -441,7 +444,7 @@ const uploadAttachment = (
         }, signal);
         if (
           reply.kind === "outcome" &&
-          response.headers.get("ClaimGrind-Installation") !== installationId
+          response.headers.get(installationHeader) !== installationId
         ) {
           return {
             kind: "deliveryFailure",
@@ -477,28 +480,6 @@ export const service = {
     credential: string,
     signal: AbortSignal,
   ) => request(apiEndpoints.approvalStart, credential, { request: approved, language }, signal),
-  context: (credential: string, signal?: AbortSignal) => request("context", credential, {}, signal),
-  list: (cursor: string | null, limit: number, credential: string, signal?: AbortSignal) =>
-    request("case.list", credential, { ...(cursor === null ? {} : { cursor }), limit }, signal),
-  peopleList: (cursor: string | null, credential: string, signal?: AbortSignal) =>
-    request(
-      "people.list",
-      credential,
-      { ...(cursor === null ? {} : { cursor }), limit: 50 },
-      signal,
-    ),
-  peopleGrants: (
-    actorId: string,
-    cursor: string | null,
-    credential: string,
-    signal?: AbortSignal,
-  ) =>
-    request(
-      "people.grants",
-      credential,
-      { actorId, ...(cursor === null ? {} : { cursor }), limit: 50 },
-      signal,
-    ),
   operationGet: (
     operationId: string,
     credential: string,

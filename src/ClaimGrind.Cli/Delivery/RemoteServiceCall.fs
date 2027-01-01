@@ -57,6 +57,15 @@ module RemoteServiceCall =
         else
             None
 
+    /// The reply of a host that did not carry the request out, or an invalid response.
+    let internal readHostFailure frame (response: HttpResponseMessage) value =
+        match HostFailureCodecs.reply.Read "$" value with
+        | Ok failure when HostFailureCodecs.matchesStatus (int response.StatusCode) failure ->
+            encode frame (fun () ->
+                CliReply.serviceFailure frame failure
+                |> CliReply.withHostContractIdentity (hostContractIdentity failure response))
+        | _ -> invalid frame
+
     let internal readResponse frame (response: HttpResponseMessage) cancelled =
         task {
             if not (acceptsJsonMedia response.Content.Headers) then
@@ -65,29 +74,20 @@ module RemoteServiceCall =
                 do! response.Content.LoadIntoBufferAsync(int64 MaximumResponseBytes, cancelled)
                 let! bytes = response.Content.ReadAsByteArrayAsync cancelled
 
-                let status = int response.StatusCode
-
                 match StrictJson.read MaximumResponseBytes bytes with
-                | Ok value when ApplicationReplyHttp.matchesStatus status value ->
-                    return
-                        encode frame (fun () ->
-                            CliReply.result frame value
-                            |> Result.defaultWith (fun _ -> invalid frame))
                 | Ok value ->
-                    match HostFailureCodecs.reply.Read "$" value with
-                    | Ok failure when HostFailureCodecs.matchesStatus status failure ->
+                    match ServiceReply.read (Frames.endpoint frame) value with
+                    | Ok reply when reply.Status = int response.StatusCode ->
                         return
                             encode frame (fun () ->
-                                CliReply.serviceFailure frame failure
-                                |> CliReply.withHostContractIdentity (
-                                    hostContractIdentity failure response
-                                ))
-                    | _ -> return invalid frame
+                                CliReply.ofReply frame reply
+                                |> Result.defaultWith (fun _ -> invalid frame))
+                    | _ -> return readHostFailure frame response value
                 | Error _ -> return invalid frame
         }
 
     let internal confirms (installation: Guid) (response: HttpResponseMessage) =
-        singleton "ClaimGrind-Installation" response.Headers = Some(installation.ToString("D"))
+        singleton HttpNames.InstallationHeader response.Headers = Some(installation.ToString("D"))
 
     let private multipart frame bytes =
         let content = new MultipartFormDataContent()
@@ -189,11 +189,11 @@ module RemoteServiceCall =
 
             access.InstallationId
             |> Option.iter (fun id ->
-                request.Headers.Add("ClaimGrind-Installation", id.ToString("D")))
+                request.Headers.Add(HttpNames.InstallationHeader, id.ToString("D")))
 
             request.Headers.Authorization <- authorization
             request.Headers.Accept.Add(MediaTypeWithQualityHeaderValue "application/json")
-            request.Headers.Add("ClaimGrind-Contract", ContractIdentity.value)
+            request.Headers.Add(HttpNames.ContractHeader, ContractIdentity.value)
 
             Frames.approval frame
             |> Option.iter (fun approval ->

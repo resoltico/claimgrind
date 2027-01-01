@@ -10,6 +10,12 @@ import {
   type ServiceResponse,
 } from "../api/service";
 import { consumerContractIdentity } from "@contracts/client";
+import {
+  elapsedSince,
+  privateDisplayLifetimeMs,
+  readClocks,
+  type ClockReading,
+} from "../hooks/displayLease";
 import { localNotice, type OpenNotice } from "../protocol/notices";
 import { markSignedOut, resetSignIn } from "../routing/signInAttempt";
 
@@ -96,6 +102,12 @@ const storeLogoutPending = (pending: boolean): void => {
   }
 };
 
+/**
+ * Views ask again with a new credential. If the server refuses that one as well, the cause lies
+ * elsewhere, and replacing it at once would let the page ask without end.
+ */
+const replacementPauseMs = privateDisplayLifetimeMs;
+
 const unconfirmedLogout: OpenNotice = {
   kind: "diagnostic",
   diagnostic: { code: "LOGOUT_UNCONFIRMED", phase: null },
@@ -113,8 +125,9 @@ export const useSession = (clearDraft?: () => void, suspendDraft?: (epoch: numbe
   const checking = useRef<Promise<SessionCheck> | null>(null);
   /** The session this page works in. The browser may meanwhile hold another. */
   const named = useRef<string | null>(null);
-  /** The epoch whose credential was refused, until a question to the server covers it. */
-  const doubted = useRef<number | null>(null);
+  /** The credential that was refused in its epoch, until a question to the server covers it. */
+  const doubted = useRef<{ epoch: number; credential: string } | null>(null);
+  const replaced = useRef<ClockReading | null>(null);
 
   /** Text belongs to the session it was typed in, so another one first puts it away. */
   const adopt = useCallback(
@@ -212,6 +225,31 @@ export const useSession = (clearDraft?: () => void, suspendDraft?: (epoch: numbe
     }
   };
   /**
+   * The session lives, but its credential was refused, so the page goes on with the one that the
+   * answer brought. Every answer brings another, so a credential that nobody refused stays.
+   */
+  const replaceCredential = (refused: string, answer: SessionSnapshot) => {
+    const { antiforgeryToken: token, contractIdentity } = answer;
+    const now = readClocks();
+    if (
+      token === null ||
+      contractIdentity !== consumerContractIdentity ||
+      (replaced.current !== null && elapsedSince(replaced.current, now) < replacementPauseMs)
+    ) {
+      return;
+    }
+    replaced.current = now;
+    // Refusals of the same credential that came meanwhile are settled with it.
+    if (doubted.current?.credential === refused) {
+      doubted.current = null;
+    }
+    setState((current) =>
+      current.kind === "authenticated" && current.token === refused
+        ? { ...current, token }
+        : current,
+    );
+  };
+  /**
    * Asks whether this page's session still lives, and leaves the page as it is if so. A session
    * that another tab replaced has ended here like any other. The page then goes on in the new one.
    */
@@ -220,6 +258,7 @@ export const useSession = (clearDraft?: () => void, suspendDraft?: (epoch: numbe
       return checking.current;
     }
     const askedAt = epoch.current;
+    const refused = doubted.current;
     doubted.current = null;
     checking.current = service
       .session()
@@ -229,6 +268,9 @@ export const useSession = (clearDraft?: () => void, suspendDraft?: (epoch: numbe
           return "UNKNOWN";
         }
         if (value.authenticated && value.sessionName === named.current) {
+          if (refused?.epoch === epoch.current) {
+            replaceCredential(refused.credential, value);
+          }
           return "OPEN";
         }
         if (epoch.current === askedAt) {
@@ -242,7 +284,7 @@ export const useSession = (clearDraft?: () => void, suspendDraft?: (epoch: numbe
       .finally(() => {
         checking.current = null;
         // The answer may be older than a refusal that came meanwhile, so that one is asked about too.
-        if (doubted.current === epoch.current) {
+        if (doubted.current?.epoch === epoch.current) {
           void confirm();
         }
         doubted.current = null;
@@ -251,7 +293,7 @@ export const useSession = (clearDraft?: () => void, suspendDraft?: (epoch: numbe
   };
   const doubt = useEffectEvent((credential: string) => {
     if (state.kind === "authenticated" && credential === state.token) {
-      doubted.current = state.epoch;
+      doubted.current = { epoch: state.epoch, credential };
       void confirm();
     }
   });

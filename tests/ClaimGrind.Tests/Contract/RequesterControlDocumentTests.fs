@@ -46,6 +46,55 @@ let tests =
     testList
         "requester human controls"
         [
+            testCase "each refused read of the register names the role it needs" (fun () ->
+                let refused person =
+                    match (document person).Subject with
+                    | DocumentSubject.Requester identity ->
+                        identity.ViewRefusals
+                        |> Option.defaultValue []
+                        |> List.map (fun (task, advice) ->
+                            QueryTaskId.key task, advice.Message.Arguments["required"])
+                        |> Map.ofList
+                    | other -> failtestf "Expected the requester: %A" other
+
+                let without =
+                    refused
+                        { actor with
+                            Capability = []
+                            View = [ View.Operations ]
+                        }
+
+                Expect.equal
+                    (without.Keys |> Set.ofSeq)
+                    (set
+                        [
+                            "case.list"
+                            "case.summary"
+                            "reminder.list"
+                            "work.views"
+                            "people.list"
+                            "people.grants"
+                            "people.history"
+                            "people.requests"
+                            "disclosure.trail"
+                        ])
+                    "Someone without rights is told why for every read of the register"
+
+                Expect.equal
+                    without["people.requests"]
+                    (PresentedValue.Codes("role", [ "OWNER" ]))
+                    "Requests for access belong to an owner"
+
+                let scoped =
+                    refused
+                        { actor with
+                            Capability = []
+                            View = [ View.Cases; View.Operations ]
+                        }
+
+                Expect.isFalse
+                    (scoped.ContainsKey "case.list")
+                    "Rights to single cases open the list of cases")
             testCase "requester identity and navigation come from Core" (fun () ->
                 let value = document actor
 
@@ -63,6 +112,8 @@ let tests =
                                 QueryTaskId.CaseList
                                 QueryTaskId.CaseSummary
                                 QueryTaskId.ReminderList
+                                QueryTaskId.WorkViews
+                                QueryTaskId.PeopleRequests
                                 QueryTaskId.DisclosureTrail
                             ])
                         "Unavailable read views include refusal advice without actionable links"

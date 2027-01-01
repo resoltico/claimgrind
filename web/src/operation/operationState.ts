@@ -699,10 +699,7 @@ const contextChanged = (
   >,
 ): OperationState => {
   const { context } = state.disclosed;
-  const sameTask =
-    context.credential === action.credential &&
-    context.target === action.target &&
-    context.epoch === action.epoch;
+  const sameTask = context.target === action.target && context.epoch === action.epoch;
   // A mask also hides who the requester is. That changes nothing here.
   if (sameTask && (action.owner === null || sameOwnerScope(context.owner, action.owner))) {
     return state;
@@ -724,7 +721,6 @@ const contextChanged = (
     delivery: {
       ...next.delivery,
       owner: state.delivery.owner ?? action.owner,
-      credential: state.delivery.owner === null ? action.credential : state.delivery.credential,
     },
     disclosed: {
       ...next.disclosed,
@@ -732,7 +728,6 @@ const contextChanged = (
         owner: action.owner,
         generation: context.generation + (firstOwner ? 0 : 1),
         epoch: action.epoch,
-        credential: action.credential,
         target: action.target,
       },
     },
@@ -798,10 +793,6 @@ const reset = (
         delivery: {
           ...action.state.delivery,
           owner: state.delivery.owner ?? action.state.delivery.owner,
-          credential:
-            state.delivery.owner === null
-              ? action.state.delivery.credential
-              : state.delivery.credential,
         },
         draft: {
           ...action.state.draft,

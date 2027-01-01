@@ -27,7 +27,7 @@ let tests =
                             Error "Additional semantic condition")
                     : Fields<Counted, _>)
                     |> Codec.field "count" _.Count (Codec.integer 0L 10L)
-                    |> Codec.buildResult (fun path reason -> { Path = path; Reason = reason })
+                    |> Codec.buildResult Problem.rejected
 
                 let input = bytes """{"count":3}"""
 

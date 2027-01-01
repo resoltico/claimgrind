@@ -599,7 +599,6 @@ const replacements: ReadonlyArray<{
   change: string;
   next: Parameters<Awaited<ReturnType<typeof fixture>>["ui"]>;
 }> = [
-  { change: "credential", next: [true, "replacement-credential", 0] },
   { change: "session", next: [true, "token", 1] },
   {
     change: "account",

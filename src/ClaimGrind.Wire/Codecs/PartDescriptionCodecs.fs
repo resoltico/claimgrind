@@ -144,7 +144,7 @@ module PartDescriptionCodecs =
                              |> Result.mapError (fun _ ->
                                  {
                                      Path = path
-                                     Reason = "Invalid contact."
+                                     Reason = ProblemReason.Rejected "Invalid contact."
                                  }))
                          ContactText.format)
             ))

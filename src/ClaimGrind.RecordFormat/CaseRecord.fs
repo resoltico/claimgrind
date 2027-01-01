@@ -52,6 +52,6 @@ module CaseRecord =
         |> Result.mapError (fun problem ->
             {
                 Field = problem.Path
-                Message = problem.Reason
+                Message = ProblemReason.text problem.Reason
             })
         |> Result.bind validate

@@ -141,22 +141,30 @@ type internal InstallationCipher
             Encoding.UTF8.GetBytes("claimgrind/" + label)
         )
 
+    // Every key held for the cipher's life, so that disposing it leaves none in memory.
+    let held = Collections.Generic.List<byte array>()
+
+    let hold label salt =
+        let derived = derive label salt
+        held.Add derived
+        derived
+
     // Equality keys deliberately survive an encryption rotation; the comparison data remains erasable.
-    let attachmentKey = derive "attachment-digest" Array.empty
-    let saltKey = derive "compartment-salt-fingerprint" Array.empty
-    let exportCursorKey = derive "export-cursor" (active.ToByteArray(true))
-    let approvedReadKey = derive "approved-read" (active.ToByteArray(true))
+    let attachmentKey = hold "attachment-digest" Array.empty
+    let saltKey = hold "compartment-salt-fingerprint" Array.empty
+    let exportCursorKey = hold "export-cursor" (active.ToByteArray(true))
+    let approvedReadKey = hold "approved-read" (active.ToByteArray(true))
     // Survives encryption rotation so one principal keeps one tag for the installation's life.
-    let principalTagKey = derive "principal-tag" Array.empty
+    let principalTagKey = hold "principal-tag" Array.empty
     // The table then does not tell which of the provider's sessions a stored one belongs to.
-    let providerSessionKey = derive "provider-session" Array.empty
-    let accessRequestKey = derive "access-request-row" Array.empty
+    let providerSessionKey = hold "provider-session" Array.empty
+    let accessRequestKey = hold "access-request-row" Array.empty
     // Digests the resident read model in process; it never leaves the process.
-    let readModelKey = derive "read-model-digest" Array.empty
+    let readModelKey = hold "read-model-digest" Array.empty
     // Tokens for the resident read model's search postings; they never leave the process.
-    let searchTokenKey = derive "read-model-search-token" Array.empty
+    let searchTokenKey = hold "read-model-search-token" Array.empty
     // The web key ring is replaceable: a lost ring only signs browsers out.
-    let keyRingKey = derive "web-key-ring" Array.empty
+    let keyRingKey = hold "web-key-ring" Array.empty
 
     let keyRingAad = CipherEnvelope.associatedData "web-key-ring" installationId []
     let residentAad = CipherEnvelope.associatedData "read-model-text" installationId []
@@ -277,6 +285,9 @@ type internal InstallationCipher
         keys
         |> Seq.map (fun pair -> (let struct (_, generation) = pair.Key in generation), pair.Value)
         |> List.ofSeq
+
+    /// The keys held for the cipher's life, for tests of their lifetime.
+    member internal _.HeldKeys = List.ofSeq held
 
     /// Verifies ledger signatures against the installation's pinned public key.
     member _.Ledger = ledger
@@ -431,15 +442,9 @@ type internal InstallationCipher
 
             keys.Clear()
             CryptographicOperations.ZeroMemory key
-            CryptographicOperations.ZeroMemory accessRequestKey
-            CryptographicOperations.ZeroMemory readModelKey
-            CryptographicOperations.ZeroMemory searchTokenKey
-            CryptographicOperations.ZeroMemory attachmentKey
-            CryptographicOperations.ZeroMemory saltKey
-            CryptographicOperations.ZeroMemory exportCursorKey
-            CryptographicOperations.ZeroMemory approvedReadKey
-            CryptographicOperations.ZeroMemory principalTagKey
-            CryptographicOperations.ZeroMemory keyRingKey
+
+            for derived in held do
+                CryptographicOperations.ZeroMemory derived
 
 module internal InstallationCipher =
     // Two values per retained compartment and at most one attachment per operation.
