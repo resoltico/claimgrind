@@ -234,7 +234,13 @@ let private divergedPersonReportedOnce (database: PostgresFixture.Database) =
 
         use _subscription =
             SecurityEvents.subscribe (fun observation ->
-                if observation.Event = SecurityEvent.PersonDiverged then
+                // Other tests tamper with their own people in this process at the same time.
+                if
+                    observation.Event = SecurityEvent.PersonDiverged
+                    && List.contains
+                        (SecurityEventDetail.Person setup.PersonId)
+                        observation.Details
+                then
                     reported.Enqueue observation)
 
         do!

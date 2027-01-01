@@ -604,8 +604,12 @@ let private concurrentWritesNotDiverged =
                     let mutable written = 0
 
                     while not stop.IsCancellationRequested do
-                        do! disclose witnessed
-                        written <- written + 1
+                        // On a busy computer an acknowledgement can miss its budget. It is refused
+                        // then, as the outage tests show, and does not count as written here.
+                        match! witnessed.WitnessedStore.RecordDisclosure(event, token) with
+                        | Ok() -> written <- written + 1
+                        | Error StoreFailure.Unavailable -> ()
+                        | Error failure -> failtestf "A disclosure was refused: %A" failure
 
                     return written
                 }

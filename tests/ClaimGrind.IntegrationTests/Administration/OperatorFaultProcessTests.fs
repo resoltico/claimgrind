@@ -283,8 +283,8 @@ let private publishedFaults () =
 
             Expect.equal
                 (issue.GetProperty("command").GetString())
-                "frob"
-                "Only the command token is needed"
+                ""
+                "The unknown word is not repeated"
 
             Expect.isFalse
                 (unknown.GetRawText().Contains "private-secret-sentinel")

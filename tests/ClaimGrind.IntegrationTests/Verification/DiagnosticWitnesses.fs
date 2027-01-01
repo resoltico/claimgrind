@@ -223,8 +223,8 @@ let internal registrationRequests fixture () =
             fixture
             (ClaimGrind.TestSupport.DomainInputs.registrationWith
                 [
-                    BusinessField.IncidentDate, ("2027-01-01")
-                    BusinessField.ReceivedDate, ("2027-01-02")
+                    BusinessField.IncidentDate, ("9999-12-30")
+                    BusinessField.ReceivedDate, ("9999-12-31")
                 ]
                 (registration))
         opening
