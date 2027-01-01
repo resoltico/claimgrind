@@ -626,9 +626,12 @@ In the evaluation realm, and as a recommendation for your own:
 - **Have two factors on different devices**, best two passkeys, under **Signing in** at
   `/realms/REALM/account`, and have a second Owner. Then one lost device locks nobody out and does not
   need the operator.
-- **The account page can remove a factor.** Someone at a signed-in, unattended browser can open that
-  page while the provider's session lasts, up to 8 hours. The provider
-  [records it](#what-the-provider-records). Have people sign out of the provider when they finish.
+- **The account page can remove a factor.** In the evaluation realm, opening that page asks for a sign-in
+  every time, and so does removing a factor on a page that is already open. A realm of your own in which
+  only ClaimGrind's clients use a flow without the **Cookie** step opens the page for whoever is at a
+  signed-in browser, as long as the provider's session lasts. Use such a flow for the whole realm, or have
+  people sign out of the provider when they finish. The provider
+  [records](#what-the-provider-records) a removed factor.
 - **An authenticator code works once**, during its own 30 seconds and the 30 before and after them, so
   a code that changes while someone types it still counts. In your own Keycloak realm, set the **Look
   around window** of the OTP policy to 1; without it, an imported realm allows no difference at all.
