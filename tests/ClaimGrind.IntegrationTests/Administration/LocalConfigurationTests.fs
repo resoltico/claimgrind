@@ -835,6 +835,39 @@ let private refusesUnboundedLogs () =
         [ "silent"; "inherited"; "unlimited"; "one-file" ]
         "Only the service with a named driver and both limits is bounded"
 
+/// The databases whose server settings do not prefer the hybrid post-quantum key exchange with its
+/// classical fallback. PostgreSQL's default offers only classical groups.
+let private databasesWithoutHybridExchange (document: JsonDocument) =
+    [
+        for service in document.RootElement.GetProperty("services").EnumerateObject() do
+            match service.Value.TryGetProperty "command" with
+            | true, command when command.ValueKind = JsonValueKind.Array ->
+                let arguments =
+                    [ for argument in command.EnumerateArray() -> nonNull (argument.GetString()) ]
+
+                if
+                    List.tryHead arguments = Some "postgres"
+                    && not (List.contains "ssl_groups=X25519MLKEM768:X25519" arguments)
+                then
+                    service.Name
+            | _ -> ()
+    ]
+
+let private refusesClassicalExchange () =
+    use document =
+        JsonDocument.Parse
+            """{"services":{
+                "hybrid":{"command":["postgres","-c","ssl_groups=X25519MLKEM768:X25519"]},
+                "default":{"command":["postgres","-c","ssl=on"]},
+                "classical":{"command":["postgres","-c","ssl_groups=X25519"]},
+                "server":{"command":["serve"]},
+                "image":{"command":null}}}"""
+
+    Expect.equal
+        (databasesWithoutHybridExchange document)
+        [ "default"; "classical" ]
+        "A database on classical groups is named"
+
 let private composePaths directory =
     async {
         let root = ClaimGrind.TestSupport.RepositoryRoot.find ()
@@ -859,6 +892,10 @@ let private composePaths directory =
         assertPostgresBaseline document
         assertBootstrapSecret document
         assertNoDumps document
+
+        Expect.isEmpty
+            (databasesWithoutHybridExchange document)
+            "Every database prefers the hybrid key exchange"
 
         Expect.isEmpty
             (servicesWithUnboundedLogs document)
@@ -916,6 +953,10 @@ let private composePaths directory =
         assertPostgresBaseline productionDocument
         assertBootstrapSecret productionDocument
         assertNoDumps productionDocument
+
+        Expect.isEmpty
+            (databasesWithoutHybridExchange productionDocument)
+            "Every database prefers the hybrid key exchange"
 
         for service in productionDocument.RootElement.GetProperty("services").EnumerateObject() do
             Expect.isFalse
@@ -1206,6 +1247,7 @@ let tests =
                 "local configuration producer emits an admitted owner input"
                 (producerRoundtrip ())
             testCase "a service without a log limit is found" refusesUnboundedLogs
+            testCase "a database on classical key exchange is found" refusesClassicalExchange
             testCaseAsync
                 "streaming correlation credential belongs to its readers"
                 (correlationOwnership ())

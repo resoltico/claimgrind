@@ -138,7 +138,7 @@ administrator, `SET ROLE claimgrind_witness_owner` and apply [witness.sql](../db
 holds a table privilege: each may only execute the functions the schema grants it. Restrict database connections to the
 two logins over TLS with SCRAM, and require a client certificate naming the role for
 `claimgrind_witness_admin`: start from the [witness access rules](../deployment/witness-hba.conf), set the database name to yours, and point `ssl_ca_file` at the administration client CA. Set
-`ssl_min_protocol_version=TLSv1.3` and `log_connections`, use the witness server’s own trusted TLS configuration, and preserve its storage
+`ssl_min_protocol_version=TLSv1.3`, [`ssl_groups`](#key-exchange-with-the-databases) and `log_connections`, use the witness server’s own trusted TLS configuration, and preserve its storage
 and recovery independently from the register. The two databases must run on independent
 PostgreSQL instances. Place the witness within 150 ms round trip of the writer; see
 [witness distance and outages](#witness-distance-and-outages). The [witness SQL](../db/witness.sql) grants the runtime functions for
@@ -278,13 +278,25 @@ connect as `claimgrind_admin`, which they refuse if it owns the database, is a m
 has `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS`, or is reached through
 `SET ROLE`. Apply the [TLS-only access rules](../deployment/postgres-hba.conf), which require the
 administration client certificate, to the ClaimGrind database and roles when managing PostgreSQL
-yourself, and set `ssl_ca_file` to the administration client CA, `ssl_min_protocol_version=TLSv1.3`
-and `log_connections=receipt,authentication,authorization`.
+yourself, and set `ssl_ca_file` to the administration client CA, `ssl_min_protocol_version=TLSv1.3`,
+[`ssl_groups`](#key-exchange-with-the-databases) and
+`log_connections=receipt,authentication,authorization`.
 
 Every ClaimGrind login to a host other than loopback must use `SSL Mode=VerifyFull` and
 `Channel Binding=Require`; anything else is refused as `UNSAFE_TRANSPORT`. Channel binding binds
 the SCRAM login to the TLS session, so it fails through a TLS-terminating pooler or proxy and with
 any non-SCRAM method: connect ClaimGrind directly to PostgreSQL.
+
+### Key exchange with the databases
+
+Set `ssl_groups=X25519MLKEM768:X25519` on the register's PostgreSQL and on the witness, as both Compose
+files do. PostgreSQL's own default has no post-quantum group, so somebody who records the traffic today
+could read it with a large quantum computer later. With the setting, ClaimGrind's Linux image agrees on
+X25519 and ML-KEM-768 together, which stays as strong as X25519 alone if either one fails. It needs
+PostgreSQL built with OpenSSL 3.5 or later. A client without the hybrid group still connects, with
+X25519. Keycloak is such a client today, so its connection to its own database has no post-quantum
+protection yet. Certificates and signatures are not post-quantum either: this setting protects
+recorded traffic, not against somebody who can forge a certificate.
 
 ### Initialize the register
 

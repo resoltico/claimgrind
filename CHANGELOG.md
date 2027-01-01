@@ -34,6 +34,10 @@
 - The evaluation stack's sign-in pages call the code of an authenticator app an authenticator code; only the operator's code is a one-time code.
 - The evaluation stack's sign-in pages after the first one no longer scroll sideways on a phone.
 
+### Security
+
+- The Compose databases offer a hybrid post-quantum key exchange, and ClaimGrind uses it; set it on your own PostgreSQL too ([details](docs/operating.md#key-exchange-with-the-databases)).
+
 ### Contributors
 
 - Install Node 26.15.1; the frontend checks and builds refuse another version.
