@@ -227,6 +227,13 @@ let internal textRequests fixture () =
     ]
 
 let internal registrationRequests fixture () =
+    // The future-date witnesses must stay future whenever this runs, so
+    // derive them from the run date (the fixture zone is Etc/UTC).
+    let futureDate offset =
+        DateOnly.FromDateTime(DateTime.UtcNow).AddDays offset
+        |> CalendarDate.ofDate
+        |> CalendarDate.format
+
     [
         for field, value in
             [ BusinessField.ClaimedAmount, "1"; BusinessField.ClaimedCurrency, "EUR" ] do
@@ -260,8 +267,8 @@ let internal registrationRequests fixture () =
             fixture
             (ClaimGrind.TestSupport.DomainInputs.registrationWith
                 [
-                    BusinessField.IncidentDate, ("2027-01-01")
-                    BusinessField.ReceivedDate, ("2027-01-02")
+                    BusinessField.IncidentDate, (futureDate 1)
+                    BusinessField.ReceivedDate, (futureDate 2)
                 ]
                 (registration))
         opening
