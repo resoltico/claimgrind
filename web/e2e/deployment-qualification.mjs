@@ -1,5 +1,6 @@
 // One evaluation deployment from its configuration to its removal: the owner signs in for the first time and
-// records a case, the services restart, and the session, the case and the provider's pages are still there.
+// records a case, the services restart with a new database container, and the session, the case and the
+// provider's pages are still there.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -272,7 +273,12 @@ const qualify = async (origin, provider, ca) => {
     writeOtherRealm(origin, "Replacement realm import must be skipped");
     // The one-shot import runs again before Keycloak: it must skip the existing realm.
     compose("run", "--rm", "--no-deps", "-T", "identity-import");
-    compose("restart", "identity", "writer", "web");
+    // The database gets a new container on its kept volume, as an updated image does. A restart would keep
+    // the old one, and with it a record that was written beside the volume. Its clients stop first.
+    compose("stop", "web", "writer");
+    compose("stop", "identity", "postgres");
+    compose("rm", "--force", "postgres");
+    compose("up", "--no-build", "--detach", "--wait", "--wait-timeout", "240");
     expectImportConsumed();
     progress("restart-readiness");
     await awaitReady(origin, ca);
