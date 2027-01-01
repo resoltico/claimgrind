@@ -13,6 +13,7 @@
   { "name": "front-tls", "stack": "evaluation", "leaves": "unchanged" },
   { "name": "no-root-server", "stack": "evaluation", "leaves": "unchanged" },
   { "name": "no-device-sign-in", "stack": "evaluation", "leaves": "unchanged" },
+  { "name": "account-page-texts", "stack": "evaluation", "leaves": "unchanged" },
   { "name": "session-maximum", "stack": "evaluation", "leaves": "unchanged" },
   { "name": "writer-socket-directory", "stack": "evaluation", "leaves": "restored" },
   { "name": "register-maintenance", "stack": "evaluation", "leaves": "restored" },

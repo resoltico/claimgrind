@@ -61,7 +61,7 @@ cleanup() {
 }
 trap cleanup EXIT
 container="$(docker create --platform linux/amd64 "${identity}")"
-docker cp "${container}:/opt/keycloak/themes/claimgrind/login" "${scratch}/theme"
+docker cp "${container}:/opt/keycloak/themes/claimgrind" "${scratch}/theme"
 docker cp "${container}:/opt/keycloak/providers/claimgrind-script-locale.jar" "${scratch}/locale.jar"
 python3 - "${scratch}" "${output}" <<'PY'
 from hashlib import sha256

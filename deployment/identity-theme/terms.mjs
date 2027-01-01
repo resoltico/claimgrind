@@ -59,7 +59,7 @@ export const terms = {
   zh_Hans: {
     appCode: /验证器代码/u,
     operatorCode: /一次性/u,
-    otherSignIn: /注销|登出/u,
+    otherSignIn: /注销|登出|登陆|登入/u,
     otherPasskey: /安全密钥|通行金钥/u,
   },
   zh_Hant: { appCode: /驗證器代碼/u, operatorCode: /一次性/u, otherSignIn: /註銷/u },
