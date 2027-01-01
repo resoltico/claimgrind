@@ -282,7 +282,7 @@ jobs:
         with:
           dotnet: "false"
           npm-cache: "true"
-      - run: bash eng/compose-restart-smoke.sh
+      - run: python3 eng/compose_smoke.py
         env:
           NPM_CONFIG_CACHE: ${{ steps.toolchain.outputs.npm-cache-path }}
 

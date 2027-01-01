@@ -274,7 +274,7 @@ frontend() {
 workflows() (
   local script action_scripts user group
   local -a scripts=()
-  for script in eng/*.sh eng/hooks/* deployment/*.sh; do
+  for script in eng/*.sh eng/compose-smoke/*.sh eng/compose-smoke/checks/*.sh eng/hooks/* deployment/*.sh; do
     if [[ -f "${script}" ]]; then scripts+=("${script}"); fi
   done
   python3 eng/test_ci.py
@@ -295,7 +295,7 @@ workflows() (
     -ec 'if ! shellcheck /action-scripts/control/*.sh | grep -q SC1011; then
            echo "shellcheck did not find the composite-action control'"'"'s defect" >&2; exit 1
          fi
-         shellcheck "$@" /action-scripts/actions/*.sh; exec actionlint -color' workflow-lint "${scripts[@]}"
+         shellcheck --external-sources "$@" /action-scripts/actions/*.sh; exec actionlint -color' workflow-lint "${scripts[@]}"
 )
 
 integration() {

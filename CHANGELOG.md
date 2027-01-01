@@ -42,6 +42,7 @@
 
 - Install Node 26.15.1; the frontend checks and builds refuse another version.
 - The lint tooling uses minimatch 11.0.33, which fixes GHSA-69rp-mmxg-f33g, GHSA-p9q2-3w37-w9wr and GHSA-x3pc-7mcg-p4r2. ClaimGrind ships none of it.
+- Run `python3 eng/compose_smoke.py` where you ran `eng/compose-restart-smoke.sh`; it can also run [single checks](docs/contributing.md#compose-smoke).
 - Run `bash eng/verify.sh format-native` where you ran `lint`. It checks F# formatting only; `frontend` lints the Web code.
 - Architecture tests now refuse undeclared packages, frameworks and friend assemblies, more ambient effects in pure projects, and SQL in Execution or ReadModel.
 - The frontend lint now refuses imports against the direction of its folders ([rules](web/import-boundary-lint.config.ts)).

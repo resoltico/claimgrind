@@ -272,8 +272,24 @@ stops at any job that ran and failed or that somebody cancelled.
 
 The required Gate includes [Compose restart](../.github/workflows/compose.yml) on full runs and on
 PRs that affect the image build or stack. It also runs weekly and on demand. For a focused local check,
-run `bash eng/compose-restart-smoke.sh`. The [CI policy](../eng/ci_policy.py) owns change selection
+run `python3 eng/compose_smoke.py`. The [CI policy](../eng/ci_policy.py) owns change selection
 and checks that every required job completed.
+
+### Compose smoke
+
+While you work on one check, build a stack once and run that check against it:
+
+```bash
+python3 eng/compose_smoke.py up /tmp/claimgrind-stack
+python3 eng/compose_smoke.py check /tmp/claimgrind-stack front-tls
+python3 eng/compose_smoke.py down /tmp/claimgrind-stack
+```
+
+An edited check or `web/e2e` script takes effect at once; any other change to the stack's inputs needs
+a new stack. Only the run without arguments qualifies a change. A new check is one script in
+[checks](../eng/compose-smoke/checks) and one entry in [checks.json](../eng/compose-smoke/checks.json).
+It ends with `passed` and what it has shown, and it must pass alone. Write a condition as
+`[[ ... ]] || fail "..."`: the Bash of macOS ignores a bare one that fails.
 
 Repository [rulesets](https://github.com/resoltico/claimgrind/rules) let changes reach `main` only
 through a pull request whose Gate passed, and refuse to move or delete a `v*` tag once it exists. An
