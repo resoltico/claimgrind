@@ -319,6 +319,7 @@ export const importedRealm = ({
   ...signInPagePolicy,
   displayName: "ClaimGrind",
   loginTheme: "claimgrind",
+  accountTheme: "claimgrind",
   internationalizationEnabled: true,
   supportedLocales: ["en", "lv", "ar", "ko", "zh-Hans", "zh-Hant", "ja", "es", "de"],
   defaultLocale: "en",

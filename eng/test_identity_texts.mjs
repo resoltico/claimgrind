@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { importedRealm } from "../deployment/identity-realm.mjs";
-import { faultsOf, messagesIn } from "../deployment/identity-theme/check-texts.mjs";
+import { faultsOf } from "../deployment/identity-theme/check-texts.mjs";
 import { otherPages } from "../deployment/identity-theme/reachable-texts.mjs";
+import { messagesIn } from "../deployment/identity-theme/texts.mjs";
 
 const messageFiles = new URL("../deployment/identity-theme/messages/", import.meta.url);
 

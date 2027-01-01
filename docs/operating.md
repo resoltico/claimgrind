@@ -638,6 +638,9 @@ In the evaluation realm, and as a recommendation for your own:
 - **Have two factors on different devices**, best two passkeys, under **Signing in** at
   `/realms/REALM/account`, and have a second Owner. Then one lost device locks nobody out and does not
   need the operator.
+- **The account page has ClaimGrind's texts in the evaluation stack**, in all nine languages. Keycloak fixes
+  the title of its browser tab, the line it shows while loading and a few names that only a screen reader
+  says, such as that of a close button; these stay English.
 - **The account page can remove a factor.** In the evaluation realm, opening that page asks for a sign-in
   every time, and so does removing a factor on a page that is already open. A realm of your own in which
   only ClaimGrind's clients use a flow without the **Cookie** step opens the page for whoever is at a
@@ -2241,7 +2244,7 @@ with each application. The web source link must work without login. Before each 
 run `bash eng/source-archive.sh SOURCE.tar.gz`. The SDK, Web and identity asset stages run on the build
 platform. The runtime and identity images use the requested target platform. The server offers its
 packaged archive at `/SOURCE.tar.gz`.
-A fresh evaluation realm imports nine login languages and sets the `claimgrind` login theme for both the web and CLI clients.
+A fresh evaluation realm imports nine login languages and sets the `claimgrind` theme for its account page and for the sign-in of both the web and CLI clients.
 The evaluation image preserves the Simplified and Traditional Chinese script choices when Keycloak matches login languages.
 Keycloak keeps existing realm settings on restart. Operators of external issuers control their own login appearance. For a modified deployment,
 rebuild the source archive and include all additional Corresponding Source required by the license;
