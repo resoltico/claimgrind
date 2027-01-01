@@ -34,10 +34,15 @@
 - The evaluation stack's sign-in pages call the code of an authenticator app an authenticator code; only the operator's code is a one-time code.
 - The evaluation stack's sign-in pages after the first one no longer scroll sideways on a phone.
 
+### Security
+
+- The Compose databases offer a hybrid post-quantum key exchange, and ClaimGrind uses it; set it on your own PostgreSQL too ([details](docs/operating.md#key-exchange-with-the-databases)).
+
 ### Contributors
 
 - Install Node 26.15.1; the frontend checks and builds refuse another version.
 - The lint tooling uses minimatch 11.0.33, which fixes GHSA-69rp-mmxg-f33g, GHSA-p9q2-3w37-w9wr and GHSA-x3pc-7mcg-p4r2. ClaimGrind ships none of it.
+- Run `python3 eng/compose_smoke.py` where you ran `eng/compose-restart-smoke.sh`; it can also run [single checks](docs/contributing.md#compose-smoke).
 - Run `bash eng/verify.sh format-native` where you ran `lint`. It checks F# formatting only; `frontend` lints the Web code.
 - Architecture tests now refuse undeclared packages, frameworks and friend assemblies, more ambient effects in pure projects, and SQL in Execution or ReadModel.
 - The frontend lint now refuses imports against the direction of its folders ([rules](web/import-boundary-lint.config.ts)).

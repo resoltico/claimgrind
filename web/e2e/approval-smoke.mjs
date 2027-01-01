@@ -1,7 +1,7 @@
 // Requires a real provider and ClaimGrind to agree on what approves a command. In a browser where the
 // owner has just signed in with an authenticator app, an approval with the password and an operator's
 // one-time code names those two alone and is refused. One with the authenticator app is good, but not
-// for a request it was not given for. compose-restart-smoke.sh reads both causes in the writer's log.
+// for a request it was not given for. eng/compose-smoke/checks/approval.sh reads both causes in the writer's log.
 // Usage: approval-smoke.mjs CONFIG PROVIDER ORIGIN
 import { randomBytes } from "node:crypto";
 import { chromium, expect, request } from "@playwright/test";

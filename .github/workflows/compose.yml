@@ -28,6 +28,6 @@ jobs:
           dotnet: "false"
           npm-cache: "true"
       - name: Build, start, stop and restart the evaluation stack
-        run: bash eng/compose-restart-smoke.sh
+        run: python3 eng/compose_smoke.py
         env:
           NPM_CONFIG_CACHE: ${{ steps.toolchain.outputs.npm-cache-path }}

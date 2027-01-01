@@ -291,12 +291,17 @@ await change([
     return realmSettings({ enabledEventTypes: [...enabledEventTypes, "LOGIN_ERROR"] })(admin);
   },
 ]);
+const failedSignIns = () =>
+  administer(async ({ admin }) => (await admin("GET", "/events?type=LOGIN_ERROR&max=1000")).length);
+const failedBefore = await failedSignIns();
 const failed = script(path.join(import.meta.dirname, "failed-sign-ins-smoke.mjs"), provider, "3");
 expect(failed.output).toBe("");
+expect(await failedSignIns()).toBe(failedBefore + 3);
 await administer(async ({ admin }) => {
-  expect(await admin("GET", "/events?type=LOGIN_ERROR")).toHaveLength(3);
   for (const undo of undoing) {
     await undo(admin);
   }
   expect(await declaredRealm(admin), "the realm after every change").toEqual(declared);
+  const [{ id }] = await admin("GET", `/users?username=${person.username}&exact=true`);
+  await admin("DELETE", `/users/${id}`);
 });
