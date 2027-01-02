@@ -7,7 +7,7 @@ import { apiEndpoints } from "../../api/service";
 import type { MutationLockChange } from "../../hooks/useWorkspaceMutationLock";
 import { Toolbar } from "../../ui/Toolbar";
 import { ViewTabs } from "../../ui/ViewTabs";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "../../ui/Button";
 import { Select } from "../../ui/Select";
 import { Dialog } from "../../ui/Dialog";
@@ -15,6 +15,7 @@ import { usePresentation } from "../../presentation/context";
 import { queryInput } from "../../protocol/taskCatalog";
 import { pluralKey, renderCatalogKey, renderIsolatedValues } from "../../presentation/messages";
 import { isTerm } from "../../presentation/terms";
+import { useDefaultView } from "./useDefaultView";
 import { useContentRoute } from "../../hooks/SettingsDetourContext";
 import { navigate } from "../../routing/navigation";
 import {
@@ -43,9 +44,7 @@ const DefaultReminderView = ({
   query: ReminderQuery;
   view: NonNullable<ReminderQuery["view"]>;
 }) => {
-  useEffect(() => {
-    navigate(remindersPath({ ...query, view }), true);
-  }, [query, view]);
+  useDefaultView(remindersPath({ ...query, view }));
   const p = usePresentation();
   return <p role="status">{p.text("ui.loading")}</p>;
 };

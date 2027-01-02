@@ -448,7 +448,8 @@ const WorkspaceArea = ({
     ((!recovery || known) && offersScreen(routing.route.screen, views));
   return (
     <WorkspaceContents
-      key={active}
+      // An unknown address is always offered, which says nothing about the cases beside it.
+      key={routing.route.screen === "missing" ? "missing" : active}
       advertised={advertised}
       retainOperation={
         ["people", "caseAct", "newCase"].includes(routing.route.screen) ||
@@ -695,7 +696,6 @@ export const Dashboard = ({ offlineSettings = null }: { offlineSettings?: HTMLEl
                           <div ref={content}>
                             <LinkNavigationContext value={caseNavigation.linkNavigation}>
                               <WorkspaceRoute
-                                key={route.screen === "missing" ? "missing" : ownerIdentity}
                                 route={route}
                                 offlineSettings={offlineSettings}
                                 caseNavigation={caseNavigation}

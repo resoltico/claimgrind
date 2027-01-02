@@ -31,6 +31,7 @@ import { usePresentation } from "../../presentation/context";
 
 import { useEndpointPage } from "../../hooks/useEndpointPage";
 import { useFocusActivation } from "../../routing/useRoute";
+import { useDefaultView } from "./useDefaultView";
 import { useContentRoute } from "../../hooks/SettingsDetourContext";
 import { navigate } from "../../routing/navigation";
 import {
@@ -462,9 +463,7 @@ const DefaultCaseView = ({
   query: WorklistQuery;
   view: NonNullable<WorklistQuery["view"]>;
 }) => {
-  useEffect(() => {
-    navigate(worklistPath({ ...query, view }), true);
-  }, [query, view]);
+  useDefaultView(worklistPath({ ...query, view }));
   const p = usePresentation();
   return <p role="status">{p.text("ui.loadingCases")}</p>;
 };
