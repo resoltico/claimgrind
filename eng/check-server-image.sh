@@ -48,6 +48,7 @@ docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
     test "$(stat -c %a:%u /run/claimgrind-writer)" = 755:0
     test -f /app/claimgrind-server.dll
     test -f /app/claimgrind-server.runtimeconfig.json
+    grep -Fxq "Groups = X25519MLKEM768" /app/database-clients.cnf
     test ! -e /app/claimgrind-server
     source_archives="$(find /app -name SOURCE.tar.gz)"
     if [ "${source_archives}" != /app/wwwroot/SOURCE.tar.gz ]; then

@@ -283,20 +283,40 @@ yourself, and set `ssl_ca_file` to the administration client CA, `ssl_min_protoc
 `log_connections=receipt,authentication,authorization`.
 
 Every ClaimGrind login to a host other than loopback must use `SSL Mode=VerifyFull` and
-`Channel Binding=Require`; anything else is refused as `UNSAFE_TRANSPORT`. Channel binding binds
+`Channel Binding=Require`; anything else is refused as `UNSAFE_TRANSPORT`, and so is a server without
+TLS 1.3. Channel binding binds
 the SCRAM login to the TLS session, so it fails through a TLS-terminating pooler or proxy and with
 any non-SCRAM method: connect ClaimGrind directly to PostgreSQL.
 
 ### Key exchange with the databases
 
-Set `ssl_groups=X25519MLKEM768:X25519` on the register's PostgreSQL and on the witness, as both Compose
-files do. PostgreSQL's own default has no post-quantum group, so somebody who records the traffic today
-could read it with a large quantum computer later. With the setting, ClaimGrind's Linux image agrees on
-X25519 and ML-KEM-768 together, which stays as strong as X25519 alone if either one fails. It needs
-PostgreSQL built with OpenSSL 3.5 or later. A client without the hybrid group still connects, with
-X25519. Keycloak is such a client today, so its connection to its own database has no post-quantum
-protection yet. Certificates and signatures are not post-quantum either: this setting protects
-recorded traffic, not against somebody who can forge a certificate.
+The register's PostgreSQL and the witness must run with `ssl_groups=X25519MLKEM768`. The Compose files set
+it for the databases they start; on a server of your own, the production witness among them, you set it.
+It needs PostgreSQL built with OpenSSL 3.5 or later. PostgreSQL's own default has no post-quantum group,
+so somebody who records the traffic today could read it with a large quantum computer later. This group
+joins X25519 and ML-KEM-768, which stays as strong as X25519 alone if ML-KEM fails.
+
+The administration service offers the databases this group alone, through the
+[OpenSSL configuration](../deployment/database-clients.cnf) in the server image. `initialize`, and every
+later command, therefore refuses a register or witness without it as `UNSAFE_TRANSPORT`. If you run
+administration without the Compose files, set `OPENSSL_CONF=/app/database-clients.cnf` for it, and not
+for the writer, which also calls your identity provider and mail server.
+
+The writer does not check the group: it offers the hybrid one first, and a server that accepts nothing
+else settles it. Run `verify` after you change a database server's TLS settings. If you list another
+group beside it, a client without the hybrid one connects with classical protection only.
+
+Every other client of these servers needs the group too, such as `psql` with OpenSSL 3.5 or later; the
+pinned PostgreSQL image has one. A PostgreSQL cluster shared with other applications, or one in FIPS
+mode, may not allow that: give the register a cluster of its own.
+
+This setting protects recorded traffic between ClaimGrind and its databases. It does not cover:
+
+- somebody who can forge a certificate: certificates and signatures are not post-quantum;
+- Keycloak's own database in the evaluation stack: Keycloak has no hybrid group, so that database also
+  accepts X25519. Keep an identity provider's database on a private network;
+- connections to your identity provider and mail server, which use what those servers accept;
+- the macOS CLI, which connects with TLS 1.2 and so without a post-quantum key exchange.
 
 ### Initialize the register
 
@@ -401,7 +421,8 @@ an output reply. Stdout remains one JSON reply; storage diagnostics use stderr.
 | Fault | Operator action |
 | --- | --- |
 | `CONNECTION_FILE_REQUIRED`, `CONNECTION_FILE_REFUSED`, `CONNECTION_FILE_INVALID` | Set `CLAIMGRIND_ADMIN_CONNECTION_FILE` to an absolute private file containing a nonempty UTF-8 connection string; check permissions. |
-| `CONNECTION_INVALID`, `CONNECTION_REJECTED`, `UNSAFE_TRANSPORT` | Check connection syntax, credentials, and `SSL Mode=VerifyFull;Channel Binding=Require` for remote hosts. |
+| `CONNECTION_INVALID`, `CONNECTION_REJECTED` | Check connection syntax, credentials and the server's access rules. |
+| `UNSAFE_TRANSPORT` | For a remote host, use `SSL Mode=VerifyFull;Channel Binding=Require`. Otherwise the register or the witness refused TLS, or its certificate was refused: check its name, its CA, `ssl_min_protocol_version=TLSv1.3` and [`ssl_groups=X25519MLKEM768`](#key-exchange-with-the-databases). The server's log names a missing group as `no suitable key share`. Web startup reports `RUNTIME_INVALID_TRANSPORT`. |
 | `PERMISSION_DENIED` | Use the dedicated `claimgrind_admin` login directly. It must not own the database, belong to the owner or hold elevated attributes. |
 | `TIME_ZONE_INVALID`, `INITIAL_OWNER_INVALID` | Check the canonical IANA zone, and the owner's name and contact. |
 | `INVOCATION_INVALID` | Set `CLAIMGRIND_RESTORE_TRANSITION` to the restore transition's UUID. |
@@ -1222,7 +1243,9 @@ that evidence.
 
 2. Remove all old hosts from ingress, stop and drain them, and isolate outbound SMTP. Check that
    no worker holds an in-flight send before allowing either generation network access. Restore
-   and replay into an isolated cluster on the supported PostgreSQL major with `pg_trgm` 1.6.
+   and replay into an isolated cluster on the supported PostgreSQL major with `pg_trgm` 1.6 and the
+   [TLS settings](#postgresql-database-profile) of the original, which a base backup lacks if they were
+   set on the command line.
    For point-in-time recovery, preserve the archived WAL segments and timeline history files.
    Recover at least through the witnessed flush position on its branch. A higher position on
    a timeline that forked before that position cannot cover the old history.

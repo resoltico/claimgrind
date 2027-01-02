@@ -408,6 +408,8 @@ module internal AdministrationFailures =
                 | _ -> OperatorFault.InternalFailure
 
             AdministrationFailure.Fault fault
+        | error when InstallationCheck.handshakeRefused error ->
+            AdministrationFailure.Fault OperatorFault.UnsafeTransport
         | :? NpgsqlException
         | :? TimeoutException
         | :? IO.IOException -> AdministrationFailure.Fault OperatorFault.Unavailable

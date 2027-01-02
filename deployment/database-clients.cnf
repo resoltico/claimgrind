@@ -1,0 +1,9 @@
+# OpenSSL configuration of a process that connects to nothing but ClaimGrind's databases. It offers the
+# hybrid post-quantum key exchange alone, so a database without that group refuses the connection.
+openssl_conf = library
+[library]
+ssl_conf = tls
+[tls]
+system_default = databases
+[databases]
+Groups = X25519MLKEM768
