@@ -6,6 +6,7 @@ open ClaimGrind.Domain
 
 open System
 open System.Net
+open System.Security.Authentication
 open Npgsql
 open ClaimGrind.Application
 
@@ -34,12 +35,23 @@ module BusinessCalendar =
         calendar timeZone (TimeZoneInfo.FindSystemTimeZoneById timeZone |> civilTime)
 
 module internal InstallationCheck =
-    /// Database traffic uses TLS. GSS encryption is never negotiated, so hosts neither need nor probe
-    /// the system GSSAPI library.
+    /// Database traffic uses TLS 1.3, whatever older version the server also accepts. GSS encryption
+    /// is never negotiated, so hosts neither need nor probe the system GSSAPI library.
     let dataSource (connectionString: string) =
         let settings = NpgsqlConnectionStringBuilder connectionString
         settings.GssEncryptionMode <- GssEncryptionMode.Disable
-        NpgsqlDataSource.Create settings.ConnectionString
+
+        NpgsqlDataSourceBuilder(settings.ConnectionString)
+            .UseSslClientAuthenticationOptionsCallback(fun options ->
+                options.EnabledSslProtocols <- SslProtocols.Tls13)
+            .Build()
+
+    /// Whether the server and this client could not agree on TLS: the certificate, the TLS version or
+    /// the key exchange. Trying again does not help, unlike a connection that was lost.
+    let handshakeRefused (error: exn) =
+        match error with
+        | :? NpgsqlException as provider -> provider.InnerException :? AuthenticationException
+        | _ -> false
 
     /// How long an owner command waits for the server to act on its cancellation.
     let ownerCancellation = TimeSpan.FromMilliseconds 500.

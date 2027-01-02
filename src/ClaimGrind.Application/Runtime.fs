@@ -532,6 +532,8 @@ module Runtime =
                             RuntimeOpenFault.SchemaMismatch
                         | :? InvalidOperationException -> RuntimeOpenFault.SchemaMismatch
                         | :? ArgumentException -> RuntimeOpenFault.InvalidTransport
+                        | error when InstallationCheck.handshakeRefused error ->
+                            RuntimeOpenFault.InvalidTransport
                         | _ -> RuntimeOpenFault.Unavailable
                     )
         }
@@ -587,6 +589,8 @@ module Runtime =
                             ->
                             RuntimeOpenFault.UnsafeRole
                         | :? ArgumentException -> RuntimeOpenFault.InvalidTransport
+                        | error when InstallationCheck.handshakeRefused error ->
+                            RuntimeOpenFault.InvalidTransport
                         | _ -> RuntimeOpenFault.Unavailable
                     )
         }

@@ -5,6 +5,8 @@
 ### Action required
 
 - Set up a fresh installation and a fresh recovery witness; a 0.5.0 register and its witness are refused ([details](docs/operating.md#install-a-fresh-register)).
+- Set `ssl_groups=X25519MLKEM768` on your own register and witness servers; owner commands refuse one without it ([details](docs/operating.md#key-exchange-with-the-databases)).
+- Give a database server of your own TLS 1.3; ClaimGrind no longer connects with TLS 1.2 ([details](docs/operating.md#postgresql-database-profile)).
 - Check scripts that read `claimgrind-server` exit codes: a malformed command exits 64, not 2, a cancelled one 130, not 3 ([details](docs/operating.md#replies-and-faults-of-the-host-commands)).
 - If someone loosened the evaluation realm's limits on codes, lockout or passkey addresses, put them back; `reset-sign-in.mjs` now refuses it ([details](docs/operating.md#reset-a-persons-sign-in)).
 - If someone switched on registration or password reset in the evaluation realm, switch it off; `reset-sign-in.mjs` now refuses it ([details](docs/operating.md#reset-a-persons-sign-in)).
@@ -19,6 +21,7 @@
 - An administration command that is cancelled, loses its connection or fails unexpectedly after its first commit answers `OUTCOME_UNKNOWN`.
 - An owner command that is cancelled or loses its connection while it reserves encryptions no longer answers `DATA_KEY_INVALID`.
 - Owner commands answer `ENCRYPTION_BUDGET_EXHAUSTED`, not `DATA_KEY_INVALID`, when the encryption generation is full ([details](docs/operating.md#replies-and-faults-of-the-host-commands)).
+- An owner command that cannot agree on TLS with a database answers `UNSAFE_TRANSPORT`, not `UNAVAILABLE`, which asks for another try.
 - `initialize` with a witness refuses a database that runs without `fsync` before it initializes anything, not afterwards.
 - A witness anchor correction with a reason that `verify` cannot report is refused; it could make every later `verify` fail.
 - A divergence that a rebuild, restore admission or attachment repair finds no longer claims a verification time of 0 ms.
@@ -35,10 +38,6 @@
 - The evaluation stack's account page at the provider shows its texts in every offered language, in ClaimGrind's words, except a few that Keycloak fixes ([details](docs/operating.md#second-factors)).
 - The evaluation stack's sign-in pages call the code of an authenticator app an authenticator code; only the operator's code is a one-time code.
 - The evaluation stack's sign-in pages after the first one no longer scroll sideways on a phone.
-
-### Security
-
-- The Compose databases offer a hybrid post-quantum key exchange, and ClaimGrind uses it; set it on your own PostgreSQL too ([details](docs/operating.md#key-exchange-with-the-databases)).
 
 ### Contributors
 

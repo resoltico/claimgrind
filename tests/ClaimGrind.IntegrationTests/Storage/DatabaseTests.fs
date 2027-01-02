@@ -495,6 +495,24 @@ let tests =
                         )
 
                     InstallationCheck.transport verified)
+            testCase
+                "a refused TLS handshake is unsafe transport, a lost connection is unavailable"
+                (fun () ->
+                    for cause, expected in
+                        [
+                            System.Security.Authentication.AuthenticationException() :> exn,
+                            OperatorFault.UnsafeTransport
+                            System.IO.IOException() :> exn, OperatorFault.Unavailable
+                            System.TimeoutException() :> exn, OperatorFault.Unavailable
+                        ] do
+                        Expect.equal
+                            (Administration.ClassifyFailure(
+                                false,
+                                CommitWatch(),
+                                Npgsql.NpgsqlException("synthetic", cause)
+                            ))
+                            (AdministrationFailure.Fault expected)
+                            $"{cause.GetType().Name} while connecting")
             testCaseAsync
                 "post-erasure expectation rejects an actual pre-erasure backup restore"
                 (run (fun database ->

@@ -95,6 +95,9 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
 FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-alpine3.24-extra@sha256:94bb4a3886fabfaa6568994feefe2f87d4a12f9ff3886d73cc30b92ce58467f9 AS runtime
 WORKDIR /app
 COPY --from=build /published/server/ ./
+# Administration offers the databases the hybrid key exchange alone. OpenSSL ignores a missing file, so
+# the file comes with the image instead of a mount.
+COPY --from=source --chmod=0644 /source/deployment/database-clients.cnf ./
 # Compose mounts the writer's own socket volume here; the writer refuses a directory it does not own.
 RUN mkdir -m 0755 /run/claimgrind-writer
 # Process memory holds case data in plaintext. The runtime writes no crash dump and opens no

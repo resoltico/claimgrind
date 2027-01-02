@@ -18,7 +18,7 @@ services:
       POSTGRES_PASSWORD_FILE: /etc/claimgrind-postgres/superuser.password
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
     entrypoint: [/bin/bash, /etc/claimgrind-postgres-roles.sh, start]
-    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-postgres/server.pem, -c, ssl_key_file=/etc/claimgrind-postgres/server.key, -c, ssl_ca_file=/etc/claimgrind-postgres/client-ca.pem, -c, hba_file=/etc/claimgrind-postgres-hba.conf, -c, ssl_min_protocol_version=TLSv1.3, -c, "ssl_groups=X25519MLKEM768:X25519", -c, "log_connections=receipt,authentication,authorization"]
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-postgres/server.pem, -c, ssl_key_file=/etc/claimgrind-postgres/server.key, -c, ssl_ca_file=/etc/claimgrind-postgres/client-ca.pem, -c, hba_file=/etc/claimgrind-postgres-hba.conf, -c, ssl_min_protocol_version=TLSv1.3, -c, "ssl_groups=X25519MLKEM768", -c, "log_connections=receipt,authentication,authorization"]
     volumes:
       - postgres-data:/var/lib/postgresql
       - type: bind
@@ -85,7 +85,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /etc/claimgrind-witness/superuser.password
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
-    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-witness/server.pem, -c, ssl_key_file=/etc/claimgrind-witness/server.key, -c, ssl_ca_file=/etc/claimgrind-witness/client-ca.pem, -c, hba_file=/etc/claimgrind-witness-hba.conf, -c, ssl_min_protocol_version=TLSv1.3, -c, "ssl_groups=X25519MLKEM768:X25519", -c, "log_connections=receipt,authentication,authorization"]
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/etc/claimgrind-witness/server.pem, -c, ssl_key_file=/etc/claimgrind-witness/server.key, -c, ssl_ca_file=/etc/claimgrind-witness/client-ca.pem, -c, hba_file=/etc/claimgrind-witness-hba.conf, -c, ssl_min_protocol_version=TLSv1.3, -c, "ssl_groups=X25519MLKEM768", -c, "log_connections=receipt,authentication,authorization"]
     volumes:
       - witness-data:/var/lib/postgresql
       - type: bind
@@ -327,6 +327,8 @@ services:
     environment:
       DOTNET_DbgEnableMiniDump: "0"
       DOTNET_EnableDiagnostics: "0"
+      # This process connects to the two databases only: it offers them the hybrid key exchange alone.
+      OPENSSL_CONF: /app/database-clients.cnf
       CLAIMGRIND_ADMIN_CONNECTION_FILE: /etc/claimgrind/admin.connection
       CLAIMGRIND_WITNESS_ADMIN_CONNECTION_FILE: /etc/claimgrind/witness.connection
       CLAIMGRIND_DATA_KEY_FILE: /run/claimgrind/data.key

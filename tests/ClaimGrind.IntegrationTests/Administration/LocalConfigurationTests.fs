@@ -835,9 +835,9 @@ let private refusesUnboundedLogs () =
         [ "silent"; "inherited"; "unlimited"; "one-file" ]
         "Only the service with a named driver and both limits is bounded"
 
-/// The databases whose server settings do not prefer the hybrid post-quantum key exchange with its
-/// classical fallback. PostgreSQL's default offers only classical groups.
-let private databasesWithoutHybridExchange (document: JsonDocument) =
+/// The databases that accept another key exchange than they should. ClaimGrind's own accept the hybrid
+/// post-quantum one alone. Keycloak has no hybrid group, so its database also accepts the classical one.
+let private databasesWithOtherExchange (document: JsonDocument) =
     [
         for service in document.RootElement.GetProperty("services").EnumerateObject() do
             match service.Value.TryGetProperty "command" with
@@ -845,28 +845,58 @@ let private databasesWithoutHybridExchange (document: JsonDocument) =
                 let arguments =
                     [ for argument in command.EnumerateArray() -> nonNull (argument.GetString()) ]
 
-                if
-                    List.tryHead arguments = Some "postgres"
-                    && not (List.contains "ssl_groups=X25519MLKEM768:X25519" arguments)
-                then
+                let expected =
+                    if service.Name = "identity-db" then
+                        "ssl_groups=X25519MLKEM768:X25519"
+                    else
+                        "ssl_groups=X25519MLKEM768"
+
+                let groups = arguments |> List.filter _.StartsWith("ssl_groups=")
+
+                if List.tryHead arguments = Some "postgres" && groups <> [ expected ] then
                     service.Name
             | _ -> ()
     ]
 
-let private refusesClassicalExchange () =
+let private refusesOtherExchange () =
     use document =
         JsonDocument.Parse
             """{"services":{
-                "hybrid":{"command":["postgres","-c","ssl_groups=X25519MLKEM768:X25519"]},
+                "hybrid":{"command":["postgres","-c","ssl_groups=X25519MLKEM768"]},
+                "identity-db":{"command":["postgres","-c","ssl_groups=X25519MLKEM768:X25519"]},
                 "default":{"command":["postgres","-c","ssl=on"]},
                 "classical":{"command":["postgres","-c","ssl_groups=X25519"]},
+                "fallback":{"command":["postgres","-c","ssl_groups=X25519MLKEM768:X25519"]},
+                "later":{"command":["postgres","-c","ssl_groups=X25519MLKEM768","-c","ssl_groups=X25519"]},
                 "server":{"command":["serve"]},
                 "image":{"command":null}}}"""
 
     Expect.equal
-        (databasesWithoutHybridExchange document)
-        [ "default"; "classical" ]
-        "A database on classical groups is named"
+        (databasesWithOtherExchange document)
+        [ "default"; "classical"; "fallback"; "later" ]
+        "A database that accepts a classical key exchange is named"
+
+/// Administration connects to the two databases only and offers them the hybrid exchange alone. The
+/// writer also calls the identity provider and the mail server, which may not have it.
+let private assertHybridClients (document: JsonDocument) =
+    let configuration (service: string) =
+        match
+            document.RootElement
+                .GetProperty("services")
+                .GetProperty(service)
+                .GetProperty("environment")
+                .TryGetProperty
+                "OPENSSL_CONF"
+        with
+        | true, value -> Some(nonNull (value.GetString()))
+        | _ -> None
+
+    Expect.equal
+        (configuration "administration")
+        (Some "/app/database-clients.cnf")
+        "Administration offers the hybrid key exchange alone"
+
+    Expect.isNone (configuration "writer") "The writer keeps the key exchanges of its other servers"
 
 let private composePaths directory =
     async {
@@ -894,8 +924,10 @@ let private composePaths directory =
         assertNoDumps document
 
         Expect.isEmpty
-            (databasesWithoutHybridExchange document)
-            "Every database prefers the hybrid key exchange"
+            (databasesWithOtherExchange document)
+            "ClaimGrind's databases accept the hybrid key exchange alone"
+
+        assertHybridClients document
 
         Expect.isEmpty
             (servicesWithUnboundedLogs document)
@@ -955,8 +987,10 @@ let private composePaths directory =
         assertNoDumps productionDocument
 
         Expect.isEmpty
-            (databasesWithoutHybridExchange productionDocument)
-            "Every database prefers the hybrid key exchange"
+            (databasesWithOtherExchange productionDocument)
+            "ClaimGrind's databases accept the hybrid key exchange alone"
+
+        assertHybridClients productionDocument
 
         for service in productionDocument.RootElement.GetProperty("services").EnumerateObject() do
             Expect.isFalse
@@ -1247,7 +1281,9 @@ let tests =
                 "local configuration producer emits an admitted owner input"
                 (producerRoundtrip ())
             testCase "a service without a log limit is found" refusesUnboundedLogs
-            testCase "a database on classical key exchange is found" refusesClassicalExchange
+            testCase
+                "a database that accepts a classical key exchange is found"
+                refusesOtherExchange
             testCaseAsync
                 "streaming correlation credential belongs to its readers"
                 (correlationOwnership ())
