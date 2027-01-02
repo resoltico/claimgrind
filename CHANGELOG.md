@@ -24,6 +24,7 @@
 - A divergence that a rebuild, restore admission or attachment repair finds no longer claims a verification time of 0 ms.
 - A page whose request was refused for an outdated security token goes on with the new one and keeps typed text ([details](docs/web-ui.md#when-a-session-ends)).
 - If ending your browser sessions is refused and the session cannot be checked, the page stays instead of giving way to an error.
+- Settings keeps its Close button and no longer closes by itself when you open it while a page is still loading, or from an unknown address.
 - Two lists on a page that show the same data no longer report a failed refresh because one cancelled the other's request.
 - When your access does not cover the access history or access requests, the page data now names the role you need, as it does for other lists.
 - Reminders, the case report and an action on a case keep their own heading when your access does not cover them, instead of "Cases".
