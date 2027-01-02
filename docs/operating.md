@@ -1205,6 +1205,18 @@ request fails with HTTP 500, so sign-in stops although the service looks healthy
 starts, its realm probe refuses, so it stays unhealthy and names the missing realm. Restart the
 identity service after restoring or replacing its database. An identity database lost without a backup needs a new
 [evaluation configuration](getting-started.md#stop-and-retain-data).
+
+The supplied access rules admit `pg_basebackup` only as the container's `postgres` user through its local
+socket, never over the network. In the folder of your Compose file, each database service gives one base
+backup as a tar stream; `-X fetch` includes the WAL the backup itself needs. It waits for
+a checkpoint first, which can take minutes; `-c fast` asks for one at once, at the cost of more disk work. Check that the command
+succeeded before you keep the file:
+
+```sh
+docker compose exec -T postgres pg_basebackup -h /var/run/postgresql -U postgres -D - -Ft -X fetch > /PRIVATE/register-base.tar
+```
+
+Use `witness` and `identity-db` in place of `postgres` for the databases of the evaluation stack.
 See the PostgreSQL documentation on [base backups](https://www.postgresql.org/docs/19/app-pgbasebackup.html)
 and [continuous archiving](https://www.postgresql.org/docs/19/continuous-archiving.html).
 
